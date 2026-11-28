@@ -666,7 +666,11 @@ test("when revalidation fails the last good board is served stale, generatedAt u
     boardCacheTtlMs: 60_000,
   });
   await service.getBoard();
-  t += 3_600_000;
+  // Item 5 (Nov 28 2026): the stale grace is capped at 5 minutes —
+  // this test previously advanced a full hour, pinning the uncapped
+  // behaviour that let a pre-removal runner fleet board be served
+  // indefinitely. It now advances inside the cap.
+  t += 240_000;
   fail = true;
   const stale = await service.getBoard();
   assert.deepEqual(stale, { ...BOARD_SNAPSHOT, stale: true });
