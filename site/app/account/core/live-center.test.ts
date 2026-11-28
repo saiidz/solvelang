@@ -280,6 +280,8 @@ test("normalizeLiveCenterBoard degrades a missing or empty board to empty sectio
   const empty = {
     repoLabel: "",
     generatedAt: "",
+    stale: false,
+    dataStale: false,
     defaultBranch: "",
     stats: {
       openPrs: 0, drafts: 0, failingPrs: 0, checkingPrs: 0, readyPrs: 0,
