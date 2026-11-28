@@ -289,6 +289,15 @@ export type LiveCenterSummary = {
 export type LiveCenterBoardView = {
   repoLabel: string;
   generatedAt: string;
+  // Truth flags (Item 5, Nov 28 2026): `stale` is the api-access
+  // proxy's own marker when it serves its last-good snapshot after
+  // an upstream failure; `dataStale` is what the page acts on — the
+  // proxy marker OR a generatedAt older than the freshness window,
+  // so a snapshot pinned anywhere upstream (including inside the
+  // pilot's own cache) is called out on the board instead of being
+  // presented as current GitHub state.
+  stale: boolean;
+  dataStale: boolean;
   defaultBranch: string;
   stats: LiveCenterStats;
   queue: LiveCenterQueueEntry[];
@@ -450,6 +459,45 @@ export function gateStateLabel(state: LiveCenterGateState): string {
 // "3h ago" / "2d ago" — the board's relative stamps. Anything under a
 // minute is "just now"; anything unparsable stays empty rather than
 // dressing a bad value up as a time.
+// The board's freshness window: the page re-reads every minute and
+// the api-access proxy caches for one minute, so a healthy board's
+// generatedAt is never more than a few minutes old. Ten minutes of
+// slack absorbs clock skew and one failed refresh cycle; anything
+// older is stale data and the board must say so.
+export const LIVE_CENTER_FRESHNESS_WINDOW_MS = 10 * 60_000;
+
+export function boardDataStale(
+  input: { stale?: unknown; generatedAt?: unknown },
+  now: Date = new Date(),
+): boolean {
+  if (input.stale === true) return true;
+  const generatedAt = typeof input.generatedAt === "string" ? input.generatedAt : "";
+  const then = Date.parse(generatedAt || "");
+  if (!Number.isFinite(then)) return false;
+  return now.getTime() - then > LIVE_CENTER_FRESHNESS_WINDOW_MS;
+}
+
+// Absolute "data as of" stamp for the board header, in the viewer's
+// own zone: "Nov 28, 2026, 2:42:07 PM EST". An unparsable value
+// stays empty — the board never dresses a missing time up as one.
+export function formatDataAsOf(iso: string): string {
+  const then = Date.parse(iso || "");
+  if (!Number.isFinite(then)) return "";
+  try {
+    return new Intl.DateTimeFormat("en-US", {
+      month: "short",
+      day: "numeric",
+      year: "numeric",
+      hour: "numeric",
+      minute: "2-digit",
+      second: "2-digit",
+      timeZoneName: "short",
+    }).format(new Date(then));
+  } catch {
+    return "";
+  }
+}
+
 export function formatRelativeTime(iso: string, now: Date = new Date()): string {
   const then = Date.parse(iso || "");
   if (!Number.isFinite(then)) return "";
@@ -1267,6 +1315,8 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
   return {
     repoLabel: firstText(board, ["repo", "repository", "repoFullName"]),
     generatedAt: asText(board.generatedAt),
+    stale: board.stale === true,
+    dataStale: boardDataStale(board),
     defaultBranch,
     stats,
     queue,

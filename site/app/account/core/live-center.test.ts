@@ -3,6 +3,8 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
   activityStatusLabel,
+  boardDataStale,
+  formatDataAsOf,
   deriveRunnerView,
   filterLiveCenterPullRequests,
   formatDurationMs,
@@ -278,6 +280,8 @@ test("normalizeLiveCenterBoard degrades a missing or empty board to empty sectio
   const empty = {
     repoLabel: "",
     generatedAt: "",
+    stale: false,
+    dataStale: false,
     defaultBranch: "",
     stats: {
       openPrs: 0, drafts: 0, failingPrs: 0, checkingPrs: 0, readyPrs: 0,
@@ -619,4 +623,23 @@ test("the board resolves its tab from the URL hash on mount and on hashchange", 
   );
   assert.ok(board.includes('addEventListener("hashchange"'), "the board listens for hashchange");
   assert.ok(board.includes('removeEventListener("hashchange"'), "the board removes the hashchange listener");
+});
+
+test("boardDataStale (Item 5): proxy stale flag wins; old generatedAt is stale; fresh is not", () => {
+  const now = new Date("2026-11-28T19:50:00.000Z");
+  assert.equal(boardDataStale({ stale: true, generatedAt: "2026-11-28T19:49:30.000Z" }, now), true);
+  assert.equal(boardDataStale({ generatedAt: "2026-11-28T14:42:00.000Z" }, now), true);
+  assert.equal(boardDataStale({ generatedAt: "2026-11-28T19:49:30.000Z" }, now), false);
+  assert.equal(boardDataStale({}, now), false);
+});
+
+test("normalizeLiveCenterBoard (Item 5): carries stale flag and computes dataStale", () => {
+  const view = normalizeLiveCenterBoard({ stale: true, generatedAt: "2026-11-10T03:45:14.266Z", queue: [] });
+  assert.equal(view.stale, true);
+  assert.equal(view.dataStale, true);
+});
+
+test("formatDataAsOf (Item 5): renders an absolute stamp, empty for garbage", () => {
+  assert.match(formatDataAsOf("2026-11-28T19:42:07.000Z"), /Nov 28, 2026/);
+  assert.equal(formatDataAsOf("not-a-date"), "");
 });
