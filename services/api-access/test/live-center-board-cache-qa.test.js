@@ -75,7 +75,9 @@ test("pin: stale serve stamps stale:true and keeps generatedAt byte-identical", 
   });
   const fresh = await service.getBoard();
   assert.equal("stale" in fresh, false);
-  t += 7_200_000;
+  // Item 5 (Nov 28 2026): was 7_200_000 (2h) — that pinned the
+  // uncapped stale serve. Now inside the 5-minute cap.
+  t += 240_000;
   fail = true;
   const stale = await service.getBoard();
   assert.equal(stale.stale, true);
@@ -115,4 +117,33 @@ test("pin: a cold service never inherits another instance's cache", async () => 
     cold.getBoard(),
     (error) => error instanceof ApiAccessError && error.statusCode === 502,
   );
+});
+
+test("pin (Item 5): stale serving is capped — a snapshot older than the max-stale window is never served", async () => {
+  let t = 5_000_000;
+  let fail = false;
+  const service = createLiveCenterService({
+    config: PILOT_CONFIG,
+    fetchImpl: async () => {
+      if (fail) return jsonResponse({ error: "upstream_unavailable" }, { ok: false, status: 502 });
+      return jsonResponse(BOARD);
+    },
+    now: () => t,
+    boardCacheTtlMs: 60_000,
+    boardCacheMaxStaleMs: liveCenter.DEFAULT_BOARD_CACHE_MAX_STALE_MS,
+  });
+  await service.getBoard();
+  fail = true;
+  t += liveCenter.DEFAULT_BOARD_CACHE_MAX_STALE_MS;
+  const atCap = await service.getBoard();
+  assert.equal(atCap.stale, true);
+  t += 1;
+  await assert.rejects(
+    service.getBoard(),
+    (error) => error instanceof ApiAccessError && error.statusCode === 502,
+  );
+});
+
+test("pin (Item 5): the default max-stale cap is five minutes", () => {
+  assert.equal(liveCenter.DEFAULT_BOARD_CACHE_MAX_STALE_MS, 300_000);
 });
