@@ -31,13 +31,14 @@ test("registry holds exactly the 8 program recipes with their classes", () => {
   }
 });
 
-test("claims discipline: only license-headers is proven (Stage 1 closure proof)", () => {
+test("claims discipline: only the proven stages' recipes are public (Stage 1 + 2 proofs)", () => {
+  const PROVEN = new Set(["license-headers", "import-organization"]);
   for (const recipe of defaultRegistry.catalog()) {
-    assert.equal(recipe.proven, recipe.id === "license-headers", recipe.id);
+    assert.equal(recipe.proven, PROVEN.has(recipe.id), recipe.id);
   }
   assert.deepEqual(
     defaultRegistry.publicCatalog().map((recipe) => recipe.id),
-    ["license-headers"]
+    ["license-headers", "import-organization"]
   );
 });
 
@@ -54,10 +55,10 @@ test("internal test recipes never appear in the catalog, even if marked proven",
   ]);
   assert.equal(registry.catalog().length, 8);
   // The internal probe never joins the public catalog; the only
-  // publicly claimable recipe is the Stage-1-proven license-headers.
+  // publicly claimable recipes are the proven ones (Stages 1 + 2).
   assert.deepEqual(
     registry.publicCatalog().map((recipe) => recipe.id),
-    ["license-headers"]
+    ["license-headers", "import-organization"]
   );
   assert.equal(registry.get("stage0-fixture-probe").internal, true);
 });
