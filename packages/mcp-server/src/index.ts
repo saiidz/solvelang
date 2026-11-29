@@ -192,7 +192,7 @@ async function runSolvec(filePath: string): Promise<{ ok: boolean; output: strin
 }
 
 const server = new McpServer(
-  { name: "solvelang", version: "0.4.0" },
+  { name: "solvelang", version: "0.5.0" },
   {
     instructions: "Use SolveLang tools for deterministic workflow and Solve Graph analysis. Tools are read-only, bounded to 2 MB inputs and 5,000 n8n nodes, never execute workflows, never mutate repositories, and process raw JSON only in memory. The verify-change tool grades a local change set with the same read-only receipt engine the Verification service runs server-side: it reads git state and files, executes no repository code, and posts nothing.",
   },

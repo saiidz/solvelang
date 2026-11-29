@@ -1,7 +1,7 @@
 {
   "name": "@solvelang/mcp-server",
   "mcpName": "io.github.saiidz/solvelang",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "description": "Local-first and remote-ready, read-only MCP server for deterministic SolveLang and n8n workflow validation",
   "private": false,
   "type": "module",
