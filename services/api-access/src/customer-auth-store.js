@@ -1,6 +1,7 @@
 import {
   GetCommand,
   PutCommand,
+  ScanCommand,
   TransactWriteCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
@@ -264,6 +265,27 @@ export function createDynamoCustomerAuthStore(documentClient, tableName) {
 
     async getAccount(accountId) {
       return account(accountId);
+    },
+
+    // Admin all-accounts list: one bounded scan page over the
+    // account records only (kind = "account"); sessions, magic
+    // links, MFA challenges and throttle records share this table
+    // and are filtered out by DynamoDB. Callers page with the
+    // returned lastEvaluatedKey. Items are FULL account records -
+    // the caller must project to safe fields before returning any
+    // of this to a client (the admin service does).
+    async listAccounts({ limit = 100, exclusiveStartKey } = {}) {
+      const response = await documentClient.send(new ScanCommand({
+        TableName: tableName,
+        FilterExpression: "kind = :account",
+        ExpressionAttributeValues: { ":account": "account" },
+        Limit: limit,
+        ExclusiveStartKey: exclusiveStartKey,
+      }));
+      return {
+        items: response.Items ?? [],
+        lastEvaluatedKey: response.LastEvaluatedKey,
+      };
     },
 
     async getUsername(username) {
