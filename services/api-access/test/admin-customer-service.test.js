@@ -156,6 +156,115 @@ test("CRM profile, notes, and tasks are bounded and audited", async () => {
   assert.equal(state.audits[0].action, "crm.task.updated");
 });
 
+const ACCOUNT_B = `acct_${"b".repeat(32)}`;
+
+function phase1Fixture() {
+  const authItems = [
+    { accountId: ACCOUNT_ID, email: "customer@example.com", username: "customer", createdAt: "2026-08-14T00:00:00.000Z", passwordHash: "private-hash" },
+    { accountId: ACCOUNT_B, email: "other@example.com", createdAt: "2026-08-16T00:00:00.000Z", passwordHash: "private-hash-b" },
+    { accountId: "not-an-account-id", email: "broken@example.com" },
+  ];
+  const apiAccounts = new Map([
+    [ACCOUNT_ID, { accountId: ACCOUNT_ID, plan: "developer", subscriptionStatus: "active", stripeCustomerId: "cus_secretish" }],
+    [ACCOUNT_B, { accountId: ACCOUNT_B, plan: "scale", subscriptionStatus: "past_due" }],
+  ]);
+  const accessStates = new Map([[ACCOUNT_ID, "active"], [ACCOUNT_B, "suspended"]]);
+  const accountingCalls = [];
+  const service = createAdminCustomerService({
+    identityResolver: {
+      async resolve(input) {
+        return { accountId: input.accountId ?? ACCOUNT_ID, matchedBy: "account_id" };
+      },
+    },
+    accountAccess: {
+      async getStatus(accountId) { return { accountId, state: accessStates.get(accountId) ?? "active", authVersion: 1 }; },
+    },
+    apiStore: {
+      async getAccount(accountId) { return apiAccounts.get(accountId); },
+      async listKeys() { return []; },
+    },
+    authStore: {
+      async getAccount() { return undefined; },
+      async listAccounts({ exclusiveStartKey } = {}) {
+        if (exclusiveStartKey) return { items: [], lastEvaluatedKey: undefined };
+        return { items: authItems, lastEvaluatedKey: undefined };
+      },
+    },
+    usageReader: { async getUsage() { return 0; } },
+    crmStore: {
+      async getProfile(accountId) {
+        return accountId === ACCOUNT_ID ? { stage: "active", priority: "normal", tags: [] } : undefined;
+      },
+      async listProfiles() { return { items: [] }; },
+      async listByPrefix() { return []; },
+    },
+    minutesTenantsProvider: async () => ({
+      configured: true,
+      tenants: [
+        { tenantId: ACCOUNT_ID, label: "Customer", paused: false, balances: [{ kind: "standard", minutes: 120 }] },
+        { tenantId: ACCOUNT_B, label: "Other", paused: true, balances: [] },
+      ],
+    }),
+    accountingReader: {
+      async getCustomerAccounting(stripeCustomerId) {
+        accountingCalls.push(stripeCustomerId);
+        return { subscriptions: [{ status: "active", items: [] }], invoices: [], payments: [], totals: [] };
+      },
+    },
+  });
+  return { service, accountingCalls };
+}
+
+test("all-accounts list returns every account enriched, without leaking secrets", async () => {
+  const { service } = phase1Fixture();
+  const result = await service.listAccounts({});
+  assert.equal(result.accounts.length, 2);
+  assert.equal(result.nextCursor, null);
+  const [first, second] = result.accounts;
+  assert.equal(first.accountId, ACCOUNT_ID);
+  assert.equal(first.plan, "developer");
+  assert.equal(first.accessState, "active");
+  assert.equal(first.hasCrmProfile, true);
+  assert.equal(first.crmStage, "active");
+  assert.equal(second.accountId, ACCOUNT_B);
+  assert.equal(second.accessState, "suspended");
+  assert.equal(second.hasCrmProfile, false);
+  assert.doesNotMatch(JSON.stringify(result), /private-hash|cus_secretish/);
+});
+
+test("all-accounts list applies search and plan/status filters", async () => {
+  const { service } = phase1Fixture();
+  const bySearch = await service.listAccounts({ query: "OTHER@" });
+  assert.deepEqual(bySearch.accounts.map((entry) => entry.accountId), [ACCOUNT_B]);
+  const byPlan = await service.listAccounts({ plan: "developer" });
+  assert.deepEqual(byPlan.accounts.map((entry) => entry.accountId), [ACCOUNT_ID]);
+  const byStatus = await service.listAccounts({ status: "suspended" });
+  assert.deepEqual(byStatus.accounts.map((entry) => entry.accountId), [ACCOUNT_B]);
+  await assert.rejects(() => service.listAccounts({ status: "banned" }), /Status filter is invalid/);
+  await assert.rejects(() => service.listAccounts({ limit: 0 }), /Limit is invalid/);
+});
+
+test("balances passes the per-tenant breakdown through uncombined", async () => {
+  const { service } = phase1Fixture();
+  const result = await service.getBalances();
+  assert.equal(result.configured, true);
+  assert.equal(result.tenants.length, 2);
+  assert.equal(result.tenants[1].paused, true);
+  assert.equal(result.tenants[0].balances[0].minutes, 120);
+});
+
+test("accounting is keyed by the stored Stripe customer and never returns its ID", async () => {
+  const { service, accountingCalls } = phase1Fixture();
+  const result = await service.getAccounting({ accountId: ACCOUNT_ID });
+  assert.deepEqual(accountingCalls, ["cus_secretish"]);
+  assert.equal(result.hasStripeRecord, true);
+  assert.equal(result.accounting.subscriptions[0].status, "active");
+  assert.doesNotMatch(JSON.stringify(result), /cus_secretish/);
+  const noRecord = await service.getAccounting({ accountId: ACCOUNT_B });
+  assert.equal(noRecord.hasStripeRecord, false);
+  assert.equal(noRecord.accounting, null);
+});
+
 test("CRM mutations fail closed on invalid stages, priorities, tags, dates, and task status", async () => {
   const { service } = fixture();
   await assert.rejects(() => service.updateProfile({ accountId: ACCOUNT_ID }, { stage: "anything" }), /CRM stage is invalid/);
