@@ -21,7 +21,15 @@ test("manifest requests exactly the published permission set", () => {
     metadata: "read",
     pull_requests: "write",
   });
-  assert.deepEqual(manifest.default_events, ["pull_request", "issue_comment"]);
+  // merge_group joined the published event set with Slice 3 item 1
+  // (merge-queue honesty mode, src/queue.js) — a deliberate,
+  // specced expansion, recorded here so the set can never drift
+  // silently in either direction.
+  assert.deepEqual(manifest.default_events, [
+    "pull_request",
+    "issue_comment",
+    "merge_group",
+  ]);
 });
 
 test("manifest URLs derive from the public base", () => {
