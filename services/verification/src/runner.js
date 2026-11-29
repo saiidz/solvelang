@@ -35,6 +35,16 @@ import { promisify } from "node:util";
 
 import { CHECK_RUN_NAME, COMMENT_MARKER } from "./github.js";
 import {
+  attachDismissals,
+  collectRunFindings,
+  countDismissals,
+} from "./findings.js";
+import {
+  buildQueueGateRoute,
+  composeQueueReceipt,
+  gradeFindings,
+} from "./queue.js";
+import {
   computeAnnotations,
   computeBlocking,
   composeCheckSummary,
@@ -60,6 +70,10 @@ export function createVerificationRunner(deps) {
     listChangedFiles,
     matchGlob,
     postAudit,
+    onAudit,
+    listDismissals,
+    listCompareFiles,
+    listRuns,
     workRoot,
     settleTimeoutMs = 180_000,
     settlePollMs = 10_000,
@@ -109,6 +123,21 @@ export function createVerificationRunner(deps) {
     }
   }
 
+  // One audit path for every run outcome: post the record to the
+  // governance log (existing behavior — a failed post never fails
+  // the run), carry the returned MGOV decision + its id (the 1:1
+  // reconciliation key) on the record, then dual-write the record
+  // to the service's own audit store when one is wired. A store
+  // failure is likewise non-fatal.
+  async function emitAudit(record, installationId) {
+    const audit = await postAudit(auditBody(record, installationId)).catch(() => null);
+    record.auditOk = Boolean(audit?.ok);
+    record.decisionId = audit?.decision?.id ?? audit?.decision?.decisionId ?? null;
+    record.decision = audit?.decision ?? null;
+    if (onAudit) await onAudit({ ...record }).catch(() => {});
+    return audit;
+  }
+
   async function runVerification({ installationId, owner, repo, prNumber, headSha, baseSha }) {
     const startedAt = Date.now();
     const fullName = `${owner}/${repo}`;
@@ -123,9 +152,13 @@ export function createVerificationRunner(deps) {
       grading: null,
       blockedReasons: [],
       annotations: 0,
+      dismissedFindings: 0,
       commentOk: null,
       commentError: null,
       auditOk: false,
+      findings: null,
+      decisionId: null,
+      decision: null,
       durationMs: 0,
     };
 
@@ -203,12 +236,30 @@ export function createVerificationRunner(deps) {
           });
           record.conclusion = "error";
           record.durationMs = Date.now() - startedAt;
-          const audit = await postAudit(auditBody(record, installationId)).catch(() => null);
-          record.auditOk = Boolean(audit?.ok);
+          await emitAudit(record, installationId);
           return record;
         }
 
         const receipt = buildReceipt(input);
+        // Dismissal learning (Slice 3): load this repo's recorded
+        // dismissals and attach their state to the findings. Grades
+        // are never changed by this — the dismissal state rides
+        // alongside the finding for the receipt history and the
+        // annotation tuning below. A store read failure degrades to
+        // "no dismissals known", never to a failed run.
+        let dismissalEvents = [];
+        if (listDismissals) {
+          dismissalEvents = await listDismissals(fullName).catch(() => []);
+        }
+        const dismissalCounts = countDismissals(dismissalEvents);
+        record.findings = attachDismissals(
+          collectRunFindings({ receipt, gateResult }),
+          dismissalEvents
+        );
+        const dismissedFindings = record.findings.filter(
+          (finding) => finding.dismissal
+        );
+        record.dismissedFindings = dismissedFindings.length;
         record.grading = {
           verified: receipt.grading.verified,
           failed: receipt.grading.failed,
@@ -221,7 +272,11 @@ export function createVerificationRunner(deps) {
           ownCheckName: CHECK_RUN_NAME,
         });
         record.blockedReasons = reasons;
-        const annotations = computeAnnotations({ receipt, gateResult });
+        const annotations = computeAnnotations({
+          receipt,
+          gateResult,
+          dismissals: dismissalCounts,
+        });
         record.annotations = annotations.length;
         const durationMs = Date.now() - startedAt;
         record.durationMs = durationMs;
@@ -233,6 +288,11 @@ export function createVerificationRunner(deps) {
           configInvalid,
           ignoredCount: ignored.length,
           durationMs,
+          dismissed: dismissedFindings.map((finding) => ({
+            text: finding.text,
+            count: finding.dismissal.count,
+            reason: finding.dismissal.lastReason,
+          })),
         });
         const title = composed.title;
         let summary = composed.summary;
@@ -293,8 +353,7 @@ export function createVerificationRunner(deps) {
         await rm(workDir, { recursive: true, force: true }).catch(() => {});
       }
 
-      const audit = await postAudit(auditBody(record, installationId)).catch(() => null);
-      record.auditOk = Boolean(audit?.ok);
+      await emitAudit(record, installationId);
       return record;
     } catch (err) {
       record.conclusion = "error";
@@ -310,13 +369,187 @@ export function createVerificationRunner(deps) {
           })
           .catch(() => {});
       }
-      const audit = await postAudit(auditBody(record, installationId)).catch(() => null);
-      record.auditOk = Boolean(audit?.ok);
+      await emitAudit(record, installationId);
       return record;
     }
   }
 
-  return { runVerification };
+  // Merge-queue run (Slice 3, item 1): grade the COMBINED tree a
+  // merge group would land. Same discipline as a PR run — config at
+  // the base SHA, settle wait, gate on the fetched tree, honest
+  // enforce conclusion — but the evidence is the combination: the
+  // changed set is the base...head comparison, the findings come
+  // from the gate on the combined tree, and the receipt states
+  // plainly how the per-PR runs on record concluded and whether
+  // the combined tree passes.
+  async function runQueueVerification({
+    installationId,
+    owner,
+    repo,
+    headSha,
+    baseSha,
+    prNumbers = [],
+  }) {
+    const startedAt = Date.now();
+    const fullName = `${owner}/${repo}`;
+    const record = {
+      repo: fullName,
+      pr: prNumbers.length === 1 ? prNumbers[0] : null,
+      mergeGroup: { prNumbers, baseSha },
+      headSha,
+      mode: "report-only",
+      conclusion: "error",
+      checkRunId: null,
+      checkRunUrl: null,
+      grading: null,
+      blockedReasons: [],
+      annotations: 0,
+      dismissedFindings: 0,
+      commentOk: null,
+      commentError: null,
+      auditOk: false,
+      findings: null,
+      decisionId: null,
+      decision: null,
+      durationMs: 0,
+    };
+
+    let client = null;
+    let checkRunId = null;
+    let verdictCompleted = false;
+    try {
+      const token = await getToken(installationId);
+      client = createClient(token);
+      const created = await client.createCheckRun(owner, repo, {
+        headSha,
+        title: "Verification running — merge queue",
+        summary:
+          "SolveLang Verification is grading the combined tree this merge group would land.",
+      });
+      checkRunId = created?.id ?? null;
+      record.checkRunId = checkRunId;
+      record.checkRunUrl = created?.html_url ?? null;
+
+      const configText = await client.getFileTextAtRef(owner, repo, CONFIG_PATH, baseSha);
+      const { config } = parseVerificationConfig(configText);
+      record.mode = config.mode;
+
+      await waitForChecksToSettle(client, owner, repo, headSha, config.requiredChecks);
+
+      const workDir = path.join(workRoot, `${owner}-${repo}-queue-${headSha.slice(0, 12)}`);
+      await mkdir(workDir, { recursive: true });
+      try {
+        const treeDir = path.join(workDir, "tree");
+        await fetchTree({ token, owner, repo, sha: headSha, destDir: treeDir });
+
+        const allChanged = await listCompareFiles({
+          token,
+          owner,
+          repo,
+          baseSha,
+          headSha,
+        });
+        const gateChanged = allChanged.filter(
+          (filePath) =>
+            !config.ignorePaths.some((glob) => matchGlob(glob, filePath))
+        );
+
+        const outDir = path.join(workDir, "gate-out");
+        await runGate({
+          root: treeDir,
+          changedFiles: gateChanged,
+          labels: [],
+          repo: fullName,
+          revision: headSha,
+          outDir,
+          policyPath: existsSync(path.join(treeDir, POLICY_PATH)) ? POLICY_PATH : undefined,
+        });
+        const gateResultPath = path.join(outDir, "result.json");
+        const gateResult = existsSync(gateResultPath)
+          ? JSON.parse(await readFile(gateResultPath, "utf8"))
+          : null;
+
+        record.findings = collectRunFindings({ gateResult });
+        record.grading = gradeFindings(record.findings);
+        const gateRoute = buildQueueGateRoute(gateResult);
+        const headRuns = await client.listCheckRuns(owner, repo, headSha);
+        const { blocked, reasons } = computeBlocking({
+          gateRoute,
+          checkRuns: headRuns,
+          requiredChecks: config.requiredChecks,
+          ownCheckName: CHECK_RUN_NAME,
+        });
+        record.blockedReasons = reasons;
+        const annotations = computeAnnotations({
+          receipt: { findings: [] },
+          gateResult,
+        });
+        record.annotations = annotations.length;
+        record.durationMs = Date.now() - startedAt;
+
+        let perPrReceipts = prNumbers.map((pr) => ({ pr, conclusion: null }));
+        if (listRuns) {
+          const stored = await listRuns(fullName).catch(() => []);
+          perPrReceipts = prNumbers.map((pr) => {
+            const mine = stored.filter(
+              (run) => run.pr === pr && !run.mergeGroup
+            );
+            const latest = mine[mine.length - 1];
+            return { pr, conclusion: latest?.conclusion ?? null };
+          });
+        }
+
+        const text = composeQueueReceipt({
+          prNumbers,
+          perPrReceipts,
+          grading: record.grading,
+          blocked,
+          reasons,
+          findings: record.findings,
+          mode: config.mode,
+        });
+        const conclusion =
+          config.mode === "enforce" && blocked ? "failure" : "success";
+        record.conclusion = conclusion;
+        await client.completeCheckRun(owner, repo, checkRunId, {
+          conclusion,
+          title: blocked
+            ? "Merge queue — combined tree verification failed"
+            : "Merge queue — combined tree verified",
+          summary:
+            text.length <= 4000
+              ? text
+              : `${text.slice(0, 4000)}\n\n_Full queue receipt in the check output._`,
+          text,
+          annotations,
+        });
+        verdictCompleted = true;
+      } finally {
+        await rm(workDir, { recursive: true, force: true }).catch(() => {});
+      }
+
+      await emitAudit(record, installationId);
+      return record;
+    } catch (err) {
+      record.conclusion = "error";
+      record.durationMs = Date.now() - startedAt;
+      const errorName = err?.name || "Error";
+      log("verification_queue_run_failed", `${fullName} ${errorName}`);
+      if (client && checkRunId && !verdictCompleted) {
+        await client
+          .completeCheckRun(owner, repo, checkRunId, {
+            conclusion: "failure",
+            title: "Verification run failed",
+            summary: `The merge-queue verification run itself failed (${errorName}). No graded evidence is claimed for the combined tree; the failure is recorded in the audit log.`,
+          })
+          .catch(() => {});
+      }
+      await emitAudit(record, installationId);
+      return record;
+    }
+  }
+
+  return { runVerification, runQueueVerification };
 }
 
 function auditBody(record, installationId) {
@@ -401,6 +634,25 @@ export function createGateCliRunner({ cliPath }) {
       // honest evidence state.
       return { exitCode: typeof err?.code === "number" ? err.code : 2 };
     }
+  };
+}
+
+export function createCompareFilesReader({ fetchImpl = fetch } = {}) {
+  return async function listCompareFiles({ token, owner, repo, baseSha, headSha }) {
+    const response = await fetchImpl(
+      `https://api.github.com/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}/compare/${encodeURIComponent(baseSha)}...${encodeURIComponent(headSha)}`,
+      {
+        headers: {
+          accept: "application/vnd.github+json",
+          authorization: ["Bearer", token].join(" "),
+          "user-agent": "solvelang-verification",
+        },
+      }
+    );
+    if (!response.ok) throw new Error("compare_files_read_failed");
+    const payload = await response.json();
+    const files = Array.isArray(payload?.files) ? payload.files : [];
+    return files.map((entry) => entry?.filename).filter(Boolean);
   };
 }
 
