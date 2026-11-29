@@ -359,11 +359,17 @@ const mergeGovernanceConnect = environment.mergeGovernanceService.enabled
 // Zero-step onboarding (S2): the product connect link exists only
 // when the binding secret is configured (see config.js). Unset ->
 // undefined -> the connect-link route answers 503
-// connect_not_configured, never a half-wired minter.
+// connect_not_configured, never a half-wired minter. The minter
+// also receives the Merge Governance pilot pointers: every minted
+// state is anchored upstream as a pending-install intent before
+// the link is issued, and an unconfigured pair fails the mint
+// closed (see product-connect-link.js).
 const productConnectLink = environment.productConnect.enabled
   ? createProductConnectLinkService({
       bindingSecret: environment.productConnect.bindingSecret,
       slug: environment.productConnect.slug,
+      mgovBaseUrl: environment.mergeGovernanceService.baseUrl,
+      mgovAdminToken: environment.mergeGovernanceService.adminToken,
     })
   : undefined;
 

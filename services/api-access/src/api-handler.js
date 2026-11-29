@@ -456,7 +456,7 @@ export function createApiAccessHandler({
       if (method === "GET" && path.endsWith("/customer/github/connect-link")) {
         const session = await customerSession(event);
         if (!productConnectLink) return response(503, { error: "connect_not_configured" });
-        return response(200, productConnectLink.createConnectLink(session.accountId));
+        return response(200, await productConnectLink.createConnectLink(session.accountId));
       }
       if (method === "POST" && path.endsWith("/customer/github/installations/link")) {
         const session = await customerSession(event, true);
