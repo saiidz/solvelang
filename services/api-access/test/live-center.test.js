@@ -285,15 +285,16 @@ test("minutes seam proxies the ledger summary and stamps it configured", async (
       return jsonResponse({ balances: [{ kind: "standard", minutesLeft: 812 }] });
     },
   });
-  // The owner's session keeps the pilot-tenant path, exactly as
-  // before the per-account resolution.
+  // The owner's session reads the pilot key's per-tenant breakdown
+  // route; the upstream body passes through with configured stamped,
+  // exactly like the combined summary did.
   const minutes = await service.getMinutes({
     accountId: "acct_b234472a01a209f69aadac7f145c2dbe",
     email: "saiidzeidan@gmail.com",
   });
   assert.equal(minutes.configured, true);
   assert.equal(minutes.balances[0].minutesLeft, 812);
-  assert.equal(seen[0].url, "https://runners.example.com/accounts/saiidz-pilot/minutes-summary");
+  assert.equal(seen[0].url, "https://runners.example.com/accounts/saiidz-pilot/minutes-summary/tenants");
   assert.equal(seen[0].options.headers["x-admin-token"], "runners-token");
 });
 
@@ -337,6 +338,29 @@ test("minutes seam keeps the pilot path ONLY for the owner's full identity", asy
   // Right email, different account: not the owner either.
   await service.getMinutes({ accountId: "acct_customer_2", email: "saiidzeidan@gmail.com" });
   assert.equal(seen[1].url, "https://runners.example.com/accounts/acct_customer_2/minutes-summary");
+});
+
+test("minutes seam fetches the per-tenant breakdown for the owner session", async () => {
+  const seen = [];
+  const body = {
+    tenants: [
+      { tenantId: "acct_b234472a01a209f69aadac7f145c2dbe", label: "Owner account", paused: true, balances: [] },
+      { tenantId: "acct_proof", label: "Proof tenant", paused: true, balances: [{ kind: "standard", minutesLeft: 0 }] },
+    ],
+  };
+  const service = minutesService(seen, body);
+  const minutes = await service.getMinutes({
+    accountId: "acct_b234472a01a209f69aadac7f145c2dbe",
+    email: "saiidzeidan@gmail.com",
+  });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, "https://runners.example.com/accounts/saiidz-pilot/minutes-summary/tenants");
+  assert.equal(seen[0].options.headers["x-admin-token"], "runners-token");
+  assert.equal(minutes.configured, true);
+  assert.equal(minutes.tenants.length, 2);
+  assert.equal(minutes.tenants[0].label, "Owner account");
+  assert.equal(minutes.tenants[0].paused, true);
+  assert.equal(minutes.tenants[1].tenantId, "acct_proof");
 });
 
 test("minutes seam passes an empty summary through with configured stamped", async () => {

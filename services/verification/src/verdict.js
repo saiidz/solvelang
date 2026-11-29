@@ -25,13 +25,27 @@
 //   3. the head's own CI has failing or timed-out check runs
 //      (excluding this service's check) as read for the receipt;
 //   4. a config-named required check is absent, unfinished, or not
-//      successful on the head.
+//      successful on the head;
+//   5. the opt-in runtime smoke run failed (the repo's own smoke
+//      command, named in its base-SHA config, did not complete
+//      cleanly on the head tree).
 
 export const DEFAULT_CONFIG = Object.freeze({
   version: 1,
   mode: "report-only",
   requiredChecks: [],
   ignorePaths: [],
+});
+
+// Runtime smoke defaults (Verification Slice 4): OFF unless the
+// repo's config opts in with a command. The command is read at the
+// base SHA like every other config value — a PR cannot introduce
+// the command that grades it.
+export const DEFAULT_RUNTIME_SMOKE = Object.freeze({
+  enabled: false,
+  command: null,
+  assertContains: null,
+  timeoutMs: 120_000,
 });
 
 const MODES = new Set(["report-only", "enforce"]);
@@ -43,21 +57,21 @@ const MODES = new Set(["report-only", "enforce"]);
 // silently enforcing or silently ignoring a broken file.
 export function parseVerificationConfig(text) {
   if (text === null || text === undefined) {
-    return { config: { ...DEFAULT_CONFIG }, invalid: false, present: false };
+    return { config: { ...DEFAULT_CONFIG, runtimeSmoke: { ...DEFAULT_RUNTIME_SMOKE } }, invalid: false, present: false };
   }
   let raw;
   try {
     raw = JSON.parse(text);
   } catch {
-    return { config: { ...DEFAULT_CONFIG }, invalid: true, present: true };
+    return { config: { ...DEFAULT_CONFIG, runtimeSmoke: { ...DEFAULT_RUNTIME_SMOKE } }, invalid: true, present: true };
   }
   if (!raw || typeof raw !== "object" || Array.isArray(raw) || raw.version !== 1) {
-    return { config: { ...DEFAULT_CONFIG }, invalid: true, present: true };
+    return { config: { ...DEFAULT_CONFIG, runtimeSmoke: { ...DEFAULT_RUNTIME_SMOKE } }, invalid: true, present: true };
   }
   const config = { ...DEFAULT_CONFIG };
   if (raw.mode !== undefined) {
     if (!MODES.has(raw.mode)) {
-      return { config: { ...DEFAULT_CONFIG }, invalid: true, present: true };
+      return { config: { ...DEFAULT_CONFIG, runtimeSmoke: { ...DEFAULT_RUNTIME_SMOKE } }, invalid: true, present: true };
     }
     config.mode = raw.mode;
   }
@@ -67,10 +81,37 @@ export function parseVerificationConfig(text) {
         !Array.isArray(raw[key]) ||
         raw[key].some((entry) => typeof entry !== "string" || entry === "")
       ) {
-        return { config: { ...DEFAULT_CONFIG }, invalid: true, present: true };
+        return { config: { ...DEFAULT_CONFIG, runtimeSmoke: { ...DEFAULT_RUNTIME_SMOKE } }, invalid: true, present: true };
       }
       config[key] = [...raw[key]];
     }
+  }
+  config.runtimeSmoke = { ...DEFAULT_RUNTIME_SMOKE };
+  if (raw.runtimeSmoke !== undefined) {
+    const smoke = raw.runtimeSmoke;
+    const validSmoke =
+      smoke !== null &&
+      typeof smoke === "object" &&
+      !Array.isArray(smoke) &&
+      (smoke.enabled === undefined || typeof smoke.enabled === "boolean") &&
+      (smoke.command === undefined ||
+        (typeof smoke.command === "string" && smoke.command !== "" && smoke.command.length <= 512)) &&
+      (smoke.assertContains === undefined ||
+        (typeof smoke.assertContains === "string" && smoke.assertContains !== "" && smoke.assertContains.length <= 256)) &&
+      (smoke.timeoutMs === undefined ||
+        (Number.isInteger(smoke.timeoutMs) && smoke.timeoutMs >= 1_000 && smoke.timeoutMs <= 600_000)) &&
+      // An enabled smoke run without a command is a config defect,
+      // not a quiet no-op.
+      (smoke.enabled !== true || typeof smoke.command === "string");
+    if (!validSmoke) {
+      return { config: { ...DEFAULT_CONFIG, runtimeSmoke: { ...DEFAULT_RUNTIME_SMOKE } }, invalid: true, present: true };
+    }
+    config.runtimeSmoke = {
+      enabled: smoke.enabled === true,
+      command: typeof smoke.command === "string" ? smoke.command : null,
+      assertContains: typeof smoke.assertContains === "string" ? smoke.assertContains : null,
+      timeoutMs: Number.isInteger(smoke.timeoutMs) ? smoke.timeoutMs : DEFAULT_RUNTIME_SMOKE.timeoutMs,
+    };
   }
   return { config, invalid: false, present: true };
 }
@@ -87,8 +128,13 @@ export function isTestPath(filePath) {
 
 // The blocking determination. checkRuns are the receipt's collected
 // runs (the settle wait has already run); ownCheckName is excluded —
-// our own in-progress check is not evidence about the PR.
-export function computeBlocking({ gateRoute, checkRuns, requiredChecks, ownCheckName }) {
+// our own in-progress check is not evidence about the PR. `smoke` is
+// the run's runtime-smoke outcome ({ status: "passed" | "failed" })
+// when the repo opted in, else null/absent: a failed smoke run is a
+// failed evidence state (the change does not start under its own
+// smoke command) and blocks exactly like the other failed states;
+// a passed smoke run never blocks.
+export function computeBlocking({ gateRoute, checkRuns, requiredChecks, ownCheckName, smoke }) {
   const reasons = [];
 
   if (gateRoute?.status === "failed") {
@@ -129,6 +175,12 @@ export function computeBlocking({ gateRoute, checkRuns, requiredChecks, ownCheck
     } else if (run.conclusion !== "success") {
       reasons.push(`Required check not successful: ${name} (${run.conclusion ?? "no conclusion"}).`);
     }
+  }
+
+  if (smoke && smoke.status === "failed") {
+    reasons.push(
+      "Runtime smoke failed — the change does not start cleanly under the repository's own smoke command (the receipt records this as a failed finding)."
+    );
   }
 
   return { blocked: reasons.length > 0, reasons };
@@ -229,6 +281,7 @@ export function composeCheckSummary({
   ignoredCount,
   durationMs,
   dismissed = [],
+  smoke = null,
 }) {
   const title =
     mode === "enforce"
@@ -262,6 +315,12 @@ export function composeCheckSummary({
         `- ${entry.text} — dismissed \u00d7${entry.count}, latest reason: ${entry.reason ?? "not recorded"}`
       );
     }
+  }
+  if (smoke) {
+    lines.push("");
+    lines.push(
+      `Runtime smoke (opt-in, billed as verification usage): ${smoke.status === "failed" ? "FAILED" : "passed"} — the repository's configured smoke command ran on the head tree in ${(smoke.durationMs / 1000).toFixed(1)}s (exit ${smoke.exitCode === null || smoke.exitCode === undefined ? "not started" : smoke.exitCode}); the smoke entry is recorded in this run's audit record.`
+    );
   }
   if (configInvalid) {
     lines.push("");
