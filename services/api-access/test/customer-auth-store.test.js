@@ -379,3 +379,23 @@ test("ensureAccount writes first-touch attribution only at creation (SEO P0)", a
   // account is never rewritten by ensureAccount.
   assert.equal(commands[0].ConditionExpression, "attribute_not_exists(authKey)");
 });
+
+test("listAccounts scans only account records with cursor passthrough", async () => {
+  const commands = [];
+  const store = createDynamoCustomerAuthStore(clientWith(async (command) => {
+    commands.push(command.input);
+    return {
+      Items: [{ authKey: "account#acct_x", kind: "account", accountId: "acct_x", email: "x@example.com" }],
+      LastEvaluatedKey: { authKey: "account#acct_x" },
+    };
+  }), "auth-table");
+
+  const page = await store.listAccounts({ limit: 25, exclusiveStartKey: { authKey: "account#acct_prev" } });
+  assert.equal(commands[0].TableName, "auth-table");
+  assert.equal(commands[0].FilterExpression, "kind = :account");
+  assert.deepEqual(commands[0].ExpressionAttributeValues, { ":account": "account" });
+  assert.equal(commands[0].Limit, 25);
+  assert.deepEqual(commands[0].ExclusiveStartKey, { authKey: "account#acct_prev" });
+  assert.equal(page.items.length, 1);
+  assert.deepEqual(page.lastEvaluatedKey, { authKey: "account#acct_x" });
+});

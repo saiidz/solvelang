@@ -112,7 +112,16 @@ function customerAccounts(environment) {
 
 function adminCrm(environment) {
   const enabled = environment.API_ADMIN_CRM_ENABLED === "true";
-  return { adminCrmEnabled: enabled, adminCrmTable: enabled ? required(environment, "API_ADMIN_CRM_TABLE") : undefined, adminCrmProfileIndex: environment.API_ADMIN_CRM_PROFILE_INDEX ?? "RecordTypeUpdatedAtIndex" };
+  // Named admin operators (CRS pattern): the allowlist names the
+  // product accounts allowed to sign in to the admin console.
+  // Accounts still authenticate with their own password (+ TOTP
+  // when enabled) against the auth store - this list only decides
+  // WHICH accounts are operators. Comma-separated emails.
+  const adminOperatorEmails = String(environment.API_ADMIN_OPERATOR_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  return { adminCrmEnabled: enabled, adminCrmTable: enabled ? required(environment, "API_ADMIN_CRM_TABLE") : undefined, adminCrmProfileIndex: environment.API_ADMIN_CRM_PROFILE_INDEX ?? "RecordTypeUpdatedAtIndex", adminOperatorEmails };
 }
 
 function supportAutomation(environment) {
