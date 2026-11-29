@@ -85,6 +85,20 @@ export type PrGateRoute =
   | { status: "failed"; error: string; provenance: string }
   | { status: "not-run"; reason: string; provenance: string };
 
+// Runtime smoke evidence (Verification Slice 4, opt-in): the
+// repository's own smoke command — named in its verification config
+// at the base SHA — executed once on the extracted head tree by the
+// verification service. Absent/null on every ordinary receipt: the
+// runtime section then keeps its read-only "not executed" finding.
+export type RuntimeSmokeEvidence = {
+  command: string;
+  exitCode: number | null;
+  timedOut: boolean;
+  durationMs: number;
+  assertion: { marker: string; observed: boolean } | null;
+  provenance: string;
+};
+
 export type ChangeImpactReceiptInput = {
   pr: ReceiptPullRequest;
   files: ReceiptChangedFile[];
@@ -92,6 +106,7 @@ export type ChangeImpactReceiptInput = {
   reviews: ReceiptReview[];
   compare: ReceiptCompare | null;
   prGate: PrGateRoute;
+  runtimeSmoke?: RuntimeSmokeEvidence | null;
   readAt: string;
   source: string;
 };
@@ -313,12 +328,58 @@ export function buildChangeImpactReceipt(input: ChangeImpactReceiptInput): Chang
     });
   }
 
-  // --- Runtime behaviour is never assessed by a read-only receipt ----------
-  findings.push({
-    label: "unverified",
-    text: "Runtime behaviour of the changed code was not executed for this receipt (read-only service). No claim is made that the change works, only what the records above show.",
-    provenance: "No execution was performed; recorded as unverified, not guessed.",
-  });
+  // --- Runtime behaviour ---------------------------------------------------
+  // Never assessed by a read-only receipt — unless the repository
+  // opted into runtime smoke in its verification config, in which
+  // case the service executed the repo's own smoke command on the
+  // head tree and the evidence below states exactly what that run
+  // does and does not establish:
+  //   - a command that cannot start, times out, or exits non-zero
+  //     is a FAILED finding (the change does not start cleanly);
+  //   - exit 0 with the configured assertion marker observed is
+  //     VERIFIED for that assertion and nothing beyond it;
+  //   - exit 0 with no assertion is UNVERIFIED — startup was
+  //     observed, behaviour was not asserted.
+  const smoke = input.runtimeSmoke ?? null;
+  if (!smoke) {
+    findings.push({
+      label: "unverified",
+      text: "Runtime behaviour of the changed code was not executed for this receipt (read-only service). No claim is made that the change works, only what the records above show.",
+      provenance: "No execution was performed; recorded as unverified, not guessed.",
+    });
+  } else if (smoke.timedOut || smoke.exitCode === null) {
+    findings.push({
+      label: "failed",
+      text: smoke.timedOut
+        ? `Runtime smoke did not complete: the repository's configured smoke command (\`${smoke.command}\`) did not exit within ${(smoke.durationMs / 1000).toFixed(1)}s on the head tree and was stopped — the change does not start cleanly under its own smoke command.`
+        : `Runtime smoke did not complete: the repository's configured smoke command (\`${smoke.command}\`) could not be started on the head tree, so no startup evidence exists for this change.`,
+      provenance: smoke.provenance,
+    });
+  } else if (smoke.exitCode !== 0) {
+    findings.push({
+      label: "failed",
+      text: `Runtime smoke failed: the repository's configured smoke command (\`${smoke.command}\`) exited with code ${smoke.exitCode} in ${(smoke.durationMs / 1000).toFixed(1)}s on the head tree — the change does not start cleanly under its own smoke command.`,
+      provenance: smoke.provenance,
+    });
+  } else if (smoke.assertion && !smoke.assertion.observed) {
+    findings.push({
+      label: "failed",
+      text: `Runtime smoke assertion failed: the repository's configured smoke command (\`${smoke.command}\`) exited 0 in ${(smoke.durationMs / 1000).toFixed(1)}s, but the expected output marker ("${smoke.assertion.marker}") was not observed in its output.`,
+      provenance: smoke.provenance,
+    });
+  } else if (smoke.assertion && smoke.assertion.observed) {
+    findings.push({
+      label: "verified",
+      text: `Runtime smoke passed with its assertion: the repository's configured smoke command (\`${smoke.command}\`) exited 0 in ${(smoke.durationMs / 1000).toFixed(1)}s on the head tree and the expected output marker ("${smoke.assertion.marker}") was observed. This verifies startup plus that one assertion — nothing beyond it.`,
+      provenance: smoke.provenance,
+    });
+  } else {
+    findings.push({
+      label: "unverified",
+      text: `Runtime smoke ran: the repository's configured smoke command (\`${smoke.command}\`) exited 0 in ${(smoke.durationMs / 1000).toFixed(1)}s on the head tree, so the change starts under its own smoke command. No assertion was configured, so runtime behaviour beyond startup is recorded as unverified, not verified.`,
+      provenance: smoke.provenance,
+    });
+  }
 
   const verified = findings.filter((finding) => finding.label === "verified").length;
   const failed = findings.filter((finding) => finding.label === "failed").length;
@@ -344,7 +405,12 @@ export function buildChangeImpactReceipt(input: ChangeImpactReceiptInput): Chang
         : input.prGate.status === "failed"
           ? `SolveLang PR Gate (report-only): failed — ${input.prGate.error} ${input.prGate.provenance}`
           : `SolveLang PR Gate (report-only): not run — ${input.prGate.reason} ${input.prGate.provenance}`,
-      "Nothing was posted, commented, reviewed, or forked. Read-only throughout.",
+      ...(smoke
+        ? [
+            `Runtime smoke (opt-in, billed as verification usage): ran \`${smoke.command}\` on the extracted head tree — exit ${smoke.exitCode === null ? "not started" : smoke.exitCode}, ${(smoke.durationMs / 1000).toFixed(1)}s.`,
+            "Nothing was posted, commented, reviewed, or forked. The only code executed was the repository's own opt-in smoke command, on the extracted tree, with a scrubbed environment.",
+          ]
+        : ["Nothing was posted, commented, reviewed, or forked. Read-only throughout."]),
     ],
     affectedAreas: affectedAreasFor(input.files),
     findings,
