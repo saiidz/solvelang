@@ -94,5 +94,6 @@ Every runner minute includes SolveLang Job Protection: you are billed only for j
 
 - [Source repository](https://github.com/saiidz/solvelang): The open-source SolveLang repository — language runtime, CLI, and web tooling
 - [License](https://github.com/saiidz/solvelang/blob/main/LICENSE): The repository license
+- [X (@solve_lang)](https://x.com/solve_lang): SolveLang on X — product updates and release notes
 
 Contact: hello@solve-lang.com
