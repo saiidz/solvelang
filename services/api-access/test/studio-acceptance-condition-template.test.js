@@ -37,3 +37,13 @@ test("maintenance script still requires the same condition by name", async () =>
     "production-maintenance.mjs names StudioAcceptanceOriginConfigured as the required condition",
   );
 });
+
+test("template carries the cfn-lint W8001 suppression for the intentional non-use", async () => {
+  const source = await readFile(templateUrl, "utf8");
+  const metadataStart = source.indexOf("\nMetadata:\n");
+  assert.notEqual(metadataStart, -1, "template has a Metadata section");
+  const metadata = source.slice(metadataStart, source.indexOf("\nParameters:", metadataStart));
+  assert.equal(metadata.includes("cfn-lint:"), true, "Metadata configures cfn-lint");
+  assert.equal(metadata.includes("ignore_checks:"), true, "Metadata lists ignored checks");
+  assert.equal(metadata.includes("- W8001"), true, "W8001 is the suppressed check");
+});
