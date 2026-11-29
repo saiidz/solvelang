@@ -54,6 +54,12 @@ jobs:
     env:
       SOURCE_SHA: ${{ github.event.pull_request.head.sha || github.sha }}
       TARGET: ${{ matrix.target }}
+      # A Windows checkout must not rewrite line endings: the shipped
+      # example is formatter-checked byte-exactly and solvec fmt is
+      # LF-canonical (same guard as wasm-artifact-security.yml).
+      GIT_CONFIG_COUNT: "1"
+      GIT_CONFIG_KEY_0: core.autocrlf
+      GIT_CONFIG_VALUE_0: "false"
     defaults:
       run:
         shell: bash
