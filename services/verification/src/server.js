@@ -14,7 +14,9 @@
 //   POST /webhooks/github         signed pull_request ingress: 202
 //                                 immediately, the run proceeds async;
 //                                 also the `/solvelang verify` comment
-//                                 command (issue_comment events)
+//                                 command and the `/solvelang dismiss`
+//                                 dismissal command (issue_comment
+//                                 events)
 //   POST /backtest                start a public-repo backtest job
 //   GET  /backtest/<id>           poll a backtest job / report
 //
@@ -50,9 +52,16 @@ import {
   isValidRepoSlug,
 } from "./backtest.js";
 import { createFileAuditStore } from "./audit-store.js";
-import { createGitHubClient, CHECK_RUN_NAME } from "./github.js";
+import {
+  createGitHubClient,
+  CHECK_RUN_NAME,
+  DISMISSALS_MARKER,
+} from "./github.js";
 import { buildManifest } from "./manifest.js";
-import { parseIssueCommentTrigger } from "./trigger.js";
+import {
+  parseDismissalCommands,
+  parseIssueCommentTrigger,
+} from "./trigger.js";
 import {
   createChangedFilesReader,
   createGateCliRunner,
@@ -202,6 +211,8 @@ async function startRun(payload) {
     matchGlob: kit.policy.matchGlob,
     postAudit,
     onAudit: (record) => auditStore.appendRun(record),
+    listDismissals: (repo) =>
+      auditStore.listEvents({ repo, kind: "dismissal" }),
     workRoot: config.workRoot,
     settleTimeoutMs: config.settleTimeoutMs,
     settleRegistrationMs: config.settleRegistrationMs,
@@ -258,6 +269,67 @@ async function startVerifyRun(trigger) {
       base: { sha: pr.base.sha },
     },
   });
+}
+
+// --- Dismissal commands (Slice 3, item 4) ---
+//
+// A `/solvelang dismiss <rule> [<path>]: <reason>` comment records
+// reviewer dismissals in the audit store, then refreshes the PR's
+// dismissal-ledger comment from the store so the full history —
+// every dismissal with its reason — stays visible on the PR. The
+// store append is the record; the comment is a view of it.
+async function recordDismissals(commands) {
+  const credentials = await loadCredentials();
+  if (!credentials || commands.length === 0) return;
+  const first = commands[0];
+  for (const command of commands) {
+    await auditStore.appendEvent({
+      kind: "dismissal",
+      repo: `${command.owner}/${command.repo}`,
+      pr: command.prNumber,
+      findingKey: command.findingKey,
+      rule: command.rule,
+      path: command.path,
+      reason: command.reason,
+      actor: command.actor,
+      commentId: command.commentId,
+    });
+  }
+  if (!first.installationId) return;
+  const appAuth = createAppAuth({
+    appId: credentials.id,
+    privateKeyPem: credentials.pem,
+  });
+  const token = await appAuth.getInstallationToken(first.installationId);
+  const client = createGitHubClient({ token });
+  const fullName = `${first.owner}/${first.repo}`;
+  const events = await auditStore.listEvents({
+    repo: fullName,
+    kind: "dismissal",
+  });
+  const forPr = events.filter((event) => event.pr === first.prNumber);
+  const lines = [
+    DISMISSALS_MARKER,
+    "## SolveLang Verification — dismissal history",
+    "",
+    "Reviewer dismissals recorded in the audit log. A dismissal never",
+    "changes a finding's grade and never suppresses failed evidence;",
+    "repeat dismissals of the same rule on the same path lower that",
+    "finding's annotation level only.",
+    "",
+  ];
+  for (const event of forPr) {
+    lines.push(
+      `- \`${event.findingKey}\` — ${event.reason ?? "no reason recorded"}` +
+        (event.actor ? ` (by ${event.actor})` : "")
+    );
+  }
+  await client.upsertDismissalsComment(
+    first.owner,
+    first.repo,
+    first.prNumber,
+    lines.join("\n")
+  );
 }
 
 // --- Backtest (public, read-only) ---
@@ -457,6 +529,14 @@ async function handleWebhook(req, res) {
       json(res, 202, { accepted: true });
       startVerifyRun(trigger).catch((err) => {
         console.error("verify_trigger_failed", err?.name || "Error");
+      });
+      return;
+    }
+    const dismissals = parseDismissalCommands(payload);
+    if (dismissals.length > 0) {
+      json(res, 202, { accepted: true });
+      recordDismissals(dismissals).catch((err) => {
+        console.error("dismissal_record_failed", err?.name || "Error");
       });
       return;
     }
