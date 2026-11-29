@@ -12,6 +12,8 @@
 //                                 them to the credentials file (0600)
 //   GET  /install                 redirect to the app's install page
 //   POST /webhooks/github         signed pull_request ingress: 202
+//                                 (also merge_group checks_requested
+//                                 for merge-queue honesty runs)
 //                                 immediately, the run proceeds async;
 //                                 also the `/solvelang verify` comment
 //                                 command and the `/solvelang dismiss`
@@ -22,6 +24,11 @@
 //   GET  /audit/export?repo=o/r   admin-gated audit-log export (JSON
 //                                 download; decision ids reconcile
 //                                 1:1 with the governance log)
+//   POST /audit/corrections       admin-gated false-label correction
+//                                 intake for the public ledger
+//   GET  /ledger/<owner>/<repo>   public false-label ledger page
+//   GET  /analytics/<owner>/<repo>
+//                                 admin-gated per-repo analytics
 //
 // The app itself is created by the manifest flow, so its permission
 // set is exactly the manifest's — locked minimal at creation
@@ -56,6 +63,12 @@ import {
 } from "./backtest.js";
 import { createFileAuditStore } from "./audit-store.js";
 import { buildAuditExport } from "./export.js";
+import {
+  deriveAnalytics,
+  deriveFalseLabelLedger,
+  renderAnalyticsPage,
+  renderLedgerPage,
+} from "./surface.js";
 import { createSiemDeliverer } from "./siem.js";
 import {
   createGitHubClient,
@@ -67,8 +80,10 @@ import {
   parseDismissalCommands,
   parseIssueCommentTrigger,
 } from "./trigger.js";
+import { parseMergeGroupTrigger } from "./queue.js";
 import {
   createChangedFilesReader,
+  createCompareFilesReader,
   createGateCliRunner,
   createTarballTreeFetcher,
   createVerificationRunner,
@@ -217,6 +232,85 @@ function isAdminRequest(req) {
   );
 }
 
+// --- Trust surfaces (Slice 3, items 3 + 5) ---
+//
+// The false-label ledger is public: it is the honesty instrument,
+// and hiding it would defeat it. The analytics dashboard and the
+// correction intake are admin-gated (the same token as the export).
+
+function surfaceRepoFromPath(url, prefix) {
+  const rest = url.pathname.slice(prefix.length);
+  const parts = rest.split("/").filter(Boolean);
+  if (parts.length !== 2) return null;
+  return `${decodeURIComponent(parts[0])}/${decodeURIComponent(parts[1])}`;
+}
+
+async function handleLedgerPage(req, res, url) {
+  const repo = surfaceRepoFromPath(url, "/ledger/");
+  if (!repo) {
+    json(res, 400, { error: "invalid_repository" });
+    return;
+  }
+  const runs = await auditStore.listRuns({ repo });
+  const events = await auditStore.listEvents({ repo });
+  html(res, 200, renderLedgerPage(deriveFalseLabelLedger({ repo, runs, events })));
+}
+
+async function handleAnalyticsPage(req, res, url) {
+  if (!isAdminRequest(req)) {
+    json(res, 401, { error: "unauthorized" });
+    return;
+  }
+  const repo = surfaceRepoFromPath(url, "/analytics/");
+  if (!repo) {
+    json(res, 400, { error: "invalid_repository" });
+    return;
+  }
+  const runs = await auditStore.listRuns({ repo });
+  const events = await auditStore.listEvents({ repo });
+  html(res, 200, renderAnalyticsPage(deriveAnalytics({ repo, runs, events })));
+}
+
+async function handleCorrection(req, res) {
+  if (!isAdminRequest(req)) {
+    json(res, 401, { error: "unauthorized" });
+    return;
+  }
+  let body;
+  try {
+    body = JSON.parse((await readBody(req, 16 * 1024)) || "{}");
+  } catch {
+    json(res, 400, { error: "invalid_json" });
+    return;
+  }
+  const repo = typeof body.repo === "string" ? body.repo : "";
+  const labels = new Set(["verified", "failed", "unverified"]);
+  if (
+    !/^[^/\s]+\/[^/\s]+$/.test(repo) ||
+    typeof body.findingKey !== "string" ||
+    body.findingKey === "" ||
+    !labels.has(body.originalLabel) ||
+    !labels.has(body.correctedLabel) ||
+    typeof body.reason !== "string" ||
+    body.reason.trim() === ""
+  ) {
+    json(res, 400, { error: "invalid_correction" });
+    return;
+  }
+  const stored = await auditStore.appendEvent({
+    kind: "correction",
+    repo,
+    pr: Number.isSafeInteger(body.pr) ? body.pr : null,
+    findingKey: body.findingKey,
+    originalLabel: body.originalLabel,
+    correctedLabel: body.correctedLabel,
+    reason: body.reason.trim(),
+    actor: typeof body.actor === "string" ? body.actor : null,
+  });
+  notifySiem("verification.correction", stored);
+  json(res, 201, { ok: true, id: stored.id });
+}
+
 async function handleAuditExport(req, res, url) {
   if (!isAdminRequest(req)) {
     json(res, 401, { error: "unauthorized" });
@@ -246,14 +340,8 @@ async function handleAuditExport(req, res, url) {
 
 const inFlight = new Set();
 
-async function startRun(payload) {
-  const credentials = await loadCredentials();
-  if (!credentials) return;
-  const appAuth = createAppAuth({
-    appId: credentials.id,
-    privateKeyPem: credentials.pem,
-  });
-  const runner = createVerificationRunner({
+function assembleRunner(appAuth) {
+  return createVerificationRunner({
     getToken: (installationId) => appAuth.getInstallationToken(installationId),
     createClient: (token) => createGitHubClient({ token }),
     collectReceiptInput: (options) => kit.collector.collectGithubReceiptInput(options),
@@ -268,6 +356,8 @@ async function startRun(payload) {
     }),
     fetchTree: createTarballTreeFetcher(),
     listChangedFiles: createChangedFilesReader(),
+    listCompareFiles: createCompareFilesReader(),
+    listRuns: (repo) => auditStore.listRuns({ repo }),
     matchGlob: kit.policy.matchGlob,
     postAudit,
     onAudit: async (record) => {
@@ -282,6 +372,16 @@ async function startRun(payload) {
     settleRegistrationMs: config.settleRegistrationMs,
     log: (event, detail) => console.error(event, detail),
   });
+}
+
+async function startRun(payload) {
+  const credentials = await loadCredentials();
+  if (!credentials) return;
+  const appAuth = createAppAuth({
+    appId: credentials.id,
+    privateKeyPem: credentials.pem,
+  });
+  const runner = assembleRunner(appAuth);
   const repository = payload.repository || {};
   const pr = payload.pull_request || {};
   const run = runner
@@ -394,6 +494,30 @@ async function recordDismissals(commands) {
     first.repo,
     first.prNumber,
     lines.join("\n")
+  );
+}
+
+// --- Merge-queue runs (Slice 3, item 1) ---
+
+async function startQueueRun(trigger) {
+  const credentials = await loadCredentials();
+  if (!credentials) return;
+  const appAuth = createAppAuth({
+    appId: credentials.id,
+    privateKeyPem: credentials.pem,
+  });
+  const runner = assembleRunner(appAuth);
+  const record = await runner.runQueueVerification({
+    installationId: trigger.installationId,
+    owner: trigger.owner,
+    repo: trigger.repo,
+    headSha: trigger.headSha,
+    baseSha: trigger.baseSha,
+    prNumbers: trigger.prNumbers,
+  });
+  console.error(
+    "verification_queue_run_complete",
+    `${record.repo} group=${trigger.prNumbers.join(",") || "none"} conclusion=${record.conclusion} check=${record.checkRunId} audit=${record.auditOk}`
   );
 }
 
@@ -608,6 +732,18 @@ async function handleWebhook(req, res) {
     json(res, 200, { ok: true, skipped: `issue_comment:${action}` });
     return;
   }
+  if (eventName === "merge_group" && action === "checks_requested") {
+    const trigger = parseMergeGroupTrigger(payload);
+    if (trigger && trigger.installationId) {
+      json(res, 202, { accepted: true });
+      startQueueRun(trigger).catch((err) => {
+        console.error("queue_trigger_failed", err?.name || "Error");
+      });
+      return;
+    }
+    json(res, 200, { ok: true, skipped: `merge_group:${action}` });
+    return;
+  }
   if (
     eventName === "pull_request" &&
     ["opened", "reopened", "synchronize"].includes(action) &&
@@ -658,6 +794,18 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname === "/audit/export") {
       await handleAuditExport(req, res, url);
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/audit/corrections") {
+      await handleCorrection(req, res);
+      return;
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/ledger/")) {
+      await handleLedgerPage(req, res, url);
+      return;
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/analytics/")) {
+      await handleAnalyticsPage(req, res, url);
       return;
     }
     if (req.method === "POST" && url.pathname === "/webhooks/github") {
