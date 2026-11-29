@@ -34,11 +34,16 @@ import { ApiAccessError } from "./service.js";
 //   signed-in session, and the tenant fetched is that session's own
 //   account (tenantId === accountId across this seam - see the owner
 //   panel note below). The one exception is the owner's own session,
-//   which keeps the pilot-tenant path it has always used (the ledger
-//   resolves the pilot name to the owner's tenant). A session with no
-//   resolvable account fetches nothing and answers
-//   { configured: false } - one customer's minutes are never served
-//   to another session.
+//   which reads the pilot key's PER-TENANT BREAKDOWN instead:
+//     GET {minutesBaseUrl}/accounts/{pilot}/minutes-summary/tenants
+//   -> { tenants: [ { tenantId, label, paused, balances, cache,
+//        lanes, byRepository, recentJobs, recommendation } ] }
+//   one labelled section per ledger tenant, never combined - the
+//   owner's operating picture, in which every balance is attributed
+//   to the account it belongs to. A non-owner session never reaches
+//   that route. A session with no resolvable account fetches nothing
+//   and answers { configured: false } - one customer's minutes are
+//   never served to another session.
 //
 // THE OWNER PANEL SEAM: the same minutes pointers also carry the
 // owner control panel. The api-handler routes under
@@ -199,13 +204,15 @@ export function createLiveCenterService({
       if (!minutesEnabled) {
         return { configured: false };
       }
-      // Per-account tenant resolution: the owner's session keeps the
-      // pilot-tenant path it has always used; every other signed-in
-      // account reads its OWN ledger tenant (tenantId === accountId
-      // across this seam). No resolvable account -> no upstream call
-      // and the not-configured shape, so a balance is never served
-      // to the wrong session.
-      const tenant = isOwnerSession(session)
+      // Per-account tenant resolution: the owner's session reads the
+      // pilot key's per-tenant breakdown (every ledger tenant, one
+      // labelled section each, never combined); every other signed-in
+      // account reads its OWN ledger tenant's combined summary
+      // (tenantId === accountId across this seam). No resolvable
+      // account -> no upstream call and the not-configured shape, so
+      // a balance is never served to the wrong session.
+      const owner = isOwnerSession(session);
+      const tenant = owner
         ? config.tenant
         : typeof session?.accountId === "string" && session.accountId.length > 0
           ? session.accountId
@@ -214,7 +221,9 @@ export function createLiveCenterService({
         return { configured: false };
       }
       const baseUrl = String(config.minutesBaseUrl).replace(/\/+$/, "");
-      const url = `${baseUrl}/accounts/${encodeURIComponent(tenant)}/minutes-summary`;
+      const url = owner
+        ? `${baseUrl}/accounts/${encodeURIComponent(tenant)}/minutes-summary/tenants`
+        : `${baseUrl}/accounts/${encodeURIComponent(tenant)}/minutes-summary`;
       const summary = await upstreamJson(url, config.minutesAdminToken);
       return { ...summary, configured: true };
     },

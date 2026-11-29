@@ -1363,8 +1363,12 @@ export type LiveCenterMinutesBalance = {
   note: string;
 };
 
-export type LiveCenterMinutesView = {
-  configured: boolean;
+// One account's minutes section: the balances, cache, lane split,
+// per-repository split, recent jobs and recommendation for ONE
+// ledger tenant. The combined single-account view is one of these;
+// the owner's per-tenant breakdown is a list of these, each labelled
+// with its account.
+export type LiveCenterMinutesSection = {
   balances: LiveCenterMinutesBalance[];
   cache: { gbStored: number | null; monthCostText: string; note: string } | null;
   lanes: {
@@ -1383,35 +1387,46 @@ export type LiveCenterMinutesView = {
     creditsDrawn: number | null;
   }[];
   recommendation: { text: string; actionLabel: string } | null;
+};
+
+// One tenant's section in the owner's per-tenant breakdown: the
+// tenant id, its display label and its paused flag ride alongside
+// the section, so a balance can never be read as another account's.
+export type LiveCenterMinutesTenant = LiveCenterMinutesSection & {
+  tenantId: string;
+  label: string;
+  paused: boolean;
+};
+
+export type LiveCenterMinutesView = LiveCenterMinutesSection & {
+  configured: boolean;
+  // The owner's per-tenant breakdown; empty for every other session,
+  // whose view is the single combined section above.
+  tenants: LiveCenterMinutesTenant[];
   buyPath: string;
 };
 
-export function normalizeLiveCenterMinutes(raw: unknown): LiveCenterMinutesView {
-  const root = asRecord(raw);
-  const configured = root.configured === true;
+function normalizeMinutesSection(root: Record<string, unknown>): LiveCenterMinutesSection {
   const nullable = (value: unknown) =>
     typeof value === "number" && Number.isFinite(value) ? value : null;
   const cacheRaw = asRecord(root.cache);
   const lanesRaw = asRecord(root.lanes);
   const recommendationRaw = asRecord(root.recommendation);
   return {
-    configured,
-    balances: configured
-      ? asArray(root.balances).map((item) => {
-          const balance = asRecord(item);
-          return {
-            kind: asText(balance.kind),
-            label: asText(balance.label),
-            minutesLeft: nullable(balance.minutesLeft),
-            packMinutes: nullable(balance.packMinutes),
-            rateText: asText(balance.rateText),
-            lowBalance: balance.lowBalance === true,
-            note: asText(balance.note),
-          };
-        })
-      : [],
+    balances: asArray(root.balances).map((item) => {
+      const balance = asRecord(item);
+      return {
+        kind: asText(balance.kind),
+        label: asText(balance.label),
+        minutesLeft: nullable(balance.minutesLeft),
+        packMinutes: nullable(balance.packMinutes),
+        rateText: asText(balance.rateText),
+        lowBalance: balance.lowBalance === true,
+        note: asText(balance.note),
+      };
+    }),
     cache:
-      configured && Object.keys(cacheRaw).length > 0
+      Object.keys(cacheRaw).length > 0
         ? {
             gbStored: nullable(cacheRaw.gbStored),
             monthCostText: asText(cacheRaw.monthCostText),
@@ -1419,7 +1434,7 @@ export function normalizeLiveCenterMinutes(raw: unknown): LiveCenterMinutesView 
           }
         : null,
     lanes:
-      configured && Object.keys(lanesRaw).length > 0
+      Object.keys(lanesRaw).length > 0
         ? {
             windowLabel: asText(lanesRaw.windowLabel),
             spotMinutes: nullable(lanesRaw.spotMinutes),
@@ -1427,36 +1442,62 @@ export function normalizeLiveCenterMinutes(raw: unknown): LiveCenterMinutesView 
             creditsDrawn: nullable(lanesRaw.creditsDrawn),
           }
         : null,
-    byRepository: configured
-      ? asArray(root.byRepository).map((item) => {
-          const row = asRecord(item);
+    byRepository: asArray(root.byRepository).map((item) => {
+      const row = asRecord(item);
+      return {
+        repo: asText(row.repo),
+        minutes: nullable(row.minutes),
+        jobs: nullable(row.jobs),
+      };
+    }),
+    recentJobs: asArray(root.recentJobs).map((item) => {
+      const job = asRecord(item);
+      return {
+        name: asText(job.name),
+        repo: asText(job.repo),
+        machine: asText(job.machine),
+        lane: asText(job.lane),
+        durationText: asText(job.durationText),
+        creditsDrawn: nullable(job.creditsDrawn),
+      };
+    }),
+    recommendation: asText(recommendationRaw.text)
+      ? {
+          text: asText(recommendationRaw.text),
+          actionLabel: asText(recommendationRaw.actionLabel) || "See your options",
+        }
+      : null,
+  };
+}
+
+function emptyMinutesSection(): LiveCenterMinutesSection {
+  return {
+    balances: [],
+    cache: null,
+    lanes: null,
+    byRepository: [],
+    recentJobs: [],
+    recommendation: null,
+  };
+}
+
+export function normalizeLiveCenterMinutes(raw: unknown): LiveCenterMinutesView {
+  const root = asRecord(raw);
+  const configured = root.configured === true;
+  return {
+    configured,
+    ...(configured ? normalizeMinutesSection(root) : emptyMinutesSection()),
+    tenants: configured
+      ? asArray(root.tenants).map((item) => {
+          const tenant = asRecord(item);
           return {
-            repo: asText(row.repo),
-            minutes: nullable(row.minutes),
-            jobs: nullable(row.jobs),
+            tenantId: asText(tenant.tenantId),
+            label: asText(tenant.label) || asText(tenant.tenantId),
+            paused: tenant.paused === true,
+            ...normalizeMinutesSection(tenant),
           };
         })
       : [],
-    recentJobs: configured
-      ? asArray(root.recentJobs).map((item) => {
-          const job = asRecord(item);
-          return {
-            name: asText(job.name),
-            repo: asText(job.repo),
-            machine: asText(job.machine),
-            lane: asText(job.lane),
-            durationText: asText(job.durationText),
-            creditsDrawn: nullable(job.creditsDrawn),
-          };
-        })
-      : [],
-    recommendation:
-      configured && asText(recommendationRaw.text)
-        ? {
-            text: asText(recommendationRaw.text),
-            actionLabel: asText(recommendationRaw.actionLabel) || "See your options",
-          }
-        : null,
     buyPath: asText(root.buyPath) || LIVE_CENTER_MINUTES_BUY_PATH,
   };
 }
