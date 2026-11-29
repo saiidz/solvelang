@@ -6,7 +6,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { analyzeN8nText, MAX_N8N_BYTES, MAX_N8N_NODES } from "./n8n.js";
 import { registerContextTools } from "./context-tools.js";
-import { registerVerifyTools } from "./verify-tools.js";
+import { registerVerifyTools } from "./verify-change.js";
 import { explainSolveGraphAlternativePaths, findSolveGraphAlternativePaths } from "./solve-graph-alternative-paths.js";
 import { explainSolveGraphImpact } from "./solve-graph-impact-explanation.js";
 import { findSolveGraphAffectedValidations } from "./solve-graph-affected-validations.js";

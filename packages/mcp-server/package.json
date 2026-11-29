@@ -100,8 +100,6 @@
     "LICENSE",
     "dist/src/verify-change.d.ts",
     "dist/src/verify-change.js",
-    "dist/src/verify-tools.d.ts",
-    "dist/src/verify-tools.js",
     "dist/src/verify-kit"
   ],
   "publishConfig": {

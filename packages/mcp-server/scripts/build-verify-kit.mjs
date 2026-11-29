@@ -22,6 +22,12 @@
 // re-run. The kit is a build artifact — never edited by hand and
 // never committed; the packed-tarball allowlist in
 // scripts/smoke-packed.mjs pins its exact contents.
+//
+// Staged builds: release-finalization qualification copies this
+// package alone into a temp directory (no sibling sources) and runs
+// `npm run build` there; the staged copy carries the built dist with
+// it, so the script keeps the carried kit in that shape and only
+// fails when neither the sources nor a built kit exist.
 import { spawnSync } from "node:child_process";
 import { cp, copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -33,6 +39,8 @@ const repoRoot = path.resolve(packageDir, "..", "..");
 const prGateDir = path.join(repoRoot, "packages", "pr-gate");
 const tscBin = path.join(prGateDir, "node_modules", ".bin", "tsc");
 const kitDir = path.join(packageDir, "dist", "src", "verify-kit");
+const receiptSource = path.join(repoRoot, "site", "app", "change-impact-receipt", "core", "receipt.ts");
+const verdictSource = path.join(repoRoot, "services", "verification", "src", "verdict.js");
 
 function run(command, args, cwd) {
   const result = spawnSync(command, args, { cwd, stdio: "inherit" });
@@ -42,11 +50,40 @@ function run(command, args, cwd) {
   }
 }
 
+// The kit is compiled from canonical sources that live OUTSIDE this
+// package (packages/pr-gate, the site receipt core, the verification
+// service's verdict layer). Release-finalization qualification stages
+// this package ALONE in a temp directory and runs `npm run build`
+// there — the sibling sources do not exist in that staging, but the
+// staged copy carries the already-built dist (kit included) with it.
+// In that shape the honest build is: keep the carried kit, compile
+// the package's own TypeScript, and say so. In a real repository
+// checkout the sources are present and the kit is always rebuilt
+// from them; sources missing AND no carried kit is a hard failure.
+const kitSourcesPresent =
+  existsSync(prGateDir) && existsSync(receiptSource) && existsSync(verdictSource);
+if (!kitSourcesPresent) {
+  const carriedKit = [
+    path.join(kitDir, "pr-gate", "packages", "pr-gate", "src", "cli.js"),
+    path.join(kitDir, "receipt.cjs"),
+    path.join(kitDir, "verdict.mjs"),
+  ];
+  if (carriedKit.every((artifact) => existsSync(artifact))) {
+    console.log(
+      "build-verify-kit: canonical kit sources are not present (staged package build) — keeping the kit already built in dist/src/verify-kit"
+    );
+    process.exit(0);
+  }
+  console.error(
+    "build-verify-kit: canonical kit sources are missing and no built kit exists in dist/src/verify-kit — build from a full repository checkout"
+  );
+  process.exit(1);
+}
+
 if (!existsSync(tscBin)) {
   run("npm", ["ci"], prGateDir);
 }
 run("npm", ["run", "build"], prGateDir);
-
 await rm(kitDir, { recursive: true, force: true });
 await mkdir(kitDir, { recursive: true });
 
@@ -71,7 +108,6 @@ await writeFile(path.join(kitDir, "pr-gate", "package.json"), '{\n  "type": "com
 
 // 2. The receipt core, compiled standalone exactly as the service's
 // build-kit compiles it (CommonJS, renamed to .cjs).
-const receiptSource = path.join(repoRoot, "site", "app", "change-impact-receipt", "core", "receipt.ts");
 const receiptStage = path.join(kitDir, "receipt-stage");
 await mkdir(receiptStage, { recursive: true });
 run(
@@ -90,10 +126,7 @@ await copyFile(path.join(receiptStage, "receipt.js"), path.join(kitDir, "receipt
 await rm(receiptStage, { recursive: true, force: true });
 
 // 3. The verdict layer, verbatim.
-await copyFile(
-  path.join(repoRoot, "services", "verification", "src", "verdict.js"),
-  path.join(kitDir, "verdict.mjs")
-);
+await copyFile(verdictSource, path.join(kitDir, "verdict.mjs"));
 
 const expected = [
   path.join(kitDir, "pr-gate", "packages", "pr-gate", "src", "cli.js"),
