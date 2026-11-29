@@ -191,3 +191,58 @@ test("SAM contract is opt-in and never puts the upstream secret into a browser/s
   assert.match(template, /AdminSessionSecret:\n    Type: String\n    NoEcho: true/);
   assert.doesNotMatch(template, /NEXT_PUBLIC|Output.*Secret|Value:.*UpstreamAdminSecret/);
 });
+
+test("proxied requests carry the named operator as the audit actor", async () => {
+  const calls = [];
+  const application = app({
+    fetchImpl: async (url, options) => {
+      if (String(url).endsWith("/internal/admin/session/login")) return upstreamDouble(url, options);
+      calls.push({ url: String(url), options });
+      return new Response("{}", { status: 200 });
+    },
+  });
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
+  const token = cookieToken(login);
+  await application(event("GET", "/customers", { cookies: [`${ADMIN_COOKIE}=${token}`], query: { accountId } }));
+  assert.equal(calls[0].options.headers["x-solvelang-admin-actor"], operatorEmail);
+  assert.equal(calls[0].options.headers["x-solvelang-admin-secret"], upstreamSecret);
+});
+
+test("session endpoint reports the signed-in operator identity", async () => {
+  const application = app();
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
+  const token = cookieToken(login);
+  const session = await application(event("GET", "/session", { cookies: [`${ADMIN_COOKIE}=${token}`] }));
+  assert.equal(session.statusCode, 200);
+  const payload = JSON.parse(session.body);
+  assert.equal(payload.operator.email, operatorEmail);
+  assert.equal(payload.operator.accountId, accountId);
+});
+
+test("module routes proxy to the reviewed upstream paths with whitelisted query keys", async () => {
+  const calls = [];
+  const application = app({
+    fetchImpl: async (url, options) => {
+      if (String(url).endsWith("/internal/admin/session/login")) return upstreamDouble(url, options);
+      calls.push(String(url));
+      return new Response("{}", { status: 200 });
+    },
+  });
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
+  const token = cookieToken(login);
+  const cookies = [`${ADMIN_COOKIE}=${token}`];
+
+  await application(event("GET", "/accounts", { cookies, query: { query: "examp", plan: "developer", status: "active", ignored: "x" } }));
+  assert.match(calls[0], /\/internal\/admin\/accounts\?query=examp&plan=developer&status=active$/);
+
+  await application(event("GET", "/balances", { cookies }));
+  assert.match(calls[1], /\/internal\/admin\/balances$/);
+
+  await application(event("GET", "/accounting", { cookies, query: { email: operatorEmail, ignored: "x" } }));
+  assert.match(calls[2], /\/internal\/admin\/accounting\?email=op%40example.com$/);
+});
+
+test("template no longer wires any password hash into the gateway function", async () => {
+  const template = await readFile(new URL("../template.yaml", import.meta.url), "utf8");
+  assert.doesNotMatch(template, /SOLVELANG_ADMIN_PASSWORD_SCRYPT/);
+});
