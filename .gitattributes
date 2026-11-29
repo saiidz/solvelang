@@ -5,3 +5,9 @@
 # verified against the pin on every host): LF on every platform, so a
 # Windows checkout cannot rewrite it to CRLF and break the hash.
 /site/public/wasm/** binary
+
+# The shipped gate example is formatter-checked byte-exactly by the
+# native qualification (solvec fmt is LF-canonical): LF on every
+# platform, so a Windows checkout cannot rewrite it to CRLF and fail
+# the formatter test on runners whose git defaults to autocrlf.
+/examples/gated_release.solve text eol=lf
