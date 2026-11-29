@@ -30,6 +30,10 @@
 // dispatched fix PR #4 authored by solvelang-process-solution[bot]
 // (whitespace-only changes) merged, re-check graded 3 verified / 0
 // failed / 0 unverified with the audit entry posted.
+// Stage 5 (Nov 29, 2026): matrix-monorepo-analysis is proven as an
+// analysis recipe — fixture run graded 4 verified / 0 failed / 1
+// unverified with the audit entry posted and the matrix artifact in
+// the receipt (no fix-PR leg: the recipe reports, it does not edit).
 // Every other recipe remains unproven and
 // unclaimable.
 
@@ -74,7 +78,7 @@ const RECIPE_DEFINITIONS = Object.freeze([
     title: "Matrix monorepo analysis",
     triggerClasses: Object.freeze(["pull_request", "manual"]),
     identityClass: "verification-app",
-    proven: false,
+    proven: true,
   }),
   Object.freeze({
     id: "dependency-secret-scanner",

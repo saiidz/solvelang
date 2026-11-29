@@ -32,6 +32,7 @@ import { createRecipesGitHubClient, splitRepo } from "./github.js";
 import { createImportOrganizationExecutor } from "./import-organization.js";
 import { createErrorMessageRefactorsExecutor } from "./error-message-refactors.js";
 import { createLintAutofixExecutor } from "./lint-autofix.js";
+import { createMatrixMonorepoAnalysisExecutor } from "./matrix-monorepo-analysis.js";
 import { createLicenseHeadersExecutor } from "./license-headers.js";
 import { defaultRegistry } from "./registry.js";
 import { createRecipesRunner } from "./runner.js";
@@ -95,6 +96,9 @@ export function createRecipesService(overrides = {}) {
     : null;
   const errorMessageRefactorsExecutor = githubSource
     ? createErrorMessageRefactorsExecutor({ source: githubSource, dispatchFix, fixViaMgov })
+    : null;
+  const matrixMonorepoAnalysisExecutor = githubSource
+    ? createMatrixMonorepoAnalysisExecutor({ source: githubSource })
     : null;
   const runner = createRecipesRunner({
     registry,
@@ -163,6 +167,20 @@ export function createRecipesService(overrides = {}) {
             };
           }
           return errorMessageRefactorsExecutor(args);
+        }
+        if (args.definition.id === "matrix-monorepo-analysis") {
+          if (!matrixMonorepoAnalysisExecutor) {
+            return {
+              conclusion: "failure",
+              findings: [
+                {
+                  label: "unverified",
+                  text: "matrix-monorepo-analysis: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                },
+              ],
+            };
+          }
+          return matrixMonorepoAnalysisExecutor(args);
         }
         return {
           conclusion: "success",
