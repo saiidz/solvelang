@@ -43,6 +43,10 @@
 // recipe — fixture run graded 1 verified / 6 failed / 0 unverified
 // with the audit entry posted (no fix-PR leg: the recipe reports,
 // it does not edit).
+// Stage 8 (Nov 29, 2026): security-review is proven as an analysis
+// recipe — fixture run graded 1 verified / 6 failed / 0 unverified
+// with the audit entry posted (no fix-PR leg: the recipe reports,
+// it does not edit).
 // Every other recipe remains unproven and
 // unclaimable.
 
@@ -108,7 +112,7 @@ const RECIPE_DEFINITIONS = Object.freeze([
     title: "Security review",
     triggerClasses: Object.freeze(["pull_request", "schedule", "manual"]),
     identityClass: "verification-app",
-    proven: false,
+    proven: true,
   }),
 ]);
 

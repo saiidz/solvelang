@@ -31,14 +31,14 @@ test("registry holds exactly the 8 program recipes with their classes", () => {
   }
 });
 
-test("claims discipline: only the proven stages' recipes are public (Stage 1 + 2 + 3 + 5 + 6 + 7 proofs)", () => {
-  const PROVEN = new Set(["license-headers", "import-organization", "lint-autofix", "matrix-monorepo-analysis", "dependency-secret-scanner", "code-review"]);
+test("claims discipline: only the proven stages' recipes are public (Stage 1 + 2 + 3 + 5 + 6 + 7 + 8 proofs)", () => {
+  const PROVEN = new Set(["license-headers", "import-organization", "lint-autofix", "matrix-monorepo-analysis", "dependency-secret-scanner", "code-review", "security-review"]);
   for (const recipe of defaultRegistry.catalog()) {
     assert.equal(recipe.proven, PROVEN.has(recipe.id), recipe.id);
   }
   assert.deepEqual(
     defaultRegistry.publicCatalog().map((recipe) => recipe.id),
-    ["license-headers", "import-organization", "lint-autofix", "matrix-monorepo-analysis", "dependency-secret-scanner", "code-review"]
+    ["license-headers", "import-organization", "lint-autofix", "matrix-monorepo-analysis", "dependency-secret-scanner", "code-review", "security-review"]
   );
 });
 
@@ -55,10 +55,10 @@ test("internal test recipes never appear in the catalog, even if marked proven",
   ]);
   assert.equal(registry.catalog().length, 8);
   // The internal probe never joins the public catalog; the only
-  // publicly claimable recipes are the proven ones (Stages 1 + 2 + 3 + 5 + 6 + 7).
+  // publicly claimable recipes are the proven ones (Stages 1 + 2 + 3 + 5 + 6 + 7 + 8).
   assert.deepEqual(
     registry.publicCatalog().map((recipe) => recipe.id),
-    ["license-headers", "import-organization", "lint-autofix", "matrix-monorepo-analysis", "dependency-secret-scanner", "code-review"]
+    ["license-headers", "import-organization", "lint-autofix", "matrix-monorepo-analysis", "dependency-secret-scanner", "code-review", "security-review"]
   );
   assert.equal(registry.get("stage0-fixture-probe").internal, true);
 });
