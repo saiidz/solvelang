@@ -11,6 +11,7 @@ applications:
         build:
           commands:
             - npm run build:studio-acceptance
+            - mkdir -p out/admin && cp ../admin-console-static/index.html ../admin-console-static/styles.css ../admin-console-static/config.js ../admin-console-static/app.js out/admin/
       artifacts:
         baseDirectory: out
         files:
