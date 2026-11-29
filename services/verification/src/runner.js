@@ -34,6 +34,7 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 import { CHECK_RUN_NAME, COMMENT_MARKER } from "./github.js";
+import { collectRunFindings } from "./findings.js";
 import {
   computeAnnotations,
   computeBlocking,
@@ -60,6 +61,7 @@ export function createVerificationRunner(deps) {
     listChangedFiles,
     matchGlob,
     postAudit,
+    onAudit,
     workRoot,
     settleTimeoutMs = 180_000,
     settlePollMs = 10_000,
@@ -109,6 +111,21 @@ export function createVerificationRunner(deps) {
     }
   }
 
+  // One audit path for every run outcome: post the record to the
+  // governance log (existing behavior — a failed post never fails
+  // the run), carry the returned MGOV decision + its id (the 1:1
+  // reconciliation key) on the record, then dual-write the record
+  // to the service's own audit store when one is wired. A store
+  // failure is likewise non-fatal.
+  async function emitAudit(record, installationId) {
+    const audit = await postAudit(auditBody(record, installationId)).catch(() => null);
+    record.auditOk = Boolean(audit?.ok);
+    record.decisionId = audit?.decision?.id ?? audit?.decision?.decisionId ?? null;
+    record.decision = audit?.decision ?? null;
+    if (onAudit) await onAudit({ ...record }).catch(() => {});
+    return audit;
+  }
+
   async function runVerification({ installationId, owner, repo, prNumber, headSha, baseSha }) {
     const startedAt = Date.now();
     const fullName = `${owner}/${repo}`;
@@ -126,6 +143,9 @@ export function createVerificationRunner(deps) {
       commentOk: null,
       commentError: null,
       auditOk: false,
+      findings: null,
+      decisionId: null,
+      decision: null,
       durationMs: 0,
     };
 
@@ -203,12 +223,12 @@ export function createVerificationRunner(deps) {
           });
           record.conclusion = "error";
           record.durationMs = Date.now() - startedAt;
-          const audit = await postAudit(auditBody(record, installationId)).catch(() => null);
-          record.auditOk = Boolean(audit?.ok);
+          await emitAudit(record, installationId);
           return record;
         }
 
         const receipt = buildReceipt(input);
+        record.findings = collectRunFindings({ receipt, gateResult });
         record.grading = {
           verified: receipt.grading.verified,
           failed: receipt.grading.failed,
@@ -293,8 +313,7 @@ export function createVerificationRunner(deps) {
         await rm(workDir, { recursive: true, force: true }).catch(() => {});
       }
 
-      const audit = await postAudit(auditBody(record, installationId)).catch(() => null);
-      record.auditOk = Boolean(audit?.ok);
+      await emitAudit(record, installationId);
       return record;
     } catch (err) {
       record.conclusion = "error";
@@ -310,8 +329,7 @@ export function createVerificationRunner(deps) {
           })
           .catch(() => {});
       }
-      const audit = await postAudit(auditBody(record, installationId)).catch(() => null);
-      record.auditOk = Boolean(audit?.ok);
+      await emitAudit(record, installationId);
       return record;
     }
   }
