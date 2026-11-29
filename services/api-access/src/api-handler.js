@@ -155,19 +155,20 @@ export function createApiAccessHandler({
   }
 
   // Bot gate for the public, session-establishing routes (magic-link and
-  // password sign-in). The honeypot and timing checks always apply;
+  // password sign-in) and, with its own expected action, the public
+  // Verification Pilot checkout. The honeypot and timing checks always apply;
   // Turnstile applies when a verifier is configured (botProtection). A
   // failed check must be indistinguishable from success to the caller: no
   // email is sent, no record is created, and the response stays neutral —
   // the same verify-before-send rule the auth throttles already follow.
-  async function botCheckPasses(event, body) {
+  async function botCheckPasses(event, body, expectedAction = "signin") {
     if (typeof body?.website === "string" && body.website.trim() !== "") return false;
     if (typeof body?.formElapsedMs === "number" && body.formElapsedMs < BOT_TIMING_MIN_MS) return false;
     if (!botProtection) return true;
     return botProtection.verify({
       token: body?.turnstileToken,
       remoteIp: event?.requestContext?.http?.sourceIp,
-      expectedAction: "signin",
+      expectedAction,
     });
   }
 
@@ -309,12 +310,13 @@ export function createApiAccessHandler({
       // $450 deposit on SolveLang's own page (see
       // verification-pilot-checkout.js). Public like the other
       // /public POSTs and guarded by the same botCheckPasses
-      // Turnstile helper; a failed bot check refuses the checkout
+      // Turnstile helper with the pilot widget's "checkout" action;
+      // a failed bot check refuses the checkout
       // and no Stripe session is created.
       if (method === "POST" && path.endsWith("/public/verification-pilot/checkout")) {
         if (!verificationPilotCheckout) throw new ApiAccessError(503, "verification_pilot_checkout_disabled", "Verification Pilot checkout is not enabled.");
         const body = parseJson(event);
-        if (!(await botCheckPasses(event, body))) {
+        if (!(await botCheckPasses(event, body, "checkout"))) {
           throw new ApiAccessError(403, "bot_check_failed", "Bot check failed.");
         }
         return response(201, await verificationPilotCheckout.createCheckout({ email: body.email, repo: body.repo }));
