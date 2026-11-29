@@ -228,6 +228,25 @@ export function createLiveCenterService({
       return { ...summary, configured: true };
     },
 
+    // The admin console's Balances module: the per-tenant breakdown
+    // of the pilot tenant's minutes summary - every ledger tenant
+    // with its own balances, cache and paused state, never combined.
+    // Same fail-closed discipline as the owner panel above: this
+    // only ever runs behind the admin secret, and the runners admin
+    // token is set on the upstream call here and never returned.
+    async getMinutesTenants() {
+      if (!enabled) {
+        throw new ApiAccessError(503, "mgov_not_configured", "Live Center is not configured.");
+      }
+      if (!minutesEnabled) {
+        return { configured: false, tenants: [] };
+      }
+      const baseUrl = String(config.minutesBaseUrl).replace(/\/+$/, "");
+      const url = `${baseUrl}/accounts/${encodeURIComponent(config.tenant)}/minutes-summary/tenants`;
+      const summary = await upstreamJson(url, config.minutesAdminToken);
+      return { ...summary, configured: true };
+    },
+
     // The owner gate for the panel routes: BOTH halves of the
     // identity must match the signed-in session. A session carrying
     // only the email or only the account id is not the owner.
