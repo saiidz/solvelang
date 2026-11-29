@@ -32,6 +32,7 @@ import { createRecipesGitHubClient, splitRepo } from "./github.js";
 import { createImportOrganizationExecutor } from "./import-organization.js";
 import { createErrorMessageRefactorsExecutor } from "./error-message-refactors.js";
 import { createLintAutofixExecutor } from "./lint-autofix.js";
+import { createDependencySecretScannerExecutor } from "./dependency-secret-scanner.js";
 import { createMatrixMonorepoAnalysisExecutor } from "./matrix-monorepo-analysis.js";
 import { createLicenseHeadersExecutor } from "./license-headers.js";
 import { defaultRegistry } from "./registry.js";
@@ -99,6 +100,9 @@ export function createRecipesService(overrides = {}) {
     : null;
   const matrixMonorepoAnalysisExecutor = githubSource
     ? createMatrixMonorepoAnalysisExecutor({ source: githubSource })
+    : null;
+  const dependencySecretScannerExecutor = githubSource
+    ? createDependencySecretScannerExecutor({ source: githubSource })
     : null;
   const runner = createRecipesRunner({
     registry,
@@ -181,6 +185,20 @@ export function createRecipesService(overrides = {}) {
             };
           }
           return matrixMonorepoAnalysisExecutor(args);
+        }
+        if (args.definition.id === "dependency-secret-scanner") {
+          if (!dependencySecretScannerExecutor) {
+            return {
+              conclusion: "failure",
+              findings: [
+                {
+                  label: "unverified",
+                  text: "dependency-secret-scanner: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                },
+              ],
+            };
+          }
+          return dependencySecretScannerExecutor(args);
         }
         return {
           conclusion: "success",
