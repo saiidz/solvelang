@@ -1209,6 +1209,30 @@ Resources:
             ApiId: !Ref ApiAccessHttpApi
             Path: /internal/admin/customers/tasks/update
             Method: POST
+        AdminAccounts:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /internal/admin/accounts
+            Method: GET
+        AdminBalances:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /internal/admin/balances
+            Method: GET
+        AdminAccounting:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /internal/admin/accounting
+            Method: GET
+        AdminSessionLogin:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /internal/admin/session/login
+            Method: POST
         WhoAmI:
           Type: HttpApi
           Properties:
