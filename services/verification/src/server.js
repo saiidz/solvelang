@@ -22,6 +22,11 @@
 //   GET  /audit/export?repo=o/r   admin-gated audit-log export (JSON
 //                                 download; decision ids reconcile
 //                                 1:1 with the governance log)
+//   POST /audit/corrections       admin-gated false-label correction
+//                                 intake for the public ledger
+//   GET  /ledger/<owner>/<repo>   public false-label ledger page
+//   GET  /analytics/<owner>/<repo>
+//                                 admin-gated per-repo analytics
 //
 // The app itself is created by the manifest flow, so its permission
 // set is exactly the manifest's — locked minimal at creation
@@ -56,6 +61,12 @@ import {
 } from "./backtest.js";
 import { createFileAuditStore } from "./audit-store.js";
 import { buildAuditExport } from "./export.js";
+import {
+  deriveAnalytics,
+  deriveFalseLabelLedger,
+  renderAnalyticsPage,
+  renderLedgerPage,
+} from "./surface.js";
 import { createSiemDeliverer } from "./siem.js";
 import {
   createGitHubClient,
@@ -215,6 +226,85 @@ function isAdminRequest(req) {
     Boolean(config.adminToken) &&
     req.headers["x-admin-token"] === config.adminToken
   );
+}
+
+// --- Trust surfaces (Slice 3, items 3 + 5) ---
+//
+// The false-label ledger is public: it is the honesty instrument,
+// and hiding it would defeat it. The analytics dashboard and the
+// correction intake are admin-gated (the same token as the export).
+
+function surfaceRepoFromPath(url, prefix) {
+  const rest = url.pathname.slice(prefix.length);
+  const parts = rest.split("/").filter(Boolean);
+  if (parts.length !== 2) return null;
+  return `${decodeURIComponent(parts[0])}/${decodeURIComponent(parts[1])}`;
+}
+
+async function handleLedgerPage(req, res, url) {
+  const repo = surfaceRepoFromPath(url, "/ledger/");
+  if (!repo) {
+    json(res, 400, { error: "invalid_repository" });
+    return;
+  }
+  const runs = await auditStore.listRuns({ repo });
+  const events = await auditStore.listEvents({ repo });
+  html(res, 200, renderLedgerPage(deriveFalseLabelLedger({ repo, runs, events })));
+}
+
+async function handleAnalyticsPage(req, res, url) {
+  if (!isAdminRequest(req)) {
+    json(res, 401, { error: "unauthorized" });
+    return;
+  }
+  const repo = surfaceRepoFromPath(url, "/analytics/");
+  if (!repo) {
+    json(res, 400, { error: "invalid_repository" });
+    return;
+  }
+  const runs = await auditStore.listRuns({ repo });
+  const events = await auditStore.listEvents({ repo });
+  html(res, 200, renderAnalyticsPage(deriveAnalytics({ repo, runs, events })));
+}
+
+async function handleCorrection(req, res) {
+  if (!isAdminRequest(req)) {
+    json(res, 401, { error: "unauthorized" });
+    return;
+  }
+  let body;
+  try {
+    body = JSON.parse((await readBody(req, 16 * 1024)) || "{}");
+  } catch {
+    json(res, 400, { error: "invalid_json" });
+    return;
+  }
+  const repo = typeof body.repo === "string" ? body.repo : "";
+  const labels = new Set(["verified", "failed", "unverified"]);
+  if (
+    !/^[^/\s]+\/[^/\s]+$/.test(repo) ||
+    typeof body.findingKey !== "string" ||
+    body.findingKey === "" ||
+    !labels.has(body.originalLabel) ||
+    !labels.has(body.correctedLabel) ||
+    typeof body.reason !== "string" ||
+    body.reason.trim() === ""
+  ) {
+    json(res, 400, { error: "invalid_correction" });
+    return;
+  }
+  const stored = await auditStore.appendEvent({
+    kind: "correction",
+    repo,
+    pr: Number.isSafeInteger(body.pr) ? body.pr : null,
+    findingKey: body.findingKey,
+    originalLabel: body.originalLabel,
+    correctedLabel: body.correctedLabel,
+    reason: body.reason.trim(),
+    actor: typeof body.actor === "string" ? body.actor : null,
+  });
+  notifySiem("verification.correction", stored);
+  json(res, 201, { ok: true, id: stored.id });
 }
 
 async function handleAuditExport(req, res, url) {
@@ -658,6 +748,18 @@ const server = createServer(async (req, res) => {
     }
     if (req.method === "GET" && url.pathname === "/audit/export") {
       await handleAuditExport(req, res, url);
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/audit/corrections") {
+      await handleCorrection(req, res);
+      return;
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/ledger/")) {
+      await handleLedgerPage(req, res, url);
+      return;
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/analytics/")) {
+      await handleAnalyticsPage(req, res, url);
       return;
     }
     if (req.method === "POST" && url.pathname === "/webhooks/github") {
