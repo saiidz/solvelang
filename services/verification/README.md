@@ -50,11 +50,38 @@ merges, never touches settings.
 - `ignorePaths`: policy-glob paths excluded from the PR Gate's
   changed set (the receipt's file evidence stays complete; the
   excluded count is reported).
+- `runtimeSmoke` (opt-in, **off by default**): the repository's own
+  smoke command, executed once per run on the extracted head tree:
+
+  ```json
+  "runtimeSmoke": {
+    "enabled": true,
+    "command": "node server.js & sleep 2 && curl -sf http://localhost:3000/health",
+    "assertContains": "ok",
+    "timeoutMs": 120000
+  }
+  ```
+
+  The command comes from the base SHA like every other value, so a
+  PR cannot introduce the command that grades it. It runs with a
+  scrubbed environment (PATH only — no service credentials), a hard
+  timeout (`timeoutMs`, default 120s, capped by
+  `VERIFICATION_SMOKE_MAX_TIMEOUT_MS`), and its evidence is graded
+  in the receipt: a command that cannot start, times out, exits
+  non-zero, or misses its `assertContains` marker is a **failed**
+  finding and blocks in enforce mode; exit 0 with the marker
+  observed is **verified** for startup plus that one assertion;
+  exit 0 with no assertion configured stays **unverified** (startup
+  observed, behaviour not asserted). Smoke runs are billed as
+  verification usage: the run's check summary and audit record both
+  carry the smoke entry (command, exit code, duration,
+  `billed: true`). Merge-queue runs do not execute smoke.
 
 An invalid file falls back to defaults and says so in the check
 summary. Blocking evidence = a PR Gate policy FAIL, a failed or
-unusable gate route, failing head CI, or a required check missing /
-not successful. Unverified findings never block alone.
+unusable gate route, failing head CI, a required check missing /
+not successful, or a failed opt-in runtime smoke run. Unverified
+findings never block alone.
 
 Optionally, `pr-gate.policy.json` at the repo root drives the gate's
 protected paths, blast-radius ceiling, and affected-validation rules
@@ -91,6 +118,7 @@ the app needs no restart. Until the file exists, `/health` reports
 | `VERIFICATION_MGOV_BASE` | the governance API base | audit route host |
 | `VERIFICATION_MGOV_ADMIN_TOKEN` | — | required for audit writes; keep in a 0600 env file |
 | `VERIFICATION_CHECKS_SETTLE_TIMEOUT_MS` | `180000` | CI settle wait bound |
+| `VERIFICATION_SMOKE_MAX_TIMEOUT_MS` | `300000` | hard cap on a repo's opt-in runtime-smoke timeout |
 | `VERIFICATION_BACKTEST_DIR` | `/data/backtests` | persisted backtest jobs + the 24h per-repo report cache (on the data volume) |
 
 ## Slice 2 — backtest, re-review trigger, free tier
