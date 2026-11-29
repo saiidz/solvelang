@@ -30,6 +30,7 @@ import { createFixDispatchClient, fixViaMgovEnabled } from "./fix-dispatch.js";
 import { enabledRecipes, parseRecipesConfig } from "./config.js";
 import { createRecipesGitHubClient, splitRepo } from "./github.js";
 import { createImportOrganizationExecutor } from "./import-organization.js";
+import { createErrorMessageRefactorsExecutor } from "./error-message-refactors.js";
 import { createLintAutofixExecutor } from "./lint-autofix.js";
 import { createLicenseHeadersExecutor } from "./license-headers.js";
 import { defaultRegistry } from "./registry.js";
@@ -92,6 +93,9 @@ export function createRecipesService(overrides = {}) {
   const lintAutofixExecutor = githubSource
     ? createLintAutofixExecutor({ source: githubSource, dispatchFix, fixViaMgov })
     : null;
+  const errorMessageRefactorsExecutor = githubSource
+    ? createErrorMessageRefactorsExecutor({ source: githubSource, dispatchFix, fixViaMgov })
+    : null;
   const runner = createRecipesRunner({
     registry,
     readConfigTextAtRef:
@@ -145,6 +149,20 @@ export function createRecipesService(overrides = {}) {
             };
           }
           return lintAutofixExecutor(args);
+        }
+        if (args.definition.id === "error-message-refactors") {
+          if (!errorMessageRefactorsExecutor) {
+            return {
+              conclusion: "failure",
+              findings: [
+                {
+                  label: "unverified",
+                  text: "error-message-refactors: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                },
+              ],
+            };
+          }
+          return errorMessageRefactorsExecutor(args);
         }
         return {
           conclusion: "success",
