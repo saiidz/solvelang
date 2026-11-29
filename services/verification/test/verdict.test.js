@@ -35,6 +35,7 @@ test("config: absent file yields defaults, not invalid", () => {
     mode: "report-only",
     requiredChecks: [],
     ignorePaths: [],
+    runtimeSmoke: { enabled: false, command: null, assertContains: null, timeoutMs: 120_000 },
   });
 });
 
@@ -53,8 +54,53 @@ test("config: a full valid config parses", () => {
   assert.deepEqual(config.ignorePaths, ["docs/**"]);
 });
 
-test("config: any defect yields defaults + invalid", () => {
-  for (const text of [
+test("config: runtimeSmoke parses when valid and defaults off", () => {
+  const absent = parseVerificationConfig(JSON.stringify({ version: 1 }));
+  assert.equal(absent.invalid, false);
+  assert.deepEqual(absent.config.runtimeSmoke, {
+    enabled: false,
+    command: null,
+    assertContains: null,
+    timeoutMs: 120_000,
+  });
+  const full = parseVerificationConfig(
+    JSON.stringify({
+      version: 1,
+      runtimeSmoke: { enabled: true, command: "npm run smoke", assertContains: "ready", timeoutMs: 30_000 },
+    })
+  );
+  assert.equal(full.invalid, false);
+  assert.deepEqual(full.config.runtimeSmoke, {
+    enabled: true,
+    command: "npm run smoke",
+    assertContains: "ready",
+    timeoutMs: 30_000,
+  });
+  const disabled = parseVerificationConfig(
+    JSON.stringify({ version: 1, runtimeSmoke: { enabled: false } })
+  );
+  assert.equal(disabled.invalid, false);
+  assert.equal(disabled.config.runtimeSmoke.enabled, false);
+});
+
+test("config: runtimeSmoke defects yield defaults + invalid", () => {
+  for (const runtimeSmoke of [
+    { enabled: true }, // enabled without a command
+    { enabled: true, command: "" },
+    { enabled: true, command: "x".repeat(513) },
+    { enabled: "yes", command: "npm run smoke" },
+    { enabled: true, command: "npm run smoke", timeoutMs: 10 },
+    { enabled: true, command: "npm run smoke", timeoutMs: 900_000 },
+    { enabled: true, command: "npm run smoke", assertContains: "" },
+    "npm run smoke",
+  ]) {
+    const { config, invalid } = parseVerificationConfig(JSON.stringify({ version: 1, runtimeSmoke }));
+    assert.equal(invalid, true, JSON.stringify(runtimeSmoke));
+    assert.equal(config.runtimeSmoke.enabled, false, JSON.stringify(runtimeSmoke));
+  }
+});
+
+test("config: any defect yields defaults + invalid", () => {  for (const text of [
     "{not json",
     JSON.stringify({ version: 2, mode: "enforce" }),
     JSON.stringify({ version: 1, mode: "strict" }),
@@ -177,6 +223,16 @@ test("blocking: a clean run does not block", () => {
   assert.deepEqual(reasons, []);
 });
 
+test("blocking: a failed runtime smoke run blocks; a passed one does not", () => {
+  const base = { gateRoute: ranGate(), checkRuns: [], requiredChecks: [], ownCheckName: OWN };
+  const failed = computeBlocking({ ...base, smoke: { status: "failed" } });
+  assert.equal(failed.blocked, true);
+  assert.match(failed.reasons.join(" "), /Runtime smoke failed/);
+  assert.equal(computeBlocking({ ...base, smoke: { status: "passed" } }).blocked, false);
+  assert.equal(computeBlocking({ ...base, smoke: null }).blocked, false);
+  assert.equal(computeBlocking({ ...base }).blocked, false);
+});
+
 // --- annotations ---
 
 test("annotations: protected-path failures land on the offending files", () => {
@@ -278,6 +334,27 @@ test("summary: enforce + blocked reads as a failure; report-only says so", () =>
   assert.match(reportOnly.summary, /does not block merging/);
   assert.match(reportOnly.summary, /invalid/);
   assert.match(reportOnly.summary, /2 changed file\(s\) were excluded/);
+});
+
+test("summary: the billed smoke entry appears only when smoke ran", () => {
+  const grading = { verified: 3, failed: 1, unverified: 2 };
+  const base = {
+    mode: "enforce",
+    blocked: true,
+    reasons: ["Some other blocking evidence."],
+    grading,
+    configInvalid: false,
+    ignoredCount: 0,
+    durationMs: 4200,
+  };
+  const withSmoke = composeCheckSummary({
+    ...base,
+    smoke: { status: "failed", durationMs: 1500, exitCode: 3 },
+  });
+  assert.match(withSmoke.summary, /Runtime smoke \(opt-in, billed as verification usage\): FAILED/);
+  assert.match(withSmoke.summary, /exit 3/);
+  const without = composeCheckSummary({ ...base });
+  assert.doesNotMatch(without.summary, /Runtime smoke/);
 });
 
 // --- webhook signature ---
