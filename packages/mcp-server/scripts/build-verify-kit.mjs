@@ -28,6 +28,11 @@
 // `npm run build` there; the staged copy carries the built dist with
 // it, so the script keeps the carried kit in that shape and only
 // fails when neither the sources nor a built kit exist.
+//
+// Stdout discipline: this script prints NOTHING to stdout (status
+// lines and child output go to stderr), because `npm pack --json`
+// runs the build through the pack lifecycle and its stdout is
+// JSON.parsed by the plugin roundtrip smoke.
 import { spawnSync } from "node:child_process";
 import { cp, copyFile, mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises";
 import { existsSync } from "node:fs";
@@ -43,7 +48,18 @@ const receiptSource = path.join(repoRoot, "site", "app", "change-impact-receipt"
 const verdictSource = path.join(repoRoot, "services", "verification", "src", "verdict.js");
 
 function run(command, args, cwd) {
-  const result = spawnSync(command, args, { cwd, stdio: "inherit" });
+  // Child output is forwarded to STDERR, never stdout: `npm pack
+  // --json` runs the build through the pack lifecycle and consumers
+  // JSON.parse its stdout (scripts/smoke-plugin-roundtrip.mjs) — a
+  // single stray stdout line from this script corrupts that parse.
+  // The stock tsc build printed nothing; the kit build keeps the
+  // same discipline.
+  const result = spawnSync(command, args, {
+    cwd,
+    stdio: ["inherit", "pipe", "inherit"],
+    maxBuffer: 32 * 1024 * 1024,
+  });
+  if (result.stdout) process.stderr.write(result.stdout);
   if (result.status !== 0) {
     console.error(`build-verify-kit: failed: ${command} ${args.join(" ")} (exit ${result.status})`);
     process.exit(1);
@@ -69,7 +85,7 @@ if (!kitSourcesPresent) {
     path.join(kitDir, "verdict.mjs"),
   ];
   if (carriedKit.every((artifact) => existsSync(artifact))) {
-    console.log(
+    console.error(
       "build-verify-kit: canonical kit sources are not present (staged package build) — keeping the kit already built in dist/src/verify-kit"
     );
     process.exit(0);
@@ -164,4 +180,4 @@ async function assertSelfContained(dir) {
 }
 await assertSelfContained(path.join(kitDir, "pr-gate"));
 
-console.log("build-verify-kit: kit ready");
+console.error("build-verify-kit: kit ready");
