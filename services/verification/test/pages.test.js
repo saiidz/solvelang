@@ -54,6 +54,8 @@ function assertDesignSystem(page) {
   assert.ok(page.includes('class="site-footer"'), "site footer");
   assert.ok(page.includes("Operator: UPCOMINGSOUNDS S.R.L."), "footer operator line");
   assert.ok(page.includes("hello@solve-lang.com"), "footer contact");
+  assert.ok(page.includes('href="https://github.com/saiidz/solvelang"'), "footer GitHub profile");
+  assert.ok(page.includes('href="https://x.com/solve_lang"'), "footer X profile");
   // Self-contained: no scripts, no external stylesheets, favicon is a
   // data URI — the page makes no external requests of its own.
   assert.ok(!page.includes("<script"), "no script tags");
