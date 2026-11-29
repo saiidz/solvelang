@@ -29,6 +29,7 @@ import { createRecipesAuditClient } from "./audit.js";
 import { createFixDispatchClient, fixViaMgovEnabled } from "./fix-dispatch.js";
 import { enabledRecipes, parseRecipesConfig } from "./config.js";
 import { createRecipesGitHubClient, splitRepo } from "./github.js";
+import { createImportOrganizationExecutor } from "./import-organization.js";
 import { createLicenseHeadersExecutor } from "./license-headers.js";
 import { defaultRegistry } from "./registry.js";
 import { createRecipesRunner } from "./runner.js";
@@ -84,6 +85,9 @@ export function createRecipesService(overrides = {}) {
   const licenseHeadersExecutor = githubSource
     ? createLicenseHeadersExecutor({ source: githubSource, dispatchFix, fixViaMgov })
     : null;
+  const importOrganizationExecutor = githubSource
+    ? createImportOrganizationExecutor({ source: githubSource, dispatchFix, fixViaMgov })
+    : null;
   const runner = createRecipesRunner({
     registry,
     readConfigTextAtRef:
@@ -109,6 +113,20 @@ export function createRecipesService(overrides = {}) {
             };
           }
           return licenseHeadersExecutor(args);
+        }
+        if (args.definition.id === "import-organization") {
+          if (!importOrganizationExecutor) {
+            return {
+              conclusion: "failure",
+              findings: [
+                {
+                  label: "unverified",
+                  text: "import-organization: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                },
+              ],
+            };
+          }
+          return importOrganizationExecutor(args);
         }
         return {
           conclusion: "success",

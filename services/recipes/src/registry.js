@@ -20,7 +20,13 @@
 // (re-seeded fixture, MGOV-dispatched fix PR #2 authored by
 // solvelang-process-solution[bot] and merged, re-check graded
 // 6 verified / 0 failed / 1 unverified with the audit entry posted).
-// Every other recipe remains unproven and unclaimable.
+// Stage 2 (Nov 29, 2026): import-organization is proven the same
+// way — seeded fixture graded 1 verified / 2 failed / 1 unverified,
+// MGOV-dispatched fix PR #3 authored by
+// solvelang-process-solution[bot] (import-block permutations only)
+// merged, re-check graded 3 verified / 0 failed / 1 unverified with
+// the audit entry posted. Every other recipe remains unproven and
+// unclaimable.
 
 export const TRIGGER_CLASSES = Object.freeze(["pull_request", "schedule", "manual"]);
 export const IDENTITY_CLASSES = Object.freeze([
@@ -42,7 +48,7 @@ const RECIPE_DEFINITIONS = Object.freeze([
     title: "Import organization",
     triggerClasses: Object.freeze(["schedule", "manual"]),
     identityClass: "process-solution-app",
-    proven: false,
+    proven: true,
   }),
   Object.freeze({
     id: "lint-autofix",
