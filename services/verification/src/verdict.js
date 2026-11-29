@@ -145,9 +145,20 @@ export function computeBlocking({ gateRoute, checkRuns, requiredChecks, ownCheck
 // state) has no honest single-file attribution and stays in the
 // summary + receipt comment. Failures sort before warnings; the
 // total is capped at GitHub's 50-per-request limit.
-export function computeAnnotations({ receipt, gateResult }) {
+export function computeAnnotations({ receipt, gateResult, dismissals }) {
   const failures = [];
   const warnings = [];
+
+  // Dismissal learning (Slice 3): repeat dismissals of the same rule
+  // on the same path lower that finding's annotation level — failure
+  // becomes warning — and nothing else. The finding's grade is not
+  // touched here or anywhere; the blocking determination never reads
+  // dismissals, so failed evidence is never silently suppressed.
+  const dismissalCount = (key) => {
+    if (!dismissals) return 0;
+    if (typeof dismissals.get === "function") return dismissals.get(key) ?? 0;
+    return dismissals[key] ?? 0;
+  };
 
   const verdicts = gateResult?.policy?.evaluation?.verdicts ?? [];
   const protectedVerdict = verdicts.find(
@@ -157,15 +168,28 @@ export function computeAnnotations({ receipt, gateResult }) {
     const match = protectedVerdict.detail.match(/^Changed protected path\(s\): (.+)\.$/);
     if (match) {
       for (const filePath of match[1].split(", ").map((entry) => entry.trim()).filter(Boolean)) {
-        failures.push({
-          path: filePath,
-          start_line: 1,
-          end_line: 1,
-          annotation_level: "failure",
-          title: "SolveLang Verification — protected path",
-          message:
-            "This file is matched by the repository's pr-gate.policy.json protected paths, and the PR Gate policy verdict failed. See the SolveLang Verification check and receipt comment for the full graded evidence.",
-        });
+        const repeats = dismissalCount(`protected-paths|${filePath}`);
+        if (repeats >= 2) {
+          warnings.push({
+            path: filePath,
+            start_line: 1,
+            end_line: 1,
+            annotation_level: "warning",
+            title: "SolveLang Verification — protected path (repeat dismissal)",
+            message:
+              `This file is matched by the repository's pr-gate.policy.json protected paths, and the PR Gate policy verdict failed. Reviewers have dismissed this finding ${repeats} times with recorded reasons, so its annotation level is lowered; its grade is unchanged and the failed evidence still stands. See the SolveLang Verification check and receipt comment for the full graded evidence.`,
+          });
+        } else {
+          failures.push({
+            path: filePath,
+            start_line: 1,
+            end_line: 1,
+            annotation_level: "failure",
+            title: "SolveLang Verification — protected path",
+            message:
+              "This file is matched by the repository's pr-gate.policy.json protected paths, and the PR Gate policy verdict failed. See the SolveLang Verification check and receipt comment for the full graded evidence.",
+          });
+        }
       }
     }
   }
@@ -204,6 +228,7 @@ export function composeCheckSummary({
   configInvalid,
   ignoredCount,
   durationMs,
+  dismissed = [],
 }) {
   const title =
     mode === "enforce"
@@ -228,6 +253,15 @@ export function composeCheckSummary({
   } else {
     lines.push("");
     lines.push("No blocking evidence in this run.");
+  }
+  if (dismissed.length > 0) {
+    lines.push("");
+    lines.push("Dismissed findings (recorded in the audit log; grades unchanged):");
+    for (const entry of dismissed) {
+      lines.push(
+        `- ${entry.text} — dismissed \u00d7${entry.count}, latest reason: ${entry.reason ?? "not recorded"}`
+      );
+    }
   }
   if (configInvalid) {
     lines.push("");

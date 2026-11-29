@@ -117,3 +117,58 @@ export function collectRunFindings({ receipt, gateResult } = {}) {
   }
   return findings;
 }
+
+// --- Dismissal learning (Slice 3, item 4) ---
+//
+// Dismissals live in the audit store as events of kind "dismissal"
+// carrying the findingKey they address. Learning from them is
+// deliberately narrow (plan a5/M9): a dismissal is RECORDED and
+// SHOWN, it feeds per-repo noise tuning through annotation levels,
+// and it NEVER changes a finding's grade or suppresses failed
+// evidence. The helpers below are the whole mechanism: count the
+// dismissals per finding key, and annotate findings with their
+// dismissal state for the receipt history.
+
+export function countDismissals(events) {
+  const counts = new Map();
+  for (const event of events ?? []) {
+    if (!event || event.kind !== "dismissal" || typeof event.findingKey !== "string") {
+      continue;
+    }
+    counts.set(event.findingKey, (counts.get(event.findingKey) ?? 0) + 1);
+  }
+  return counts;
+}
+
+// Returns copies of the findings with a `dismissal` field: null when
+// the finding was never dismissed, otherwise { count, lastReason,
+// lastActor, lastAt } taken from the most recent dismissal event for
+// the finding's key. The finding's label (its grade) and every other
+// field pass through untouched.
+export function attachDismissals(findings, events) {
+  const latest = new Map();
+  const counts = countDismissals(events);
+  for (const event of events ?? []) {
+    if (!event || event.kind !== "dismissal" || typeof event.findingKey !== "string") {
+      continue;
+    }
+    const previous = latest.get(event.findingKey);
+    if (!previous || String(event.storedAt ?? "") >= String(previous.storedAt ?? "")) {
+      latest.set(event.findingKey, event);
+    }
+  }
+  return (findings ?? []).map((finding) => {
+    const key = findingKey(finding);
+    const event = latest.get(key);
+    if (!event) return { ...finding, dismissal: null };
+    return {
+      ...finding,
+      dismissal: {
+        count: counts.get(key) ?? 1,
+        lastReason: event.reason ?? null,
+        lastActor: event.actor ?? null,
+        lastAt: event.storedAt ?? null,
+      },
+    };
+  });
+}

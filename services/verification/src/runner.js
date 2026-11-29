@@ -34,7 +34,11 @@ import path from "node:path";
 import { promisify } from "node:util";
 
 import { CHECK_RUN_NAME, COMMENT_MARKER } from "./github.js";
-import { collectRunFindings } from "./findings.js";
+import {
+  attachDismissals,
+  collectRunFindings,
+  countDismissals,
+} from "./findings.js";
 import {
   computeAnnotations,
   computeBlocking,
@@ -62,6 +66,7 @@ export function createVerificationRunner(deps) {
     matchGlob,
     postAudit,
     onAudit,
+    listDismissals,
     workRoot,
     settleTimeoutMs = 180_000,
     settlePollMs = 10_000,
@@ -140,6 +145,7 @@ export function createVerificationRunner(deps) {
       grading: null,
       blockedReasons: [],
       annotations: 0,
+      dismissedFindings: 0,
       commentOk: null,
       commentError: null,
       auditOk: false,
@@ -228,7 +234,25 @@ export function createVerificationRunner(deps) {
         }
 
         const receipt = buildReceipt(input);
-        record.findings = collectRunFindings({ receipt, gateResult });
+        // Dismissal learning (Slice 3): load this repo's recorded
+        // dismissals and attach their state to the findings. Grades
+        // are never changed by this — the dismissal state rides
+        // alongside the finding for the receipt history and the
+        // annotation tuning below. A store read failure degrades to
+        // "no dismissals known", never to a failed run.
+        let dismissalEvents = [];
+        if (listDismissals) {
+          dismissalEvents = await listDismissals(fullName).catch(() => []);
+        }
+        const dismissalCounts = countDismissals(dismissalEvents);
+        record.findings = attachDismissals(
+          collectRunFindings({ receipt, gateResult }),
+          dismissalEvents
+        );
+        const dismissedFindings = record.findings.filter(
+          (finding) => finding.dismissal
+        );
+        record.dismissedFindings = dismissedFindings.length;
         record.grading = {
           verified: receipt.grading.verified,
           failed: receipt.grading.failed,
@@ -241,7 +265,11 @@ export function createVerificationRunner(deps) {
           ownCheckName: CHECK_RUN_NAME,
         });
         record.blockedReasons = reasons;
-        const annotations = computeAnnotations({ receipt, gateResult });
+        const annotations = computeAnnotations({
+          receipt,
+          gateResult,
+          dismissals: dismissalCounts,
+        });
         record.annotations = annotations.length;
         const durationMs = Date.now() - startedAt;
         record.durationMs = durationMs;
@@ -253,6 +281,11 @@ export function createVerificationRunner(deps) {
           configInvalid,
           ignoredCount: ignored.length,
           durationMs,
+          dismissed: dismissedFindings.map((finding) => ({
+            text: finding.text,
+            count: finding.dismissal.count,
+            reason: finding.dismissal.lastReason,
+          })),
         });
         const title = composed.title;
         let summary = composed.summary;
