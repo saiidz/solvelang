@@ -5,7 +5,7 @@ import { createRegistry, defaultRegistry } from "../src/registry.js";
 
 // QA pins for the Stage 0 catalog registry: the 8 program recipes,
 // their trigger/identity classes, and the claims discipline that no
-// recipe is proven (hence none is publicly available) in Stage 0.
+// recipe is proven in Stage 0; Stage 1 proved license-headers only.
 
 const EXPECTED = {
   "license-headers": { triggers: ["schedule", "manual"], identity: "process-solution-app" },
@@ -31,11 +31,14 @@ test("registry holds exactly the 8 program recipes with their classes", () => {
   }
 });
 
-test("claims discipline: every recipe starts unproven and the public catalog is empty", () => {
+test("claims discipline: only license-headers is proven (Stage 1 closure proof)", () => {
   for (const recipe of defaultRegistry.catalog()) {
-    assert.equal(recipe.proven, false, recipe.id);
+    assert.equal(recipe.proven, recipe.id === "license-headers", recipe.id);
   }
-  assert.deepEqual(defaultRegistry.publicCatalog(), []);
+  assert.deepEqual(
+    defaultRegistry.publicCatalog().map((recipe) => recipe.id),
+    ["license-headers"]
+  );
 });
 
 test("internal test recipes never appear in the catalog, even if marked proven", () => {
@@ -50,7 +53,12 @@ test("internal test recipes never appear in the catalog, even if marked proven",
     },
   ]);
   assert.equal(registry.catalog().length, 8);
-  assert.deepEqual(registry.publicCatalog(), []);
+  // The internal probe never joins the public catalog; the only
+  // publicly claimable recipe is the Stage-1-proven license-headers.
+  assert.deepEqual(
+    registry.publicCatalog().map((recipe) => recipe.id),
+    ["license-headers"]
+  );
   assert.equal(registry.get("stage0-fixture-probe").internal, true);
 });
 
