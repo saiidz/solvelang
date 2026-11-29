@@ -25,7 +25,10 @@
 // posted, digest artifact in the receipt, zero secret values, no
 // CVE claims). Stage 7 (Nov 29, 2026): code-review is proven as an
 // analysis recipe (fixture run 1/6/0 with audit posted; it
-// reports, it does not edit). Those six
+// reports, it does not edit). Stage 8 (Nov 29, 2026):
+// security-review is proven as an analysis recipe (fixture run
+// 1/6/0 with audit posted; it reports, it does not edit).
+// Those seven
 // render available; every other recipe stays not yet available.
 
 export const RECIPES_EYEBROW = "Recipes";
@@ -63,7 +66,7 @@ export const RECIPE_CATALOG: RecipeCatalogEntry[] = [
   { id: "matrix-monorepo-analysis", title: "Matrix monorepo analysis", triggerClasses: ["pull_request", "manual"], identityClass: "verification-app", proven: true },
   { id: "dependency-secret-scanner", title: "Dependency + secret scanner", triggerClasses: ["schedule", "manual"], identityClass: "scan", proven: true },
   { id: "code-review", title: "Code review", triggerClasses: ["pull_request", "manual"], identityClass: "verification-app", proven: true },
-  { id: "security-review", title: "Security review", triggerClasses: ["pull_request", "schedule", "manual"], identityClass: "verification-app", proven: false },
+  { id: "security-review", title: "Security review", triggerClasses: ["pull_request", "schedule", "manual"], identityClass: "verification-app", proven: true },
 ];
 
 export type RecipeRepoState = {
