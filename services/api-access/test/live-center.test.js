@@ -720,3 +720,41 @@ test("board cache is keyed by the full request — different pagination fetches 
   await service.getBoard({ page: 2, perPage: 25 });
   assert.equal(fetches, 2);
 });
+
+test("minutes tenants provider answers not-configured until the ledger pointers exist", async () => {
+  let fetches = 0;
+  const service = createLiveCenterService({
+    config: PILOT_CONFIG,
+    fetchImpl: async () => { fetches += 1; return jsonResponse({}); },
+  });
+  assert.deepEqual(await service.getMinutesTenants(), { configured: false, tenants: [] });
+  assert.equal(fetches, 0);
+
+  const disabled = createLiveCenterService({
+    config: { enabled: false },
+    fetchImpl: async () => { fetches += 1; return jsonResponse({}); },
+  });
+  await assert.rejects(
+    disabled.getMinutesTenants(),
+    (error) => error instanceof ApiAccessError && error.statusCode === 503 && error.code === "mgov_not_configured",
+  );
+});
+
+test("minutes tenants provider fetches the pilot breakdown with the admin token and passes tenants through uncombined", async () => {
+  const seen = [];
+  const service = minutesService(seen, {
+    tenants: [
+      { tenantId: "acct_one", label: "One", paused: false, balances: [{ kind: "standard", minutesLeft: 10 }] },
+      { tenantId: "acct_two", label: "Two", paused: true, balances: [{ kind: "standard", minutesLeft: 20 }] },
+    ],
+  });
+  const result = await service.getMinutesTenants();
+  assert.equal(result.configured, true);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, "https://runners.example.com/accounts/saiidz-pilot/minutes-summary/tenants");
+  assert.equal(seen[0].options.headers["x-admin-token"], "runners-token");
+  assert.equal(result.tenants.length, 2);
+  assert.equal(result.tenants[0].balances[0].minutesLeft, 10);
+  assert.equal(result.tenants[1].balances[0].minutesLeft, 20);
+  assert.equal(result.tenants[1].paused, true);
+});
