@@ -438,3 +438,8 @@ test("typed-minutes mode prices typed minutes client-side on the Jan 2026 card (
   assert.match(app, /real-runs check below/);
   assert.match(app, /priceTypedMinutes/);
 });
+
+test("brand facts and llms.txt list X among the official profiles", () => {
+  assert.match(brandFacts, /officialSocialProfiles: \["https:\/\/github\.com\/saiidz\/solvelang", "https:\/\/x\.com\/solve_lang"\]/);
+  assert.match(llms, /- \[X \(@solve_lang\)\]\(https:\/\/x\.com\/solve_lang\): /);
+});
