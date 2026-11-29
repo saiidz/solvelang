@@ -209,6 +209,7 @@ const usageReader = createDynamoCustomerUsageReader(documentClient, environment.
 const service = createApiAccessService({ store, pepper: environment.pepper, previousPepper: environment.previousPepper, mode: environment.mode });
 
 let accountAccess;
+let totpProtector;
 let accountIdentityResolver;
 let customerAuth;
 let githubApp;
@@ -218,7 +219,7 @@ if (environment.customerAccountsEnabled) {
   const accountAccessStore = createDynamoAccountAccessStore(documentClient, { tableName: environment.customerAuthTable });
   const accountAccessReader = createDynamoAccountAccessReader(documentClient, { tableName: environment.customerAuthTable });
   accountAccess = createAccountAccessService({ store: accountAccessStore });
-  const totpProtector = environment.customerTotpEnabled ? createTotpSecretProtector(new KMSClient({}), environment.customerTotpKmsKeyArn) : undefined;
+  totpProtector = environment.customerTotpEnabled ? createTotpSecretProtector(new KMSClient({}), environment.customerTotpKmsKeyArn) : undefined;
   const customerAuthStore = createDynamoCustomerAuthStore(documentClient, environment.customerAuthTable);
   customerAuthStoreForAdmin = customerAuthStore;
   // Repository-audit platform doors: the connections service is
