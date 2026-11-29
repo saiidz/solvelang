@@ -39,6 +39,10 @@
 // unverified with the audit entry posted and the digest artifact in
 // the receipt; the receipt carries zero secret values and makes no
 // CVE claims (no fix-PR leg: the recipe reports, it does not edit).
+// Stage 7 (Nov 29, 2026): code-review is proven as an analysis
+// recipe — fixture run graded 1 verified / 6 failed / 0 unverified
+// with the audit entry posted (no fix-PR leg: the recipe reports,
+// it does not edit).
 // Every other recipe remains unproven and
 // unclaimable.
 
@@ -97,7 +101,7 @@ const RECIPE_DEFINITIONS = Object.freeze([
     title: "Code review",
     triggerClasses: Object.freeze(["pull_request", "manual"]),
     identityClass: "verification-app",
-    proven: false,
+    proven: true,
   }),
   Object.freeze({
     id: "security-review",
