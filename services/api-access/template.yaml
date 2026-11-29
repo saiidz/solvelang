@@ -2,6 +2,18 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: SolveLang API subscription keys, customer accounts, billing lifecycle, authorization, admin CRM, and hard usage limits
 
+# cfn-lint W8001 is suppressed for one intentional case: the
+# StudioAcceptanceOriginConfigured condition is unused in this template
+# body (57f0ff42 removed its only use, the Fn::If CORS wrapper API
+# Gateway could not evaluate), but scripts/production-maintenance.mjs
+# requires the reviewed condition definition to be present in the
+# source template and copies it into the maintained stack template.
+Metadata:
+  cfn-lint:
+    config:
+      ignore_checks:
+        - W8001
+
 Parameters:
   ApiAccessEnabled:
     Type: String
