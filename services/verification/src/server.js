@@ -19,6 +19,9 @@
 //                                 events)
 //   POST /backtest                start a public-repo backtest job
 //   GET  /backtest/<id>           poll a backtest job / report
+//   GET  /audit/export?repo=o/r   admin-gated audit-log export (JSON
+//                                 download; decision ids reconcile
+//                                 1:1 with the governance log)
 //
 // The app itself is created by the manifest flow, so its permission
 // set is exactly the manifest's — locked minimal at creation
@@ -52,6 +55,8 @@ import {
   isValidRepoSlug,
 } from "./backtest.js";
 import { createFileAuditStore } from "./audit-store.js";
+import { buildAuditExport } from "./export.js";
+import { createSiemDeliverer } from "./siem.js";
 import {
   createGitHubClient,
   CHECK_RUN_NAME,
@@ -91,6 +96,9 @@ const config = {
   mgovBase: (process.env.VERIFICATION_MGOV_BASE ||
     "https://2l346svz17.execute-api.us-east-2.amazonaws.com").replace(/\/$/, ""),
   mgovAdminToken: process.env.VERIFICATION_MGOV_ADMIN_TOKEN || "",
+  adminToken: process.env.VERIFICATION_ADMIN_TOKEN || "",
+  siemUrl: process.env.VERIFICATION_SIEM_WEBHOOK_URL || "",
+  siemSecret: process.env.VERIFICATION_SIEM_WEBHOOK_SECRET || "",
   settleTimeoutMs: Number(process.env.VERIFICATION_CHECKS_SETTLE_TIMEOUT_MS || 180_000),
   settleRegistrationMs: Number(
     process.env.VERIFICATION_CHECKS_SETTLE_REGISTRATION_MS || 60_000
@@ -182,6 +190,58 @@ export function getAuditStore() {
   return auditStore;
 }
 
+// --- SIEM delivery + admin gate (Slice 3, items 2/3/5) ---
+//
+// Every record the store takes is mirrored to the configured SIEM
+// webhook (signed, retried — src/siem.js); the mirror is
+// fire-and-forget so a sick receiver can never fail a run. The
+// export / surface routes are gated by the admin token the deploy
+// provisions into the service env (VERIFICATION_ADMIN_TOKEN).
+
+const siem = createSiemDeliverer({
+  url: config.siemUrl,
+  secret: config.siemSecret,
+  log: (event, detail) => console.error(event, detail),
+});
+
+function notifySiem(type, record) {
+  siem
+    .deliver({ type, at: new Date().toISOString(), record })
+    .catch(() => {});
+}
+
+function isAdminRequest(req) {
+  return (
+    Boolean(config.adminToken) &&
+    req.headers["x-admin-token"] === config.adminToken
+  );
+}
+
+async function handleAuditExport(req, res, url) {
+  if (!isAdminRequest(req)) {
+    json(res, 401, { error: "unauthorized" });
+    return;
+  }
+  const repo = url.searchParams.get("repo") || "";
+  if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) {
+    json(res, 400, { error: "invalid_repository" });
+    return;
+  }
+  const runs = await auditStore.listRuns({ repo });
+  const events = await auditStore.listEvents({ repo });
+  const payload = buildAuditExport({
+    repo,
+    runs,
+    events,
+    generatedAt: new Date().toISOString(),
+  });
+  res.writeHead(200, {
+    "content-type": "application/json",
+    "content-disposition": `attachment; filename="verification-audit-${repo.replace("/", "-")}.json"`,
+  });
+  res.end(JSON.stringify(payload, null, 2));
+}
+
 // --- Run assembly ---
 
 const inFlight = new Set();
@@ -210,7 +270,11 @@ async function startRun(payload) {
     listChangedFiles: createChangedFilesReader(),
     matchGlob: kit.policy.matchGlob,
     postAudit,
-    onAudit: (record) => auditStore.appendRun(record),
+    onAudit: async (record) => {
+      const stored = await auditStore.appendRun(record);
+      notifySiem("verification.run", stored);
+      return stored;
+    },
     listDismissals: (repo) =>
       auditStore.listEvents({ repo, kind: "dismissal" }),
     workRoot: config.workRoot,
@@ -283,7 +347,7 @@ async function recordDismissals(commands) {
   if (!credentials || commands.length === 0) return;
   const first = commands[0];
   for (const command of commands) {
-    await auditStore.appendEvent({
+    const storedEvent = await auditStore.appendEvent({
       kind: "dismissal",
       repo: `${command.owner}/${command.repo}`,
       pr: command.prNumber,
@@ -294,6 +358,7 @@ async function recordDismissals(commands) {
       actor: command.actor,
       commentId: command.commentId,
     });
+    notifySiem("verification.dismissal", storedEvent);
   }
   if (!first.installationId) return;
   const appAuth = createAppAuth({
@@ -589,6 +654,10 @@ const server = createServer(async (req, res) => {
         location: `https://github.com/apps/${credentials.slug}/installations/new`,
       });
       res.end();
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/audit/export") {
+      await handleAuditExport(req, res, url);
       return;
     }
     if (req.method === "POST" && url.pathname === "/webhooks/github") {
