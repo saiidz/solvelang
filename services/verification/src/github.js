@@ -17,6 +17,7 @@ const USER_AGENT = "solvelang-verification";
 
 export const CHECK_RUN_NAME = "SolveLang Verification";
 export const COMMENT_MARKER = "<!-- solvelang-verification:report -->";
+export const DISMISSALS_MARKER = "<!-- solvelang-verification:dismissals -->";
 
 export class GitHubClientError extends Error {
   constructor(status, message) {
@@ -59,6 +60,26 @@ export function createGitHubClient({ token, fetchImpl = fetch } = {}) {
 
   const repoRoute = (owner, repo) =>
     `/repos/${encodeURIComponent(owner)}/${encodeURIComponent(repo)}`;
+
+  async function upsertMarkedComment(marker, owner, repo, prNumber, body) {
+    const comments = [];
+    for (let page = 1; ; page += 1) {
+      const batch = await request(
+        "GET",
+        `${repoRoute(owner, repo)}/issues/${prNumber}/comments?per_page=100&page=${page}`
+      );
+      const list = Array.isArray(batch) ? batch : [];
+      comments.push(...list);
+      if (list.length < 100) break;
+    }
+    const existing = comments.find(
+      (comment) => typeof comment?.body === "string" && comment.body.includes(marker)
+    );
+    if (existing) {
+      return request("PATCH", `${repoRoute(owner, repo)}/issues/comments/${existing.id}`, { body });
+    }
+    return request("POST", `${repoRoute(owner, repo)}/issues/${prNumber}/comments`, { body });
+  }
 
   return {
     async getPullRequest(owner, repo, number) {
@@ -130,23 +151,13 @@ export function createGitHubClient({ token, fetchImpl = fetch } = {}) {
     // One sticky comment per PR, found by the marker; updated in
     // place on re-runs so a PR never accumulates receipt copies.
     async upsertReceiptComment(owner, repo, prNumber, body) {
-      const comments = [];
-      for (let page = 1; ; page += 1) {
-        const batch = await request(
-          "GET",
-          `${repoRoute(owner, repo)}/issues/${prNumber}/comments?per_page=100&page=${page}`
-        );
-        const list = Array.isArray(batch) ? batch : [];
-        comments.push(...list);
-        if (list.length < 100) break;
-      }
-      const existing = comments.find(
-        (comment) => typeof comment?.body === "string" && comment.body.includes(COMMENT_MARKER)
-      );
-      if (existing) {
-        return request("PATCH", `${repoRoute(owner, repo)}/issues/comments/${existing.id}`, { body });
-      }
-      return request("POST", `${repoRoute(owner, repo)}/issues/${prNumber}/comments`, { body });
+      return upsertMarkedComment(COMMENT_MARKER, owner, repo, prNumber, body);
+    },
+
+    // The dismissal ledger comment (Slice 3): the PR-visible history
+    // of recorded finding dismissals, one sticky comment per PR.
+    async upsertDismissalsComment(owner, repo, prNumber, body) {
+      return upsertMarkedComment(DISMISSALS_MARKER, owner, repo, prNumber, body);
     },
   };
 }

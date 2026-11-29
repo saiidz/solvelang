@@ -12,11 +12,23 @@
 //                                 them to the credentials file (0600)
 //   GET  /install                 redirect to the app's install page
 //   POST /webhooks/github         signed pull_request ingress: 202
+//                                 (also merge_group checks_requested
+//                                 for merge-queue honesty runs)
 //                                 immediately, the run proceeds async;
 //                                 also the `/solvelang verify` comment
-//                                 command (issue_comment events)
+//                                 command and the `/solvelang dismiss`
+//                                 dismissal command (issue_comment
+//                                 events)
 //   POST /backtest                start a public-repo backtest job
 //   GET  /backtest/<id>           poll a backtest job / report
+//   GET  /audit/export?repo=o/r   admin-gated audit-log export (JSON
+//                                 download; decision ids reconcile
+//                                 1:1 with the governance log)
+//   POST /audit/corrections       admin-gated false-label correction
+//                                 intake for the public ledger
+//   GET  /ledger/<owner>/<repo>   public false-label ledger page
+//   GET  /analytics/<owner>/<repo>
+//                                 admin-gated per-repo analytics
 //
 // The app itself is created by the manifest flow, so its permission
 // set is exactly the manifest's — locked minimal at creation
@@ -49,11 +61,29 @@ import {
   createPublicTreeFetcher,
   isValidRepoSlug,
 } from "./backtest.js";
-import { createGitHubClient, CHECK_RUN_NAME } from "./github.js";
+import { createFileAuditStore } from "./audit-store.js";
+import { buildAuditExport } from "./export.js";
+import {
+  deriveAnalytics,
+  deriveFalseLabelLedger,
+  renderAnalyticsPage,
+  renderLedgerPage,
+} from "./surface.js";
+import { createSiemDeliverer } from "./siem.js";
+import {
+  createGitHubClient,
+  CHECK_RUN_NAME,
+  DISMISSALS_MARKER,
+} from "./github.js";
 import { buildManifest } from "./manifest.js";
-import { parseIssueCommentTrigger } from "./trigger.js";
+import {
+  parseDismissalCommands,
+  parseIssueCommentTrigger,
+} from "./trigger.js";
+import { parseMergeGroupTrigger } from "./queue.js";
 import {
   createChangedFilesReader,
+  createCompareFilesReader,
   createGateCliRunner,
   createTarballTreeFetcher,
   createVerificationRunner,
@@ -81,6 +111,9 @@ const config = {
   mgovBase: (process.env.VERIFICATION_MGOV_BASE ||
     "https://2l346svz17.execute-api.us-east-2.amazonaws.com").replace(/\/$/, ""),
   mgovAdminToken: process.env.VERIFICATION_MGOV_ADMIN_TOKEN || "",
+  adminToken: process.env.VERIFICATION_ADMIN_TOKEN || "",
+  siemUrl: process.env.VERIFICATION_SIEM_WEBHOOK_URL || "",
+  siemSecret: process.env.VERIFICATION_SIEM_WEBHOOK_SECRET || "",
   settleTimeoutMs: Number(process.env.VERIFICATION_CHECKS_SETTLE_TIMEOUT_MS || 180_000),
   settleRegistrationMs: Number(
     process.env.VERIFICATION_CHECKS_SETTLE_REGISTRATION_MS || 60_000
@@ -161,18 +194,154 @@ async function postAudit(body) {
   }
 }
 
+// --- Audit store (service-local, dual-written with the MGOV post) ---
+
+const auditStore = createFileAuditStore({
+  dir: process.env.VERIFICATION_AUDIT_DIR || "/data/audit",
+  makeId: () => `run_${randomBytes(8).toString("hex")}`,
+});
+
+export function getAuditStore() {
+  return auditStore;
+}
+
+// --- SIEM delivery + admin gate (Slice 3, items 2/3/5) ---
+//
+// Every record the store takes is mirrored to the configured SIEM
+// webhook (signed, retried — src/siem.js); the mirror is
+// fire-and-forget so a sick receiver can never fail a run. The
+// export / surface routes are gated by the admin token the deploy
+// provisions into the service env (VERIFICATION_ADMIN_TOKEN).
+
+const siem = createSiemDeliverer({
+  url: config.siemUrl,
+  secret: config.siemSecret,
+  log: (event, detail) => console.error(event, detail),
+});
+
+function notifySiem(type, record) {
+  siem
+    .deliver({ type, at: new Date().toISOString(), record })
+    .catch(() => {});
+}
+
+function isAdminRequest(req) {
+  return (
+    Boolean(config.adminToken) &&
+    req.headers["x-admin-token"] === config.adminToken
+  );
+}
+
+// --- Trust surfaces (Slice 3, items 3 + 5) ---
+//
+// The false-label ledger is public: it is the honesty instrument,
+// and hiding it would defeat it. The analytics dashboard and the
+// correction intake are admin-gated (the same token as the export).
+
+function surfaceRepoFromPath(url, prefix) {
+  const rest = url.pathname.slice(prefix.length);
+  const parts = rest.split("/").filter(Boolean);
+  if (parts.length !== 2) return null;
+  return `${decodeURIComponent(parts[0])}/${decodeURIComponent(parts[1])}`;
+}
+
+async function handleLedgerPage(req, res, url) {
+  const repo = surfaceRepoFromPath(url, "/ledger/");
+  if (!repo) {
+    json(res, 400, { error: "invalid_repository" });
+    return;
+  }
+  const runs = await auditStore.listRuns({ repo });
+  const events = await auditStore.listEvents({ repo });
+  html(res, 200, renderLedgerPage(deriveFalseLabelLedger({ repo, runs, events })));
+}
+
+async function handleAnalyticsPage(req, res, url) {
+  if (!isAdminRequest(req)) {
+    json(res, 401, { error: "unauthorized" });
+    return;
+  }
+  const repo = surfaceRepoFromPath(url, "/analytics/");
+  if (!repo) {
+    json(res, 400, { error: "invalid_repository" });
+    return;
+  }
+  const runs = await auditStore.listRuns({ repo });
+  const events = await auditStore.listEvents({ repo });
+  html(res, 200, renderAnalyticsPage(deriveAnalytics({ repo, runs, events })));
+}
+
+async function handleCorrection(req, res) {
+  if (!isAdminRequest(req)) {
+    json(res, 401, { error: "unauthorized" });
+    return;
+  }
+  let body;
+  try {
+    body = JSON.parse((await readBody(req, 16 * 1024)) || "{}");
+  } catch {
+    json(res, 400, { error: "invalid_json" });
+    return;
+  }
+  const repo = typeof body.repo === "string" ? body.repo : "";
+  const labels = new Set(["verified", "failed", "unverified"]);
+  if (
+    !/^[^/\s]+\/[^/\s]+$/.test(repo) ||
+    typeof body.findingKey !== "string" ||
+    body.findingKey === "" ||
+    !labels.has(body.originalLabel) ||
+    !labels.has(body.correctedLabel) ||
+    typeof body.reason !== "string" ||
+    body.reason.trim() === ""
+  ) {
+    json(res, 400, { error: "invalid_correction" });
+    return;
+  }
+  const stored = await auditStore.appendEvent({
+    kind: "correction",
+    repo,
+    pr: Number.isSafeInteger(body.pr) ? body.pr : null,
+    findingKey: body.findingKey,
+    originalLabel: body.originalLabel,
+    correctedLabel: body.correctedLabel,
+    reason: body.reason.trim(),
+    actor: typeof body.actor === "string" ? body.actor : null,
+  });
+  notifySiem("verification.correction", stored);
+  json(res, 201, { ok: true, id: stored.id });
+}
+
+async function handleAuditExport(req, res, url) {
+  if (!isAdminRequest(req)) {
+    json(res, 401, { error: "unauthorized" });
+    return;
+  }
+  const repo = url.searchParams.get("repo") || "";
+  if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) {
+    json(res, 400, { error: "invalid_repository" });
+    return;
+  }
+  const runs = await auditStore.listRuns({ repo });
+  const events = await auditStore.listEvents({ repo });
+  const payload = buildAuditExport({
+    repo,
+    runs,
+    events,
+    generatedAt: new Date().toISOString(),
+  });
+  res.writeHead(200, {
+    "content-type": "application/json",
+    "content-disposition": `attachment; filename="verification-audit-${repo.replace("/", "-")}.json"`,
+  });
+  res.end(JSON.stringify(payload, null, 2));
+}
+
 // --- Run assembly ---
 
 const inFlight = new Set();
 
-async function startRun(payload) {
-  const credentials = await loadCredentials();
-  if (!credentials) return;
-  const appAuth = createAppAuth({
-    appId: credentials.id,
-    privateKeyPem: credentials.pem,
-  });
-  const runner = createVerificationRunner({
+function assembleRunner(appAuth) {
+  return createVerificationRunner({
     getToken: (installationId) => appAuth.getInstallationToken(installationId),
     createClient: (token) => createGitHubClient({ token }),
     collectReceiptInput: (options) => kit.collector.collectGithubReceiptInput(options),
@@ -187,13 +356,32 @@ async function startRun(payload) {
     }),
     fetchTree: createTarballTreeFetcher(),
     listChangedFiles: createChangedFilesReader(),
+    listCompareFiles: createCompareFilesReader(),
+    listRuns: (repo) => auditStore.listRuns({ repo }),
     matchGlob: kit.policy.matchGlob,
     postAudit,
+    onAudit: async (record) => {
+      const stored = await auditStore.appendRun(record);
+      notifySiem("verification.run", stored);
+      return stored;
+    },
+    listDismissals: (repo) =>
+      auditStore.listEvents({ repo, kind: "dismissal" }),
     workRoot: config.workRoot,
     settleTimeoutMs: config.settleTimeoutMs,
     settleRegistrationMs: config.settleRegistrationMs,
     log: (event, detail) => console.error(event, detail),
   });
+}
+
+async function startRun(payload) {
+  const credentials = await loadCredentials();
+  if (!credentials) return;
+  const appAuth = createAppAuth({
+    appId: credentials.id,
+    privateKeyPem: credentials.pem,
+  });
+  const runner = assembleRunner(appAuth);
   const repository = payload.repository || {};
   const pr = payload.pull_request || {};
   const run = runner
@@ -245,6 +433,92 @@ async function startVerifyRun(trigger) {
       base: { sha: pr.base.sha },
     },
   });
+}
+
+// --- Dismissal commands (Slice 3, item 4) ---
+//
+// A `/solvelang dismiss <rule> [<path>]: <reason>` comment records
+// reviewer dismissals in the audit store, then refreshes the PR's
+// dismissal-ledger comment from the store so the full history —
+// every dismissal with its reason — stays visible on the PR. The
+// store append is the record; the comment is a view of it.
+async function recordDismissals(commands) {
+  const credentials = await loadCredentials();
+  if (!credentials || commands.length === 0) return;
+  const first = commands[0];
+  for (const command of commands) {
+    const storedEvent = await auditStore.appendEvent({
+      kind: "dismissal",
+      repo: `${command.owner}/${command.repo}`,
+      pr: command.prNumber,
+      findingKey: command.findingKey,
+      rule: command.rule,
+      path: command.path,
+      reason: command.reason,
+      actor: command.actor,
+      commentId: command.commentId,
+    });
+    notifySiem("verification.dismissal", storedEvent);
+  }
+  if (!first.installationId) return;
+  const appAuth = createAppAuth({
+    appId: credentials.id,
+    privateKeyPem: credentials.pem,
+  });
+  const token = await appAuth.getInstallationToken(first.installationId);
+  const client = createGitHubClient({ token });
+  const fullName = `${first.owner}/${first.repo}`;
+  const events = await auditStore.listEvents({
+    repo: fullName,
+    kind: "dismissal",
+  });
+  const forPr = events.filter((event) => event.pr === first.prNumber);
+  const lines = [
+    DISMISSALS_MARKER,
+    "## SolveLang Verification — dismissal history",
+    "",
+    "Reviewer dismissals recorded in the audit log. A dismissal never",
+    "changes a finding's grade and never suppresses failed evidence;",
+    "repeat dismissals of the same rule on the same path lower that",
+    "finding's annotation level only.",
+    "",
+  ];
+  for (const event of forPr) {
+    lines.push(
+      `- \`${event.findingKey}\` — ${event.reason ?? "no reason recorded"}` +
+        (event.actor ? ` (by ${event.actor})` : "")
+    );
+  }
+  await client.upsertDismissalsComment(
+    first.owner,
+    first.repo,
+    first.prNumber,
+    lines.join("\n")
+  );
+}
+
+// --- Merge-queue runs (Slice 3, item 1) ---
+
+async function startQueueRun(trigger) {
+  const credentials = await loadCredentials();
+  if (!credentials) return;
+  const appAuth = createAppAuth({
+    appId: credentials.id,
+    privateKeyPem: credentials.pem,
+  });
+  const runner = assembleRunner(appAuth);
+  const record = await runner.runQueueVerification({
+    installationId: trigger.installationId,
+    owner: trigger.owner,
+    repo: trigger.repo,
+    headSha: trigger.headSha,
+    baseSha: trigger.baseSha,
+    prNumbers: trigger.prNumbers,
+  });
+  console.error(
+    "verification_queue_run_complete",
+    `${record.repo} group=${trigger.prNumbers.join(",") || "none"} conclusion=${record.conclusion} check=${record.checkRunId} audit=${record.auditOk}`
+  );
 }
 
 // --- Backtest (public, read-only) ---
@@ -447,7 +721,27 @@ async function handleWebhook(req, res) {
       });
       return;
     }
+    const dismissals = parseDismissalCommands(payload);
+    if (dismissals.length > 0) {
+      json(res, 202, { accepted: true });
+      recordDismissals(dismissals).catch((err) => {
+        console.error("dismissal_record_failed", err?.name || "Error");
+      });
+      return;
+    }
     json(res, 200, { ok: true, skipped: `issue_comment:${action}` });
+    return;
+  }
+  if (eventName === "merge_group" && action === "checks_requested") {
+    const trigger = parseMergeGroupTrigger(payload);
+    if (trigger && trigger.installationId) {
+      json(res, 202, { accepted: true });
+      startQueueRun(trigger).catch((err) => {
+        console.error("queue_trigger_failed", err?.name || "Error");
+      });
+      return;
+    }
+    json(res, 200, { ok: true, skipped: `merge_group:${action}` });
     return;
   }
   if (
@@ -496,6 +790,22 @@ const server = createServer(async (req, res) => {
         location: `https://github.com/apps/${credentials.slug}/installations/new`,
       });
       res.end();
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/audit/export") {
+      await handleAuditExport(req, res, url);
+      return;
+    }
+    if (req.method === "POST" && url.pathname === "/audit/corrections") {
+      await handleCorrection(req, res);
+      return;
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/ledger/")) {
+      await handleLedgerPage(req, res, url);
+      return;
+    }
+    if (req.method === "GET" && url.pathname.startsWith("/analytics/")) {
+      await handleAnalyticsPage(req, res, url);
       return;
     }
     if (req.method === "POST" && url.pathname === "/webhooks/github") {
