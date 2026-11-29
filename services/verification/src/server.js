@@ -14,9 +14,14 @@
 //   POST /webhooks/github         signed pull_request ingress: 202
 //                                 immediately, the run proceeds async;
 //                                 also the `/solvelang verify` comment
-//                                 command (issue_comment events)
+//                                 command and the `/solvelang dismiss`
+//                                 dismissal command (issue_comment
+//                                 events)
 //   POST /backtest                start a public-repo backtest job
 //   GET  /backtest/<id>           poll a backtest job / report
+//   GET  /audit/export?repo=o/r   admin-gated audit-log export (JSON
+//                                 download; decision ids reconcile
+//                                 1:1 with the governance log)
 //
 // The app itself is created by the manifest flow, so its permission
 // set is exactly the manifest's — locked minimal at creation
@@ -50,9 +55,18 @@ import {
   isValidRepoSlug,
 } from "./backtest.js";
 import { createFileAuditStore } from "./audit-store.js";
-import { createGitHubClient, CHECK_RUN_NAME } from "./github.js";
+import { buildAuditExport } from "./export.js";
+import { createSiemDeliverer } from "./siem.js";
+import {
+  createGitHubClient,
+  CHECK_RUN_NAME,
+  DISMISSALS_MARKER,
+} from "./github.js";
 import { buildManifest } from "./manifest.js";
-import { parseIssueCommentTrigger } from "./trigger.js";
+import {
+  parseDismissalCommands,
+  parseIssueCommentTrigger,
+} from "./trigger.js";
 import {
   createChangedFilesReader,
   createGateCliRunner,
@@ -82,6 +96,9 @@ const config = {
   mgovBase: (process.env.VERIFICATION_MGOV_BASE ||
     "https://2l346svz17.execute-api.us-east-2.amazonaws.com").replace(/\/$/, ""),
   mgovAdminToken: process.env.VERIFICATION_MGOV_ADMIN_TOKEN || "",
+  adminToken: process.env.VERIFICATION_ADMIN_TOKEN || "",
+  siemUrl: process.env.VERIFICATION_SIEM_WEBHOOK_URL || "",
+  siemSecret: process.env.VERIFICATION_SIEM_WEBHOOK_SECRET || "",
   settleTimeoutMs: Number(process.env.VERIFICATION_CHECKS_SETTLE_TIMEOUT_MS || 180_000),
   settleRegistrationMs: Number(
     process.env.VERIFICATION_CHECKS_SETTLE_REGISTRATION_MS || 60_000
@@ -173,6 +190,58 @@ export function getAuditStore() {
   return auditStore;
 }
 
+// --- SIEM delivery + admin gate (Slice 3, items 2/3/5) ---
+//
+// Every record the store takes is mirrored to the configured SIEM
+// webhook (signed, retried — src/siem.js); the mirror is
+// fire-and-forget so a sick receiver can never fail a run. The
+// export / surface routes are gated by the admin token the deploy
+// provisions into the service env (VERIFICATION_ADMIN_TOKEN).
+
+const siem = createSiemDeliverer({
+  url: config.siemUrl,
+  secret: config.siemSecret,
+  log: (event, detail) => console.error(event, detail),
+});
+
+function notifySiem(type, record) {
+  siem
+    .deliver({ type, at: new Date().toISOString(), record })
+    .catch(() => {});
+}
+
+function isAdminRequest(req) {
+  return (
+    Boolean(config.adminToken) &&
+    req.headers["x-admin-token"] === config.adminToken
+  );
+}
+
+async function handleAuditExport(req, res, url) {
+  if (!isAdminRequest(req)) {
+    json(res, 401, { error: "unauthorized" });
+    return;
+  }
+  const repo = url.searchParams.get("repo") || "";
+  if (!/^[^/\s]+\/[^/\s]+$/.test(repo)) {
+    json(res, 400, { error: "invalid_repository" });
+    return;
+  }
+  const runs = await auditStore.listRuns({ repo });
+  const events = await auditStore.listEvents({ repo });
+  const payload = buildAuditExport({
+    repo,
+    runs,
+    events,
+    generatedAt: new Date().toISOString(),
+  });
+  res.writeHead(200, {
+    "content-type": "application/json",
+    "content-disposition": `attachment; filename="verification-audit-${repo.replace("/", "-")}.json"`,
+  });
+  res.end(JSON.stringify(payload, null, 2));
+}
+
 // --- Run assembly ---
 
 const inFlight = new Set();
@@ -201,7 +270,13 @@ async function startRun(payload) {
     listChangedFiles: createChangedFilesReader(),
     matchGlob: kit.policy.matchGlob,
     postAudit,
-    onAudit: (record) => auditStore.appendRun(record),
+    onAudit: async (record) => {
+      const stored = await auditStore.appendRun(record);
+      notifySiem("verification.run", stored);
+      return stored;
+    },
+    listDismissals: (repo) =>
+      auditStore.listEvents({ repo, kind: "dismissal" }),
     workRoot: config.workRoot,
     settleTimeoutMs: config.settleTimeoutMs,
     settleRegistrationMs: config.settleRegistrationMs,
@@ -258,6 +333,68 @@ async function startVerifyRun(trigger) {
       base: { sha: pr.base.sha },
     },
   });
+}
+
+// --- Dismissal commands (Slice 3, item 4) ---
+//
+// A `/solvelang dismiss <rule> [<path>]: <reason>` comment records
+// reviewer dismissals in the audit store, then refreshes the PR's
+// dismissal-ledger comment from the store so the full history —
+// every dismissal with its reason — stays visible on the PR. The
+// store append is the record; the comment is a view of it.
+async function recordDismissals(commands) {
+  const credentials = await loadCredentials();
+  if (!credentials || commands.length === 0) return;
+  const first = commands[0];
+  for (const command of commands) {
+    const storedEvent = await auditStore.appendEvent({
+      kind: "dismissal",
+      repo: `${command.owner}/${command.repo}`,
+      pr: command.prNumber,
+      findingKey: command.findingKey,
+      rule: command.rule,
+      path: command.path,
+      reason: command.reason,
+      actor: command.actor,
+      commentId: command.commentId,
+    });
+    notifySiem("verification.dismissal", storedEvent);
+  }
+  if (!first.installationId) return;
+  const appAuth = createAppAuth({
+    appId: credentials.id,
+    privateKeyPem: credentials.pem,
+  });
+  const token = await appAuth.getInstallationToken(first.installationId);
+  const client = createGitHubClient({ token });
+  const fullName = `${first.owner}/${first.repo}`;
+  const events = await auditStore.listEvents({
+    repo: fullName,
+    kind: "dismissal",
+  });
+  const forPr = events.filter((event) => event.pr === first.prNumber);
+  const lines = [
+    DISMISSALS_MARKER,
+    "## SolveLang Verification — dismissal history",
+    "",
+    "Reviewer dismissals recorded in the audit log. A dismissal never",
+    "changes a finding's grade and never suppresses failed evidence;",
+    "repeat dismissals of the same rule on the same path lower that",
+    "finding's annotation level only.",
+    "",
+  ];
+  for (const event of forPr) {
+    lines.push(
+      `- \`${event.findingKey}\` — ${event.reason ?? "no reason recorded"}` +
+        (event.actor ? ` (by ${event.actor})` : "")
+    );
+  }
+  await client.upsertDismissalsComment(
+    first.owner,
+    first.repo,
+    first.prNumber,
+    lines.join("\n")
+  );
 }
 
 // --- Backtest (public, read-only) ---
@@ -460,6 +597,14 @@ async function handleWebhook(req, res) {
       });
       return;
     }
+    const dismissals = parseDismissalCommands(payload);
+    if (dismissals.length > 0) {
+      json(res, 202, { accepted: true });
+      recordDismissals(dismissals).catch((err) => {
+        console.error("dismissal_record_failed", err?.name || "Error");
+      });
+      return;
+    }
     json(res, 200, { ok: true, skipped: `issue_comment:${action}` });
     return;
   }
@@ -509,6 +654,10 @@ const server = createServer(async (req, res) => {
         location: `https://github.com/apps/${credentials.slug}/installations/new`,
       });
       res.end();
+      return;
+    }
+    if (req.method === "GET" && url.pathname === "/audit/export") {
+      await handleAuditExport(req, res, url);
       return;
     }
     if (req.method === "POST" && url.pathname === "/webhooks/github") {
