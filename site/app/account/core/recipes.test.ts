@@ -13,7 +13,7 @@ import {
 // an unproven recipe NEVER displays as available, even when a repo
 // config enables it.
 
-test("catalog holds the 8 program recipes; only the proven stages' recipes are proven (Stages 1-3, 5, 7)", () => {
+test("catalog holds the 8 program recipes; only the proven stages' recipes are proven (Stages 1-3, 5-7)", () => {
   assert.deepEqual(
     RECIPE_CATALOG.map((entry) => entry.id).sort(),
     [
@@ -28,7 +28,7 @@ test("catalog holds the 8 program recipes; only the proven stages' recipes are p
     ]
   );
   for (const entry of RECIPE_CATALOG) {
-    assert.equal(entry.proven, ["license-headers", "import-organization", "lint-autofix", "matrix-monorepo-analysis", "code-review"].includes(entry.id), entry.id);
+    assert.equal(entry.proven, ["license-headers", "import-organization", "lint-autofix", "matrix-monorepo-analysis", "dependency-secret-scanner", "code-review"].includes(entry.id), entry.id);
     assert.ok(!entry.internal, entry.id);
   }
 });
@@ -39,7 +39,7 @@ test("enabled + configured state never makes an unproven recipe available", () =
     { recipeId: "code-review", configured: true, enabled: false },
   ]);
   assert.equal(states.length, 8);
-  const PROVEN = new Set(["license-headers", "import-organization", "lint-autofix", "matrix-monorepo-analysis", "code-review"]); // Stages 1-3, 5, 7
+  const PROVEN = new Set(["license-headers", "import-organization", "lint-autofix", "matrix-monorepo-analysis", "dependency-secret-scanner", "code-review"]); // Stages 1-3, 5-7
   for (const state of states) {
     if (PROVEN.has(state.entry.id)) continue;
     assert.equal(state.available, false, state.entry.id);
