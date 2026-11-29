@@ -14,6 +14,8 @@ import { createDynamoAccountAccessStore } from "./account-access-store.js";
 import { createAccountIdentityResolver } from "./account-identity-resolver.js";
 import { createAdminCustomerHandler } from "./admin-customer-handler.js";
 import { createAdminCustomerService } from "./admin-customer-service.js";
+import { createAdminOperatorService } from "./admin-operator-service.js";
+import { createStripeAccountingReader } from "./admin-accounting.js";
 import { createDynamoAdminCrmStore } from "./admin-crm-store.js";
 import { createApiAccessHandler } from "./api-handler.js";
 import { createDynamoPublicStatusStore } from "./public-status-store.js";
@@ -267,6 +269,9 @@ if (environment.customerAccountsEnabled) {
 const guardedService = accountAccess ? createAccessGuardedApiAccessService(service, accountAccess) : service;
 const customerAccount = createCustomerAccountService({ store, apiAccessService: guardedService, usageReader });
 const accountAccessAdminApplication = accountAccess ? createAccountAccessAdminHandler({ accountAccess, identityResolver: accountIdentityResolver, adminSecret: environment.adminSecret, siteOrigin: environment.siteOrigin }) : undefined;
+// One Live Center service instance serves both the customer
+// application (below) and the admin console's Balances module.
+const liveCenterService = createLiveCenterService({ config: environment.liveCenter });
 const adminCustomerApplication = environment.adminCrmEnabled && accountAccess && accountIdentityResolver && customerAuthStoreForAdmin
   ? createAdminCustomerHandler({
       customers: createAdminCustomerService({
@@ -276,6 +281,20 @@ const adminCustomerApplication = environment.adminCrmEnabled && accountAccess &&
         authStore: customerAuthStoreForAdmin,
         usageReader,
         crmStore: createDynamoAdminCrmStore(documentClient, { tableName: environment.adminCrmTable, profileIndex: environment.adminCrmProfileIndex }),
+        minutesTenantsProvider: () => liveCenterService.getMinutesTenants(),
+        // Read-only admin accounting: a dedicated Stripe client
+        // over the same secret, used only by the accounting
+        // reader (list calls only - it has no write path).
+        accountingReader: environment.stripeSecretKey
+          ? createStripeAccountingReader({ stripe: new Stripe(environment.stripeSecretKey, { apiVersion: "2026-06-24.dahlia" }) })
+          : undefined,
+      }),
+      operators: createAdminOperatorService({
+        identityResolver: accountIdentityResolver,
+        authStore: customerAuthStoreForAdmin,
+        accountAccess,
+        allowlist: environment.adminOperatorEmails,
+        totpProtector,
       }),
       adminSecret: environment.adminSecret,
       siteOrigin: environment.siteOrigin,
@@ -421,7 +440,7 @@ const application = createApiAccessHandler({
   teamContextSyncSecret: environment.teamContext.syncSecret,
   mergeGovernanceConnect,
   productConnectLink,
-  liveCenter: createLiveCenterService({ config: environment.liveCenter }),
+  liveCenter: liveCenterService,
   agUiPilotEnabled: environment.agUiPilotEnabled,
   githubBindings,
   platformConnections,
@@ -478,7 +497,7 @@ export async function handler(event) {
   if (path === "/customer/studio/workspace") return studioWorkspaceApplication(event);
   if (path.includes("/customer/support-automation")) return supportAutomationApplication(event);
   if (path.endsWith("/internal/accounts/access") && accountAccessAdminApplication) return accountAccessAdminApplication(event);
-  if (path.includes("/internal/admin/customers") && adminCustomerApplication) return adminCustomerApplication(event);
+  if ((path.includes("/internal/admin/customers") || path.includes("/internal/admin/accounts") || path.includes("/internal/admin/balances") || path.includes("/internal/admin/accounting") || path.includes("/internal/admin/session")) && adminCustomerApplication) return adminCustomerApplication(event);
   if (path.endsWith("/customer/subscriptions/portal") && event?.body && subscriptionManagementApplication) return subscriptionManagementApplication(event);
   if (path === "/agent/actions" || path.startsWith("/customer/agent-tokens") || path.startsWith("/customer/agent-plan-purchases")) return agentActionsApplication(event);
   return application(event);
