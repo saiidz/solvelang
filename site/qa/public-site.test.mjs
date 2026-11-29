@@ -9,6 +9,7 @@ const { observedState, overallState, isCurrentIncident, MAX_HEALTH_AGE_MS } = re
 const { parseStatusObservations, fetchStatusObservations } = require("../.studio-test-dist/public-site/(english)/status/status-live.js");
 const { capabilityGroups, billingAvailability } = require("../.studio-test-dist/public-site/product-capabilities.js");
 const { LIVE_RUNS, RECEIPT_AUDITS, liveTotals, receiptTotals, combinedTotals } = require("../.studio-test-dist/public-site/verification/demo-data.js");
+const { PILOT_TERMS, PILOT_POST_PILOT_PLANS, PILOT_CHECKOUT_PATH, normalizePilotRepo, buildPilotCheckoutRequest, isPilotCheckoutSuccess } = require("../.studio-test-dist/public-site/verification/pilot/pilot.js");
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const now = Date.parse("2026-09-13T21:00:00Z");
 const healthy = { name: "Test", description: "Test fixture, not live evidence", state: "operational", checkedAt: new Date(now - 1000).toISOString(), validForMs: 60_000 };
@@ -1893,6 +1894,62 @@ test("services page publishes the free tools, verification, team context and dig
   assert.ok(page.includes("SolveLang Verification</td>"), "table lists Verification");
   assert.ok(page.includes("November 26, 2026"), "new rows carry the November 26, 2026 verified date");
   assert.ok(page.includes("November 28, 2026"), "the verification row carries the November 28, 2026 verified date");
+});
+
+test("verification pilot page: fixed terms, embedded checkout contract, and success gate", () => {
+  // The fixed owner-approved pilot terms (Nov 29, 2026).
+  assert.equal(PILOT_TERMS.totalDollars, 900);
+  assert.equal(PILOT_TERMS.depositDollars, 450);
+  assert.equal(PILOT_TERMS.balanceDollars, 450);
+  assert.equal(PILOT_TERMS.depositDollars + PILOT_TERMS.balanceDollars, PILOT_TERMS.totalDollars);
+  assert.equal(PILOT_TERMS.durationDays, 14);
+  assert.equal(PILOT_TERMS.maxPrChecks, 200);
+  assert.equal(PILOT_TERMS.creditWindowDaysAfterPilotEnd, 14);
+  assert.deepEqual(PILOT_POST_PILOT_PLANS.map((plan) => [plan.name, plan.monthlyDollars]), [["Starter", 100], ["Team", 200], ["Scale", 400]]);
+  assert.equal(PILOT_CHECKOUT_PATH, "/public/verification-pilot/checkout");
+
+  // Request building: email required, repo optional and normalized, turnstile passed only when present.
+  assert.deepEqual(buildPilotCheckoutRequest({ email: " a@b.co ", repo: "" }), { email: "a@b.co" });
+  assert.deepEqual(buildPilotCheckoutRequest({ email: "a@b.co", repo: "https://github.com/acme/widgets/", turnstileToken: "tok" }), { email: "a@b.co", repo: "acme/widgets", turnstileToken: "tok" });
+  assert.equal(buildPilotCheckoutRequest({ email: "not-an-email", repo: "" }), null);
+  assert.equal(buildPilotCheckoutRequest({ email: "a@b.co", repo: "no-slash" }), null);
+  assert.equal(normalizePilotRepo("acme/widgets.git"), "acme/widgets");
+  assert.equal(normalizePilotRepo("  "), undefined);
+
+  // The success claim exists only on Stripe's return URL with a session id.
+  assert.equal(isPilotCheckoutSuccess("?checkout=success&session_id=cs_test_123"), true);
+  assert.equal(isPilotCheckoutSuccess("?checkout=success"), false);
+  assert.equal(isPilotCheckoutSuccess("?session_id=cs_test_123"), false);
+  assert.equal(isPilotCheckoutSuccess(""), false);
+
+  // Route + sitemap registration, proof-page link, and page copy.
+  const routes = read("app/i18n/routes.ts");
+  assert.ok(routes.includes('segment: "verification/pilot"'), "pilot route registered for the sitemap");
+  const proof = read("app/verification/proof/ProofApp.tsx");
+  assert.ok(proof.includes('href="/verification/pilot/"'), "proof page links the pilot page");
+  const page = read("app/(english)/verification/pilot/page.tsx");
+  assert.ok(page.includes("https://www.solve-lang.com/verification/pilot/"), "pilot canonical URL");
+  assert.ok(page.includes("credited against subscription fees"), "pilot page states the subscription credit");
+  assert.ok(page.includes("Written summaries on day 7 and day 14"), "pilot page states the summaries");
+  assert.ok(page.includes("verified report-only, up to"), "pilot page states report-only scope");
+  assert.ok(page.includes("combinedTotals()") && page.includes("liveTotals()"), "proof numbers come from the recorded demo-data, not new copy");
+
+  // The checkout component follows the fixed backend contract.
+  const checkout = read("app/verification/pilot/PilotCheckout.tsx");
+  assert.ok(checkout.includes("createEmbeddedCheckoutPage"), "embedded Checkout Session mount (ui_mode embedded_page)");
+  assert.ok(checkout.includes("clientSecret: result.clientSecret"), "mount uses the returned clientSecret");
+  assert.ok(checkout.includes("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"), "publishable key from the public env");
+  assert.ok(checkout.includes("normalizeApiBase(process.env.NEXT_PUBLIC_API_ACCESS_BASE_URL)"), "API base via normalizeApiBase");
+  assert.ok(checkout.includes("turnstileToken"), "turnstile token is obtained and passed");
+  assert.ok(checkout.includes("https://verify.solve-lang.com/install"), "success panel links the existing install path");
+  assert.ok(checkout.includes("within one business day"), "success panel states the kickoff email timing");
+  assert.ok(checkout.includes("isPilotCheckoutSuccess(window.location.search)"), "no success claim without the return parameters");
+
+  // Standing claims rule: no benchmark percentage figures anywhere on the pilot surface.
+  for (const source of [page, checkout]) {
+    assert.ok(!source.includes("44%"), "no 44% benchmark figure");
+    assert.ok(!source.includes("25%"), "no 25% benchmark figure");
+  }
 });
 
 test("verification proof dataset: the published numbers are the recorded numbers", () => {

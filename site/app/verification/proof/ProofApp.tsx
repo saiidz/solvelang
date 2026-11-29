@@ -166,6 +166,7 @@ export function ProofApp() {
         </p>
         <div className="mt-8 flex flex-wrap gap-4">
           <Link href="/verification/backtest/" className="inline-flex rounded-xl border border-line-strong px-5 py-3 font-semibold hover:bg-canvas">Run a backtest</Link>
+          <Link href="/verification/pilot/" className="inline-flex rounded-xl border border-line-strong px-5 py-3 font-semibold hover:bg-canvas">Start the verification pilot</Link>
           <a href="https://verify.solve-lang.com/install" className="inline-flex rounded-xl border border-line-strong px-5 py-3 font-semibold hover:bg-canvas">Install the app</a>
           <Link href="/verification/methodology/" className="inline-flex rounded-xl border border-line-strong px-5 py-3 font-semibold hover:bg-canvas">How the grading works</Link>
         </div>

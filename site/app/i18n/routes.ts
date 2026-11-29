@@ -41,6 +41,7 @@ export const publicRoutes = [
   { segment: "verification/proof", classification: "english-only-technical", sitemap: true },
   { segment: "verification/methodology", classification: "english-only-technical", sitemap: true },
   { segment: "verification/backtest", classification: "english-only-technical", sitemap: true },
+  { segment: "verification/pilot", classification: "english-only-technical", sitemap: true },
   { segment: "mcp", classification: "english-only-technical", sitemap: true },
   { segment: "check", classification: "english-only-technical", sitemap: true },
   { segment: "status", classification: "english-only-technical", sitemap: true },
