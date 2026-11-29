@@ -33,7 +33,7 @@ SOLVELANG_WORKSPACE_ROOT=/absolute/path/to/project \
 
 The package ships a single executable (solvelang-mcp), so the bare npx form above works — no --package form is needed. (v0.3.0 shipped multiple executables and required the explicit --package form; that requirement ended with 0.4.0.)
 
-The local stdio server exposes 31 tools across the workflow/n8n, Solve Graph and Solve Context families below, including the two Solve Context index tools. The hosted remote endpoint is a separate surface (10 read-only tools, plus team context-index sharing for SolveLang teams) — see the Hosted remote boundary section.
+The local stdio server exposes 32 tools across the workflow/n8n, Solve Graph, Solve Context and Verification families below, including the two Solve Context index tools and the verify-change tool. The hosted remote endpoint is a separate surface (10 read-only tools, plus team context-index sharing for SolveLang teams) — see the Hosted remote boundary section.
 
 Call `solvelang_capabilities` / MCP list-tools to inspect the exact tools exposed by the installed version. Do not infer current-main tools from this README when using an older published package.
 
@@ -98,6 +98,10 @@ Current repository source includes:
 The two index tools answer from the workspace's persistent Solve Context index (`.solve/context-index.json`, built and refreshed by the `solvelang-context-index` CLI in `@solvelang/context-index`) instead of re-walking the workspace: lexical + graph-structure ranking over content-hashed records, with every excerpt hash-verified against the index before it is returned. See `docs/integrations/context-index.md`.
 
 Solve Context is deterministic/local-first. It selects exact bounded context, preserves source/excerpt provenance, rejects stale retrieval, supports portable Claude ↔ Codex handoff state, and provides correctness-first lossless structured compaction/expansion. These tools do not launch agents, call providers, mutate repositories or imply a provider proxy.
+
+### Verification
+
+- `solvelang_verify_change` — "verify this change": grades a local change set (the working tree against a base ref, or a committed range) before pushing, with the same grader the SolveLang Verification service runs server-side on pull requests. The PR Gate CLI, the Change Impact Receipt builder and the verdict layer are compiled/copied from their canonical repository sources into `dist/src/verify-kit/` at build time (`scripts/build-verify-kit.mjs`), so the local grade and the server grade for the same tree come from one code path — a grade-match test in this package proves the two agree on fixture changes in both report-only and enforce modes. Evidence is collected from git only and labeled in the receipt's provenance: the repo's `.github/solvelang-verification.json` is read at the base ref (a change cannot weaken its own gate), CI and review evidence are honestly recorded as absent, and mergeable status is recorded as not established. Read-only: no repository code is executed and nothing is posted anywhere.
 
 ## Solve Context evaluation commands
 
