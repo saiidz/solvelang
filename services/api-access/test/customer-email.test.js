@@ -39,3 +39,14 @@ test("security notice covers authenticator and backup-code changes without a sig
     assert.doesNotMatch(command.input.Content.Simple.Body.Text.Data, /magic_token|Sign in to your SolveLang API account:/);
   }
 });
+
+test("customer emails carry the X follow line in text and html", async () => {
+  const { gateway, sent } = recordingGateway();
+  await gateway.sendMagicLink({ email: "dev@example.com", url: "https://www.solve-lang.com/sign-in?token=abc", expiresMinutes: 15 });
+  await gateway.sendSecurityNotice({ email: "dev@example.com", change: "password_changed" });
+  assert.equal(sent.length, 2);
+  for (const command of sent) {
+    assert.match(command.input.Content.Simple.Body.Text.Data, /Follow us on X: https:\/\/x\.com\/solve_lang/);
+    assert.match(command.input.Content.Simple.Body.Html.Data, /Follow us on X: <a href="https:\/\/x\.com\/solve_lang"/);
+  }
+});
