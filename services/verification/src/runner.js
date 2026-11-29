@@ -18,6 +18,10 @@
 //      config's ignorePaths removed from the changed set;
 //   5. collect the receipt input (GitHub collector, gate result
 //      embedded), build the receipt with the site's own builder;
+//      when the repo's config opts into runtime smoke, the repo's
+//      own smoke command (named at the base SHA) runs once on the
+//      extracted tree before the build and its evidence rides in
+//      the receipt input;
 //   6. compute the verdict + annotations, post/update the sticky
 //      receipt comment, THEN complete the Check Run (full receipt
 //      markdown in the output text) — comment first, so a comment
@@ -66,6 +70,7 @@ export function createVerificationRunner(deps) {
     buildReceipt,
     renderReceiptMarkdown,
     runGate,
+    runSmoke = createSmokeRunner(),
     fetchTree,
     listChangedFiles,
     matchGlob,
@@ -157,6 +162,7 @@ export function createVerificationRunner(deps) {
       commentError: null,
       auditOk: false,
       findings: null,
+      smoke: null,
       decisionId: null,
       decision: null,
       durationMs: 0,
@@ -240,6 +246,49 @@ export function createVerificationRunner(deps) {
           return record;
         }
 
+        // Runtime smoke (opt-in, Slice 4): the repo's own smoke
+        // command from its BASE-sha config runs once on the
+        // extracted head tree, with a scrubbed environment (the
+        // factory below). Its evidence rides in the receipt input
+        // and the verdict layer blocks on a failed run. Never runs
+        // unless the config opted in — the read-only default is
+        // unchanged. Runs after the supersede check so a replaced
+        // head never spends a billed smoke run.
+        if (config.runtimeSmoke?.enabled && config.runtimeSmoke.command) {
+          const smokeRun = await runSmoke({
+            root: treeDir,
+            command: config.runtimeSmoke.command,
+            timeoutMs: config.runtimeSmoke.timeoutMs,
+          });
+          const assertion = config.runtimeSmoke.assertContains
+            ? {
+                marker: config.runtimeSmoke.assertContains,
+                observed: (smokeRun.output ?? "").includes(config.runtimeSmoke.assertContains),
+              }
+            : null;
+          const smokeFailed =
+            smokeRun.timedOut === true ||
+            smokeRun.exitCode === null ||
+            smokeRun.exitCode !== 0 ||
+            (assertion !== null && !assertion.observed);
+          record.smoke = {
+            status: smokeFailed ? "failed" : "passed",
+            command: config.runtimeSmoke.command,
+            exitCode: smokeRun.exitCode,
+            timedOut: smokeRun.timedOut === true,
+            durationMs: smokeRun.durationMs,
+            billed: true,
+          };
+          input.runtimeSmoke = {
+            command: config.runtimeSmoke.command,
+            exitCode: smokeRun.exitCode,
+            timedOut: smokeRun.timedOut === true,
+            durationMs: smokeRun.durationMs,
+            assertion,
+            provenance: `SolveLang Verification runtime smoke on the extracted head tree at ${headSha}, read ${new Date().toISOString()}.`,
+          };
+        }
+
         const receipt = buildReceipt(input);
         // Dismissal learning (Slice 3): load this repo's recorded
         // dismissals and attach their state to the findings. Grades
@@ -270,6 +319,7 @@ export function createVerificationRunner(deps) {
           checkRuns: input.checkRuns,
           requiredChecks: config.requiredChecks,
           ownCheckName: CHECK_RUN_NAME,
+          smoke: record.smoke ? { status: record.smoke.status } : null,
         });
         record.blockedReasons = reasons;
         const annotations = computeAnnotations({
@@ -293,6 +343,7 @@ export function createVerificationRunner(deps) {
             count: finding.dismissal.count,
             reason: finding.dismissal.lastReason,
           })),
+          smoke: record.smoke,
         });
         const title = composed.title;
         let summary = composed.summary;
@@ -564,6 +615,7 @@ function auditBody(record, installationId) {
       ? { commentOk: record.commentOk }
       : {}),
     ...(record.commentError ? { commentError: record.commentError } : {}),
+    ...(record.smoke ? { smoke: record.smoke } : {}),
     headSha: record.headSha,
     installationId: installationId ?? undefined,
     durationMs: record.durationMs,
@@ -633,6 +685,48 @@ export function createGateCliRunner({ cliPath }) {
       // the collector record the route as failed, which is the
       // honest evidence state.
       return { exitCode: typeof err?.code === "number" ? err.code : 2 };
+    }
+  };
+}
+
+// Runs the repository's own smoke command (opt-in runtime smoke,
+// Slice 4) once on the extracted head tree. Deliberate safety
+// shape: the child gets a SCRUBBED environment (PATH only — no
+// service credentials, no installation token, nothing from the
+// service's own env), a hard timeout clamped to the factory cap,
+// and a bounded output buffer. The command string comes from the
+// repo's verification config at the BASE sha (the runner reads it
+// there), so a pull request cannot introduce the command that
+// grades it. Any spawn failure is reported as evidence
+// (exitCode null), never thrown into the run.
+export function createSmokeRunner({ maxTimeoutMs = 300_000 } = {}) {
+  return async function runSmoke({ root, command, timeoutMs }) {
+    const startedAt = Date.now();
+    const requested = typeof timeoutMs === "number" ? timeoutMs : 120_000;
+    const timeout = Math.max(1_000, Math.min(requested, maxTimeoutMs));
+    const env = {
+      PATH: process.env.PATH ?? "/usr/local/sbin:/usr/local/bin:/usr/sbin:/usr/bin:/sbin:/bin",
+    };
+    try {
+      const { stdout, stderr } = await execFileAsync("sh", ["-c", command], {
+        cwd: root,
+        timeout,
+        maxBuffer: 4 * 1024 * 1024,
+        env,
+      });
+      return {
+        exitCode: 0,
+        timedOut: false,
+        durationMs: Date.now() - startedAt,
+        output: `${stdout}\n${stderr}`,
+      };
+    } catch (err) {
+      return {
+        exitCode: typeof err?.code === "number" ? err.code : null,
+        timedOut: err?.killed === true && err?.signal === "SIGTERM",
+        durationMs: Date.now() - startedAt,
+        output: `${err?.stdout ?? ""}\n${err?.stderr ?? ""}`,
+      };
     }
   };
 }
