@@ -34,6 +34,11 @@
 // analysis recipe — fixture run graded 4 verified / 0 failed / 1
 // unverified with the audit entry posted and the matrix artifact in
 // the receipt (no fix-PR leg: the recipe reports, it does not edit).
+// Stage 6 (Nov 29, 2026): dependency-secret-scanner is proven as
+// an advisory recipe — fixture run graded 1 verified / 3 failed / 0
+// unverified with the audit entry posted and the digest artifact in
+// the receipt; the receipt carries zero secret values and makes no
+// CVE claims (no fix-PR leg: the recipe reports, it does not edit).
 // Every other recipe remains unproven and
 // unclaimable.
 
@@ -85,7 +90,7 @@ const RECIPE_DEFINITIONS = Object.freeze([
     title: "Dependency + secret scanner",
     triggerClasses: Object.freeze(["schedule", "manual"]),
     identityClass: "scan",
-    proven: false,
+    proven: true,
   }),
   Object.freeze({
     id: "code-review",
