@@ -32,6 +32,7 @@ import { createRecipesGitHubClient, splitRepo } from "./github.js";
 import { createImportOrganizationExecutor } from "./import-organization.js";
 import { createErrorMessageRefactorsExecutor } from "./error-message-refactors.js";
 import { createLintAutofixExecutor } from "./lint-autofix.js";
+import { createCodeReviewExecutor } from "./code-review.js";
 import { createDependencySecretScannerExecutor } from "./dependency-secret-scanner.js";
 import { createMatrixMonorepoAnalysisExecutor } from "./matrix-monorepo-analysis.js";
 import { createLicenseHeadersExecutor } from "./license-headers.js";
@@ -103,6 +104,9 @@ export function createRecipesService(overrides = {}) {
     : null;
   const dependencySecretScannerExecutor = githubSource
     ? createDependencySecretScannerExecutor({ source: githubSource })
+    : null;
+  const codeReviewExecutor = githubSource
+    ? createCodeReviewExecutor({ source: githubSource })
     : null;
   const runner = createRecipesRunner({
     registry,
@@ -199,6 +203,20 @@ export function createRecipesService(overrides = {}) {
             };
           }
           return dependencySecretScannerExecutor(args);
+        }
+        if (args.definition.id === "code-review") {
+          if (!codeReviewExecutor) {
+            return {
+              conclusion: "failure",
+              findings: [
+                {
+                  label: "unverified",
+                  text: "code-review: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                },
+              ],
+            };
+          }
+          return codeReviewExecutor(args);
         }
         return {
           conclusion: "success",
