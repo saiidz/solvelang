@@ -12,7 +12,10 @@
 // .github/solvelang-recipes.json; they never upgrade availability.
 // Stage 1 (Nov 29, 2026): license-headers is proven (closure proof
 // on the recipes proof fixture: bot-authored fix PR merged, graded
-// re-check 6/0/1 with audit posted), so it alone renders available.
+// re-check 6/0/1 with audit posted). Stage 2 (Nov 29, 2026):
+// import-organization is proven the same way (fixture check 1/2/1,
+// bot fix PR #3 merged, re-check 3/0/1 with audit posted). Those two
+// render available; every other recipe stays not yet available.
 
 export const RECIPES_EYEBROW = "Recipes";
 export const RECIPES_TITLE = "Recipe catalog";
@@ -43,7 +46,7 @@ export type RecipeCatalogEntry = {
 // two in step on ids, classes, and the proven flags.
 export const RECIPE_CATALOG: RecipeCatalogEntry[] = [
   { id: "license-headers", title: "License headers", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: true },
-  { id: "import-organization", title: "Import organization", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: false },
+  { id: "import-organization", title: "Import organization", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: true },
   { id: "lint-autofix", title: "Lint autofix", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: false },
   { id: "error-message-refactors", title: "Error message refactors", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: false },
   { id: "matrix-monorepo-analysis", title: "Matrix monorepo analysis", triggerClasses: ["pull_request", "manual"], identityClass: "verification-app", proven: false },
