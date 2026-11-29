@@ -17,7 +17,10 @@
 // bot fix PR #3 merged, re-check 3/0/1 with audit posted).
 // Stage 3 (Nov 29, 2026): lint-autofix is proven the same way
 // (fixture check 1/2/0, bot fix PR #4 merged, re-check 3/0/0 with
-// audit posted). Stage 5 (Nov 29, 2026): matrix-monorepo-analysis
+// audit posted). Stage 4 (Nov 29, 2026):
+// error-message-refactors is proven the same way (fixture check
+// 1/1/1, bot fix PR #5 merged, re-check 2/0/1 with audit posted).
+// Stage 5 (Nov 29, 2026): matrix-monorepo-analysis
 // is proven as an analysis recipe (fixture run 4/0/1 with audit
 // posted, matrix artifact in the receipt; it reports, it does not
 // edit). Stage 6 (Nov 29, 2026): dependency-secret-scanner is
@@ -28,7 +31,7 @@
 // reports, it does not edit). Stage 8 (Nov 29, 2026):
 // security-review is proven as an analysis recipe (fixture run
 // 1/6/0 with audit posted; it reports, it does not edit).
-// Those seven
+// Those eight
 // render available; every other recipe stays not yet available.
 
 export const RECIPES_EYEBROW = "Recipes";
@@ -62,7 +65,7 @@ export const RECIPE_CATALOG: RecipeCatalogEntry[] = [
   { id: "license-headers", title: "License headers", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: true },
   { id: "import-organization", title: "Import organization", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: true },
   { id: "lint-autofix", title: "Lint autofix", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: true },
-  { id: "error-message-refactors", title: "Error message refactors", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: false },
+  { id: "error-message-refactors", title: "Error message refactors", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: true },
   { id: "matrix-monorepo-analysis", title: "Matrix monorepo analysis", triggerClasses: ["pull_request", "manual"], identityClass: "verification-app", proven: true },
   { id: "dependency-secret-scanner", title: "Dependency + secret scanner", triggerClasses: ["schedule", "manual"], identityClass: "scan", proven: true },
   { id: "code-review", title: "Code review", triggerClasses: ["pull_request", "manual"], identityClass: "verification-app", proven: true },
