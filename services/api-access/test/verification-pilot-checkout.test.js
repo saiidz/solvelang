@@ -236,6 +236,7 @@ function handlerFixture({ botOk = true } = {}) {
   const pilot = createVerificationPilotService({ pilotStore: store });
   const stripe = fakeStripe();
   const checkout = createVerificationPilotCheckoutService({ stripe, priceId: "price_pilot900", siteOrigin, logger: { error() {} } });
+  const verifyCalls = [];
   const handler = createApiAccessHandler({
     service: {},
     enabled: true,
@@ -251,10 +252,10 @@ function handlerFixture({ botOk = true } = {}) {
     },
     verificationPilotCheckout: checkout,
     verificationPilot: pilot,
-    botProtection: { verify: async () => botOk },
+    botProtection: { verify: async (input) => { verifyCalls.push(input); return botOk; } },
     logger: { error() {} },
   });
-  return { handler, pilot };
+  return { handler, pilot, verifyCalls };
 }
 
 test("public checkout route returns 201 behind the Turnstile guard", async () => {
@@ -262,6 +263,16 @@ test("public checkout route returns 201 behind the Turnstile guard", async () =>
   const ok = await handler(event("POST", "/public/verification-pilot/checkout", { email: "buyer@example.com", repo: "acme/widgets", turnstileToken: "tok" }));
   assert.equal(ok.statusCode, 201);
   assert.deepEqual(JSON.parse(ok.body), { sessionId: "cs_test_pilot_1", clientSecret: "cs_test_pilot_1_secret_x" });
+});
+
+test("public checkout route verifies the Turnstile token with the checkout action", async () => {
+  const { handler, verifyCalls } = handlerFixture();
+  const ok = await handler(event("POST", "/public/verification-pilot/checkout", { email: "buyer@example.com", repo: "acme/widgets", turnstileToken: "tok" }));
+  assert.equal(ok.statusCode, 201);
+  assert.equal(verifyCalls.length, 1);
+  assert.equal(verifyCalls[0].expectedAction, "checkout");
+  assert.equal(verifyCalls[0].token, "tok");
+  assert.equal(verifyCalls[0].remoteIp, "203.0.113.8");
 });
 
 test("public checkout route refuses when the bot check fails", async () => {
