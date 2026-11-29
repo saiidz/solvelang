@@ -15,9 +15,12 @@
 // CLAIMS DISCIPLINE (non-negotiable): every recipe starts with
 // proven: false. A recipe may be shown publicly / in the account
 // catalog as available ONLY when a later stage's proof flips its
-// proven flag. publicCatalog() therefore returns an empty list in
-// Stage 0, and that is the honest state — the machinery exists, no
-// recipe has run yet.
+// proven flag. Stage 1 (Nov 29, 2026): license-headers is proven —
+// the closure proof ran the full loop on saiidz/solvelang-recipes-proof
+// (re-seeded fixture, MGOV-dispatched fix PR #2 authored by
+// solvelang-process-solution[bot] and merged, re-check graded
+// 6 verified / 0 failed / 1 unverified with the audit entry posted).
+// Every other recipe remains unproven and unclaimable.
 
 export const TRIGGER_CLASSES = Object.freeze(["pull_request", "schedule", "manual"]);
 export const IDENTITY_CLASSES = Object.freeze([
@@ -32,7 +35,7 @@ const RECIPE_DEFINITIONS = Object.freeze([
     title: "License headers",
     triggerClasses: Object.freeze(["schedule", "manual"]),
     identityClass: "process-solution-app",
-    proven: false,
+    proven: true,
   }),
   Object.freeze({
     id: "import-organization",
