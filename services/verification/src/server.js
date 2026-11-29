@@ -85,6 +85,7 @@ import {
   createChangedFilesReader,
   createCompareFilesReader,
   createGateCliRunner,
+  createSmokeRunner,
   createTarballTreeFetcher,
   createVerificationRunner,
 } from "./runner.js";
@@ -118,6 +119,7 @@ const config = {
   settleRegistrationMs: Number(
     process.env.VERIFICATION_CHECKS_SETTLE_REGISTRATION_MS || 60_000
   ),
+  smokeMaxTimeoutMs: Number(process.env.VERIFICATION_SMOKE_MAX_TIMEOUT_MS || 300_000),
 };
 
 const require = createRequire(import.meta.url);
@@ -354,6 +356,7 @@ function assembleRunner(appAuth) {
         "packages/pr-gate/dist/packages/pr-gate/src/cli.js"
       ),
     }),
+    runSmoke: createSmokeRunner({ maxTimeoutMs: config.smokeMaxTimeoutMs }),
     fetchTree: createTarballTreeFetcher(),
     listChangedFiles: createChangedFilesReader(),
     listCompareFiles: createCompareFilesReader(),
