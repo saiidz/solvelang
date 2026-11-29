@@ -1312,6 +1312,16 @@ test("legal footer stays compact on phones: wrapped link flow, never the tall co
   assert.doesNotMatch(footer, /<footer[^>]*bg-white/);
 });
 
+test("legal footer and 404 footer carry the official social profiles: GitHub and X", () => {
+  const footer = read("app/components/LegalFooter.tsx");
+  assert.match(footer, /<nav aria-label="Social profiles"/);
+  assert.match(footer, /href="https:\/\/github\.com\/saiidz\/solvelang" target="_blank" rel="noreferrer">GitHub<\/a>/);
+  assert.match(footer, /href="https:\/\/x\.com\/solve_lang" target="_blank" rel="noreferrer">X \(@solve_lang\)<\/a>/);
+  const notFound = read("app/not-found.tsx");
+  assert.match(notFound, /<nav aria-label="Social profiles"/);
+  assert.match(notFound, /href="https:\/\/x\.com\/solve_lang" target="_blank" rel="noreferrer">X \(@solve_lang\)<\/a>/);
+});
+
 
 test("runner minutes admin page exists, is noindexed, and carries the owner controls", () => {
   const page = read("app/(english)/account/runner-minutes-admin/page.tsx");
