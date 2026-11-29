@@ -20,7 +20,9 @@
 // audit posted). Stage 5 (Nov 29, 2026): matrix-monorepo-analysis
 // is proven as an analysis recipe (fixture run 4/0/1 with audit
 // posted, matrix artifact in the receipt; it reports, it does not
-// edit). Those four
+// edit). Stage 7 (Nov 29, 2026): code-review is proven as an
+// analysis recipe (fixture run 1/6/0 with audit posted; it
+// reports, it does not edit). Those five
 // render available; every other recipe stays not yet available.
 
 export const RECIPES_EYEBROW = "Recipes";
@@ -57,7 +59,7 @@ export const RECIPE_CATALOG: RecipeCatalogEntry[] = [
   { id: "error-message-refactors", title: "Error message refactors", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: false },
   { id: "matrix-monorepo-analysis", title: "Matrix monorepo analysis", triggerClasses: ["pull_request", "manual"], identityClass: "verification-app", proven: true },
   { id: "dependency-secret-scanner", title: "Dependency + secret scanner", triggerClasses: ["schedule", "manual"], identityClass: "scan", proven: false },
-  { id: "code-review", title: "Code review", triggerClasses: ["pull_request", "manual"], identityClass: "verification-app", proven: false },
+  { id: "code-review", title: "Code review", triggerClasses: ["pull_request", "manual"], identityClass: "verification-app", proven: true },
   { id: "security-review", title: "Security review", triggerClasses: ["pull_request", "schedule", "manual"], identityClass: "verification-app", proven: false },
 ];
 
