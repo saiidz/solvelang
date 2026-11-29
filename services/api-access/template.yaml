@@ -39,6 +39,14 @@ Parameters:
     Type: String
     AllowedValues: ["true", "false"]
     Default: "false"
+  # Named admin operators (CRS pattern): comma-separated account
+  # emails allowed to sign in to the admin console with their own
+  # product credentials. An email here is necessary but not
+  # sufficient - the account must exist, be active, and pass its
+  # own password (+ TOTP when enabled) verification.
+  AdminOperatorEmails:
+    Type: String
+    Default: saiidzeidan@gmail.com
   SubscriptionBillingEnabled:
     Type: String
     AllowedValues: ["true", "false"]
@@ -530,6 +538,7 @@ Resources:
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
+          API_ADMIN_OPERATOR_EMAILS: !Ref AdminOperatorEmails
           API_SUBSCRIPTION_BILLING_ENABLED: !Ref SubscriptionBillingEnabled
           API_KEY_PEPPER: !Ref ApiKeyPepper
           API_KEY_PEPPER_PREVIOUS: !Ref ApiKeyPepperPrevious
@@ -644,6 +653,7 @@ Resources:
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
+          API_ADMIN_OPERATOR_EMAILS: !Ref AdminOperatorEmails
           API_SUBSCRIPTION_BILLING_ENABLED: !Ref SubscriptionBillingEnabled
           API_KEY_PEPPER: !Ref ApiKeyPepper
           API_KEY_PEPPER_PREVIOUS: !Ref ApiKeyPepperPrevious
@@ -748,6 +758,7 @@ Resources:
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
+          API_ADMIN_OPERATOR_EMAILS: !Ref AdminOperatorEmails
           API_SUBSCRIPTION_BILLING_ENABLED: !Ref SubscriptionBillingEnabled
           API_KEY_PEPPER: !Ref ApiKeyPepper
           API_KEY_PEPPER_PREVIOUS: !Ref ApiKeyPepperPrevious
@@ -830,6 +841,7 @@ Resources:
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
+          API_ADMIN_OPERATOR_EMAILS: !Ref AdminOperatorEmails
           API_SUBSCRIPTION_BILLING_ENABLED: !Ref SubscriptionBillingEnabled
           API_KEY_PEPPER: !Ref ApiKeyPepper
           API_KEY_PEPPER_PREVIOUS: !Ref ApiKeyPepperPrevious
@@ -1226,6 +1238,7 @@ Resources:
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
+          API_ADMIN_OPERATOR_EMAILS: !Ref AdminOperatorEmails
           API_SUBSCRIPTION_BILLING_ENABLED: !Ref SubscriptionBillingEnabled
           API_KEY_PEPPER: !Ref ApiKeyPepper
           API_KEY_PEPPER_PREVIOUS: !Ref ApiKeyPepperPrevious
