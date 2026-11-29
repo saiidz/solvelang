@@ -14,7 +14,16 @@
 // on the recipes proof fixture: bot-authored fix PR merged, graded
 // re-check 6/0/1 with audit posted). Stage 2 (Nov 29, 2026):
 // import-organization is proven the same way (fixture check 1/2/1,
-// bot fix PR #3 merged, re-check 3/0/1 with audit posted). Those two
+// bot fix PR #3 merged, re-check 3/0/1 with audit posted).
+// Stage 3 (Nov 29, 2026): lint-autofix is proven the same way
+// (fixture check 1/2/0, bot fix PR #4 merged, re-check 3/0/0 with
+// audit posted). Stage 5 (Nov 29, 2026): matrix-monorepo-analysis
+// is proven as an analysis recipe (fixture run 4/0/1 with audit
+// posted, matrix artifact in the receipt; it reports, it does not
+// edit). Stage 6 (Nov 29, 2026): dependency-secret-scanner is
+// proven as an advisory recipe (fixture run 1/3/0 with audit
+// posted, digest artifact in the receipt, zero secret values, no
+// CVE claims). Those five
 // render available; every other recipe stays not yet available.
 
 export const RECIPES_EYEBROW = "Recipes";
@@ -47,10 +56,10 @@ export type RecipeCatalogEntry = {
 export const RECIPE_CATALOG: RecipeCatalogEntry[] = [
   { id: "license-headers", title: "License headers", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: true },
   { id: "import-organization", title: "Import organization", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: true },
-  { id: "lint-autofix", title: "Lint autofix", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: false },
+  { id: "lint-autofix", title: "Lint autofix", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: true },
   { id: "error-message-refactors", title: "Error message refactors", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: false },
-  { id: "matrix-monorepo-analysis", title: "Matrix monorepo analysis", triggerClasses: ["pull_request", "manual"], identityClass: "verification-app", proven: false },
-  { id: "dependency-secret-scanner", title: "Dependency + secret scanner", triggerClasses: ["schedule", "manual"], identityClass: "scan", proven: false },
+  { id: "matrix-monorepo-analysis", title: "Matrix monorepo analysis", triggerClasses: ["pull_request", "manual"], identityClass: "verification-app", proven: true },
+  { id: "dependency-secret-scanner", title: "Dependency + secret scanner", triggerClasses: ["schedule", "manual"], identityClass: "scan", proven: true },
   { id: "code-review", title: "Code review", triggerClasses: ["pull_request", "manual"], identityClass: "verification-app", proven: false },
   { id: "security-review", title: "Security review", triggerClasses: ["pull_request", "schedule", "manual"], identityClass: "verification-app", proven: false },
 ];
