@@ -312,9 +312,15 @@ test("template and handler wiring carry the pilot surface", async () => {
   assert.ok(template.includes("Path: /public/verification-pilot/checkout"), "public checkout route exists");
   assert.ok(template.includes("Path: /internal/verification-pilots"), "internal list route exists");
   const envWiring = template.split("STRIPE_VERIFICATION_PILOT_PRICE_ID: !Ref StripeVerificationPilotPriceId").length - 1;
-  assert.ok(envWiring >= 2, `price env wired into multiple function blocks (found ${envWiring})`);
+  // Env-scope deploy fixes (#1670 + follow-up): the price pointer
+  // lives ONLY on VerificationPilotFunction — ApiAccessFunction
+  // measured 4137 bytes (over Lambda's 4 KB env limit) with it, and
+  // its checkout service fails closed without the pointer on a
+  // function that serves no checkout route. The table pointer stays
+  // on both functions (webhook writer + operator reader).
+  assert.equal(envWiring, 1, `price env wired into exactly the checkout function block (found ${envWiring})`);
   const tableWiring = template.split("VERIFICATION_PILOT_TABLE: !Ref VerificationPilotTable").length - 1;
-  assert.equal(tableWiring, envWiring);
+  assert.equal(tableWiring, 2, `table env wired into the writer and reader function blocks (found ${tableWiring})`);
   const handlerSource = await readFile(new URL("../src/handler.js", import.meta.url), "utf8");
   assert.ok(handlerSource.includes("createVerificationPilotCheckoutService"));
   assert.ok(handlerSource.includes("createDynamoVerificationPilotStore"));
