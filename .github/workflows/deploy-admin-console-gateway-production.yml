@@ -52,7 +52,13 @@ jobs:
           [[ "$API_STACK_NAME" != *test* ]]
           [[ "$ADMIN_ORIGIN" == https://* ]] || { echo "ADMIN_CONSOLE_ORIGIN must use HTTPS." >&2; exit 1; }
           [[ "$SITE_ORIGIN" == https://* ]]
-          [[ "$ADMIN_ORIGIN" != "$SITE_ORIGIN" ]] || { echo "Private admin origin must be separate from the public site origin." >&2; exit 1; }
+          # The console was re-homed onto the site origin itself
+          # (owner order, Nov 29 2026: CRS-style admin at
+          # www.solve-lang.com/admin, no Cloudflare in the path), so
+          # separation from the site origin is no longer the rule.
+          # The admin origin must still be one of the two known
+          # console origins - never an arbitrary origin.
+          [[ "$ADMIN_ORIGIN" == "https://admin.solve-lang.com" || "$ADMIN_ORIGIN" == "https://www.solve-lang.com" ]] || { echo "Admin origin must be a known console origin." >&2; exit 1; }
           (( ${#API_ACCESS_ADMIN_SECRET} >= 32 ))
           (( ${#ADMIN_SESSION_SECRET} >= 32 ))
           [[ "$ADMIN_SESSION_SECRET" != "$API_ACCESS_ADMIN_SECRET" ]] || { echo "Admin session secret must be independent from the upstream admin secret." >&2; exit 1; }
