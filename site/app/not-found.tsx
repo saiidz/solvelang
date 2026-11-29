@@ -112,6 +112,10 @@ export default function NotFound() {
           <Link href="/refund-policy/">Refund policy</Link>
           <a href={`mailto:${legalContent.supportEmail}`}>{legalContent.supportEmail}</a>
         </nav>
+        <nav aria-label="Social profiles" className="mx-auto mt-2 flex max-w-6xl flex-wrap gap-x-4 gap-y-1 sm:gap-x-5 sm:gap-y-2">
+          <a href="https://github.com/saiidz/solvelang" target="_blank" rel="noreferrer">GitHub</a>
+          <a href="https://x.com/solve_lang" target="_blank" rel="noreferrer">X (@solve_lang)</a>
+        </nav>
         <p className="mx-auto mt-2 max-w-6xl text-slate-400">Operator: {legalContent.operator}.</p>
       </footer>
     </div>
