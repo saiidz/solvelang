@@ -200,6 +200,9 @@ ${inner}
   <nav aria-label="Policies and business contact">
     <a href="https://www.solve-lang.com/privacy-policy/">Privacy policy</a><a href="https://www.solve-lang.com/cookie-policy/">Cookie policy</a><a href="https://www.solve-lang.com/terms/">Terms of use</a><a href="https://www.solve-lang.com/refund-policy/">Refund policy</a><a href="https://www.solve-lang.com/data-processing/">Data processing</a><a href="https://www.solve-lang.com/subprocessors/">Subprocessors</a><a href="https://www.solve-lang.com/acceptable-use/">Acceptable use</a><a href="https://www.solve-lang.com/withdraw/">Withdrawal</a><a href="mailto:hello@solve-lang.com">hello@solve-lang.com</a>
   </nav>
+  <nav aria-label="Social profiles">
+    <a href="https://github.com/saiidz/solvelang">GitHub</a><a href="https://x.com/solve_lang">X (@solve_lang)</a>
+  </nav>
   <p>Operator: UPCOMINGSOUNDS S.R.L., Str. Nerva Traian nr. 27-33, Birou 6, Scara B, Etaj 1, Sector 3, Bucharest, Romania.</p>
 </footer>
 </body>
