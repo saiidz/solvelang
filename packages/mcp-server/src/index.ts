@@ -6,6 +6,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { analyzeN8nText, MAX_N8N_BYTES, MAX_N8N_NODES } from "./n8n.js";
 import { registerContextTools } from "./context-tools.js";
+import { registerVerifyTools } from "./verify-tools.js";
 import { explainSolveGraphAlternativePaths, findSolveGraphAlternativePaths } from "./solve-graph-alternative-paths.js";
 import { explainSolveGraphImpact } from "./solve-graph-impact-explanation.js";
 import { findSolveGraphAffectedValidations } from "./solve-graph-affected-validations.js";
@@ -193,11 +194,12 @@ async function runSolvec(filePath: string): Promise<{ ok: boolean; output: strin
 const server = new McpServer(
   { name: "solvelang", version: "0.4.0" },
   {
-    instructions: "Use SolveLang tools for deterministic workflow and Solve Graph analysis. Tools are read-only, bounded to 2 MB inputs and 5,000 n8n nodes, never execute workflows, never mutate repositories, and process raw JSON only in memory.",
+    instructions: "Use SolveLang tools for deterministic workflow and Solve Graph analysis. Tools are read-only, bounded to 2 MB inputs and 5,000 n8n nodes, never execute workflows, never mutate repositories, and process raw JSON only in memory. The verify-change tool grades a local change set with the same read-only receipt engine the Verification service runs server-side: it reads git state and files, executes no repository code, and posts nothing.",
   },
 );
 
 registerContextTools(server);
+registerVerifyTools(server);
 
 server.registerTool(
   "solvelang_analyze_n8n",

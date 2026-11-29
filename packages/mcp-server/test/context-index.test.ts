@@ -9,8 +9,8 @@
 //     and pulls in the graph neighbor of a top hit;
 //   * a file changed after indexing is excluded and reported stale;
 //   * a missing index is a calm status and a clear query error;
-//   * the real local stdio server exposes exactly 31 tools, the two new
-//     ones read-only, and answers a query through the MCP protocol.
+//   * the real local stdio server exposes exactly 32 tools, the two new
+//     index ones read-only, and answers a query through the MCP protocol.
 
 import assert from "node:assert/strict";
 import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises";
@@ -171,7 +171,7 @@ test("a workspace without an index reports absence and query explains the build 
   });
 });
 
-test("the local stdio server exposes 31 tools with the two index tools read-only", async () => {
+test("the local stdio server exposes 32 tools with the two index tools read-only", async () => {
   await withWorkspace(async (root) => {
     await seedWorkspace(root);
     const serverEntry = path.join(process.cwd(), "dist/src/index.js");
@@ -185,8 +185,8 @@ test("the local stdio server exposes 31 tools with the two index tools read-only
     try {
       await client.connect(transport);
       const { tools } = await client.listTools();
-      assert.equal(tools.length, 31);
-      for (const name of ["solvelang_context_index_query", "solvelang_context_index_status"]) {
+      assert.equal(tools.length, 32);
+      for (const name of ["solvelang_context_index_query", "solvelang_context_index_status", "solvelang_verify_change"]) {
         const tool = tools.find((candidate) => candidate.name === name);
         assert.ok(tool, `expected tool ${name}`);
         assert.equal(tool.annotations?.readOnlyHint, true);
