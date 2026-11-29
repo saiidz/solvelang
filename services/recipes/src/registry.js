@@ -25,7 +25,12 @@
 // MGOV-dispatched fix PR #3 authored by
 // solvelang-process-solution[bot] (import-block permutations only)
 // merged, re-check graded 3 verified / 0 failed / 1 unverified with
-// the audit entry posted. Every other recipe remains unproven and
+// the audit entry posted. Stage 3 (Nov 29, 2026): lint-autofix is proven the same way —
+// seeded fixture graded 1 verified / 2 failed / 0 unverified, MGOV-
+// dispatched fix PR #4 authored by solvelang-process-solution[bot]
+// (whitespace-only changes) merged, re-check graded 3 verified / 0
+// failed / 0 unverified with the audit entry posted.
+// Every other recipe remains unproven and
 // unclaimable.
 
 export const TRIGGER_CLASSES = Object.freeze(["pull_request", "schedule", "manual"]);
@@ -55,7 +60,7 @@ const RECIPE_DEFINITIONS = Object.freeze([
     title: "Lint autofix",
     triggerClasses: Object.freeze(["schedule", "manual"]),
     identityClass: "process-solution-app",
-    proven: false,
+    proven: true,
   }),
   Object.freeze({
     id: "error-message-refactors",
