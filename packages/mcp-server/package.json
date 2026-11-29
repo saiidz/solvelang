@@ -97,13 +97,16 @@
     "dist/src/workspace.d.ts",
     "dist/src/workspace.js",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "dist/src/verify-change.d.ts",
+    "dist/src/verify-change.js",
+    "dist/src/verify-kit"
   ],
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/build-verify-kit.mjs && tsc -p tsconfig.json",
     "test": "npm run build && node --test dist/test/*.test.js",
     "eval:context": "npm run build && node scripts/run-context-evals.mjs",
     "eval:context:repository": "npm run build && node --test scripts/context-repository-eval.test.mjs && node scripts/run-context-repository-evals.mjs",
