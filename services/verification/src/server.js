@@ -12,6 +12,8 @@
 //                                 them to the credentials file (0600)
 //   GET  /install                 redirect to the app's install page
 //   POST /webhooks/github         signed pull_request ingress: 202
+//                                 (also merge_group checks_requested
+//                                 for merge-queue honesty runs)
 //                                 immediately, the run proceeds async;
 //                                 also the `/solvelang verify` comment
 //                                 command and the `/solvelang dismiss`
@@ -78,8 +80,10 @@ import {
   parseDismissalCommands,
   parseIssueCommentTrigger,
 } from "./trigger.js";
+import { parseMergeGroupTrigger } from "./queue.js";
 import {
   createChangedFilesReader,
+  createCompareFilesReader,
   createGateCliRunner,
   createTarballTreeFetcher,
   createVerificationRunner,
@@ -336,14 +340,8 @@ async function handleAuditExport(req, res, url) {
 
 const inFlight = new Set();
 
-async function startRun(payload) {
-  const credentials = await loadCredentials();
-  if (!credentials) return;
-  const appAuth = createAppAuth({
-    appId: credentials.id,
-    privateKeyPem: credentials.pem,
-  });
-  const runner = createVerificationRunner({
+function assembleRunner(appAuth) {
+  return createVerificationRunner({
     getToken: (installationId) => appAuth.getInstallationToken(installationId),
     createClient: (token) => createGitHubClient({ token }),
     collectReceiptInput: (options) => kit.collector.collectGithubReceiptInput(options),
@@ -358,6 +356,8 @@ async function startRun(payload) {
     }),
     fetchTree: createTarballTreeFetcher(),
     listChangedFiles: createChangedFilesReader(),
+    listCompareFiles: createCompareFilesReader(),
+    listRuns: (repo) => auditStore.listRuns({ repo }),
     matchGlob: kit.policy.matchGlob,
     postAudit,
     onAudit: async (record) => {
@@ -372,6 +372,16 @@ async function startRun(payload) {
     settleRegistrationMs: config.settleRegistrationMs,
     log: (event, detail) => console.error(event, detail),
   });
+}
+
+async function startRun(payload) {
+  const credentials = await loadCredentials();
+  if (!credentials) return;
+  const appAuth = createAppAuth({
+    appId: credentials.id,
+    privateKeyPem: credentials.pem,
+  });
+  const runner = assembleRunner(appAuth);
   const repository = payload.repository || {};
   const pr = payload.pull_request || {};
   const run = runner
@@ -484,6 +494,30 @@ async function recordDismissals(commands) {
     first.repo,
     first.prNumber,
     lines.join("\n")
+  );
+}
+
+// --- Merge-queue runs (Slice 3, item 1) ---
+
+async function startQueueRun(trigger) {
+  const credentials = await loadCredentials();
+  if (!credentials) return;
+  const appAuth = createAppAuth({
+    appId: credentials.id,
+    privateKeyPem: credentials.pem,
+  });
+  const runner = assembleRunner(appAuth);
+  const record = await runner.runQueueVerification({
+    installationId: trigger.installationId,
+    owner: trigger.owner,
+    repo: trigger.repo,
+    headSha: trigger.headSha,
+    baseSha: trigger.baseSha,
+    prNumbers: trigger.prNumbers,
+  });
+  console.error(
+    "verification_queue_run_complete",
+    `${record.repo} group=${trigger.prNumbers.join(",") || "none"} conclusion=${record.conclusion} check=${record.checkRunId} audit=${record.auditOk}`
   );
 }
 
@@ -696,6 +730,18 @@ async function handleWebhook(req, res) {
       return;
     }
     json(res, 200, { ok: true, skipped: `issue_comment:${action}` });
+    return;
+  }
+  if (eventName === "merge_group" && action === "checks_requested") {
+    const trigger = parseMergeGroupTrigger(payload);
+    if (trigger && trigger.installationId) {
+      json(res, 202, { accepted: true });
+      startQueueRun(trigger).catch((err) => {
+        console.error("queue_trigger_failed", err?.name || "Error");
+      });
+      return;
+    }
+    json(res, 200, { ok: true, skipped: `merge_group:${action}` });
     return;
   }
   if (
