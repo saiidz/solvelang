@@ -13,7 +13,7 @@ import {
 // an unproven recipe NEVER displays as available, even when a repo
 // config enables it.
 
-test("catalog holds the 8 program recipes; only license-headers proven (Stage 1)", () => {
+test("catalog holds the 8 program recipes; only the proven stages' recipes are proven (Stages 1-2)", () => {
   assert.deepEqual(
     RECIPE_CATALOG.map((entry) => entry.id).sort(),
     [
@@ -28,7 +28,7 @@ test("catalog holds the 8 program recipes; only license-headers proven (Stage 1)
     ]
   );
   for (const entry of RECIPE_CATALOG) {
-    assert.equal(entry.proven, entry.id === "license-headers", entry.id);
+    assert.equal(entry.proven, ["license-headers", "import-organization"].includes(entry.id), entry.id);
     assert.ok(!entry.internal, entry.id);
   }
 });
@@ -39,16 +39,19 @@ test("enabled + configured state never makes an unproven recipe available", () =
     { recipeId: "code-review", configured: true, enabled: false },
   ]);
   assert.equal(states.length, 8);
+  const PROVEN = new Set(["license-headers", "import-organization"]); // Stages 1-2
   for (const state of states) {
-    if (state.entry.id === "license-headers") continue; // proven in Stage 1
+    if (PROVEN.has(state.entry.id)) continue;
     assert.equal(state.available, false, state.entry.id);
     assert.equal(state.availabilityLabel, RECIPES_NOT_AVAILABLE_LABEL, state.entry.id);
   }
-  // The one proven recipe renders available on its proof alone —
+  // The proven recipes render available on their proof alone —
   // availability comes from the proven flag, never from repo config.
-  const headers = states.find((state) => state.entry.id === "license-headers");
-  assert.equal(headers?.available, true);
-  assert.equal(headers?.availabilityLabel, RECIPES_AVAILABLE_LABEL);
+  for (const id of PROVEN) {
+    const proven = states.find((state) => state.entry.id === id);
+    assert.equal(proven?.available, true, id);
+    assert.equal(proven?.availabilityLabel, RECIPES_AVAILABLE_LABEL, id);
+  }
   const lint = states.find((state) => state.entry.id === "lint-autofix");
   assert.equal(lint?.enabled, true);
   assert.equal(lint?.configLabel, "Enabled in repo config");
