@@ -73,6 +73,8 @@ export function createApiAccessHandler({
   subscriptionPortal,
   subscriptionLifecycle,
   stripeGateway,
+  verificationPilotCheckout = null,
+  verificationPilot = null,
   botProtection = null,
   githubApp = null,
   productConnectLink = null,
@@ -303,6 +305,21 @@ export function createApiAccessHandler({
         return response(outcome.statusCode, outcome.body);
       }
 
+      // Public Verification Pilot checkout doorway: a one-time
+      // $450 deposit on SolveLang's own page (see
+      // verification-pilot-checkout.js). Public like the other
+      // /public POSTs and guarded by the same botCheckPasses
+      // Turnstile helper; a failed bot check refuses the checkout
+      // and no Stripe session is created.
+      if (method === "POST" && path.endsWith("/public/verification-pilot/checkout")) {
+        if (!verificationPilotCheckout) throw new ApiAccessError(503, "verification_pilot_checkout_disabled", "Verification Pilot checkout is not enabled.");
+        const body = parseJson(event);
+        if (!(await botCheckPasses(event, body))) {
+          throw new ApiAccessError(403, "bot_check_failed", "Bot check failed.");
+        }
+        return response(201, await verificationPilotCheckout.createCheckout({ email: body.email, repo: body.repo }));
+      }
+
       if (method === "POST" && path.endsWith("/stripe/subscriptions/webhook")) {
         if (!subscriptionBillingEnabled) throw new ApiAccessError(503, "subscription_billing_disabled", "API subscription billing is not enabled.");
         const signature = header(event, "stripe-signature");
@@ -312,6 +329,17 @@ export function createApiAccessHandler({
           stripeEvent = stripeGateway.constructWebhookEvent(Buffer.from(bodyText(event), "utf8"), signature);
         } catch {
           throw new ApiAccessError(400, "invalid_webhook_signature", "Invalid webhook.");
+        }
+        // Verification Pilot sessions are one-time payments, not
+        // subscriptions: branch them to the pilot service BEFORE the
+        // subscription lifecycle (which also skips them cleanly).
+        // The pilot write is idempotent on the session id, so Stripe
+        // redelivery is safe.
+        if (stripeEvent?.type === "checkout.session.completed"
+          && stripeEvent?.data?.object?.metadata?.solvelang_product === "verification_pilot"
+          && verificationPilot) {
+          const pilotResult = await verificationPilot.processEvent(stripeEvent);
+          return response(200, { received: true, handled: pilotResult.handled, duplicate: pilotResult.duplicate });
         }
         const result = await subscriptionLifecycle.processEvent(stripeEvent);
         return response(200, { received: true, handled: result.handled, duplicate: result.duplicate });
@@ -732,6 +760,15 @@ export function createApiAccessHandler({
           customerTotpEnabled,
           subscriptionBillingEnabled,
         });
+      }
+      if (method === "GET" && path.endsWith("/internal/verification-pilots")) {
+        if (!verificationPilot) throw new ApiAccessError(503, "verification_pilot_disabled", "Verification Pilot records are not enabled.");
+        return response(200, await verificationPilot.listPilots());
+      }
+      const verificationPilotMatch = path.match(/\/internal\/verification-pilots\/([^/]+)$/);
+      if (method === "GET" && verificationPilotMatch) {
+        if (!verificationPilot) throw new ApiAccessError(503, "verification_pilot_disabled", "Verification Pilot records are not enabled.");
+        return response(200, await verificationPilot.getPilot(decodeURIComponent(verificationPilotMatch[1])));
       }
       const body = parseJson(event);
       if (method === "POST" && path.endsWith("/internal/subscriptions/checkout")) {
