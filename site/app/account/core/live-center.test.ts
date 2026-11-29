@@ -547,6 +547,36 @@ test("the minutes seam is honestly unconfigured until the runners service answer
   assert.equal(live.recommendation?.actionLabel, "Buy a pack");
 });
 
+test("normalizeLiveCenterMinutes maps the owner's per-tenant breakdown with labels and paused flags", () => {
+  const view = normalizeLiveCenterMinutes({
+    configured: true,
+    tenants: [
+      {
+        tenantId: "acct_owner",
+        label: "Owner account",
+        paused: true,
+        balances: [
+          { kind: "standard", label: "Standard minutes", minutesLeft: 0, packMinutes: 5000, rateText: "1 credit per minute", lowBalance: true, note: "" },
+        ],
+        cache: { gbStored: 0, monthCostText: "Included", note: "" },
+      },
+      { tenantId: "acct_proof", paused: false, balances: [] },
+    ],
+  });
+  assert.equal(view.tenants.length, 2);
+  assert.equal(view.tenants[0].tenantId, "acct_owner");
+  assert.equal(view.tenants[0].label, "Owner account");
+  assert.equal(view.tenants[0].paused, true);
+  assert.equal(view.tenants[0].balances[0].minutesLeft, 0);
+  assert.equal(view.tenants[0].cache?.gbStored, 0);
+  // An unlabelled tenant falls back to its id, never to another label.
+  assert.equal(view.tenants[1].label, "acct_proof");
+  assert.equal(view.tenants[1].paused, false);
+  // A combined (non-owner) payload carries no tenant sections.
+  assert.deepEqual(normalizeLiveCenterMinutes({ configured: true, balances: [] }).tenants, []);
+  assert.deepEqual(normalizeLiveCenterMinutes({ configured: false }).tenants, []);
+});
+
 test("the board page proves the session before fetching the board and handles the not-configured state", () => {
   const board = readFileSync("app/account/live-center/LiveCenterBoard.tsx", "utf8");
   const accountCheck = board.indexOf('"/customer/account"');
