@@ -30,6 +30,13 @@
 // dispatched fix PR #4 authored by solvelang-process-solution[bot]
 // (whitespace-only changes) merged, re-check graded 3 verified / 0
 // failed / 0 unverified with the audit entry posted.
+// Stage 4 (Nov 29, 2026): error-message-refactors is proven the
+// same way — seeded fixture graded 1 verified / 1 failed / 1
+// unverified, MGOV-dispatched fix PR #5 authored by
+// solvelang-process-solution[bot] (string-literal changes only,
+// inside the recipe string-only diff guard) merged, re-check
+// graded 2 verified / 0 failed / 1 unverified with the audit entry
+// posted.
 // Stage 5 (Nov 29, 2026): matrix-monorepo-analysis is proven as an
 // analysis recipe — fixture run graded 4 verified / 0 failed / 1
 // unverified with the audit entry posted and the matrix artifact in
@@ -84,7 +91,7 @@ const RECIPE_DEFINITIONS = Object.freeze([
     title: "Error message refactors",
     triggerClasses: Object.freeze(["schedule", "manual"]),
     identityClass: "process-solution-app",
-    proven: false,
+    proven: true,
   }),
   Object.freeze({
     id: "matrix-monorepo-analysis",
