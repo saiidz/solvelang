@@ -693,12 +693,6 @@ Resources:
           STRIPE_MGOV_REGULAR_ANNUAL_PRICE_ID: !Ref StripeMgovRegularAnnualPriceId
           STRIPE_MGOV_PLUS_MONTHLY_PRICE_ID: !Ref StripeMgovPlusMonthlyPriceId
           STRIPE_MGOV_PLUS_ANNUAL_PRICE_ID: !Ref StripeMgovPlusAnnualPriceId
-          STRIPE_TEAM_CONTEXT_PRICE_ID: !Ref StripeTeamContextPriceId
-          TEAM_CONTEXT_SYNC_SECRET: !Ref TeamContextSyncSecret
-          TEAM_CONTEXT_MCP_BASE_URL: !Ref TeamContextMcpBaseUrl
-          TEAM_CONTEXT_MCP_BILLING_TOKEN: !Ref TeamContextMcpBillingToken
-          AGENT_ACTIONS_ENABLED: !Ref AgentActionsEnabled
-          AGENT_OPS_ENABLED: !Ref AgentOpsEnabled
           MGOV_PILOT_BASE_URL: !Ref MgovPilotBaseUrl
           MGOV_ADMIN_TOKEN: !Ref MgovAdminToken
           MGOV_PILOT_TENANT: !Ref MgovPilotTenant
