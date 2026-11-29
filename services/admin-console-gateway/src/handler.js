@@ -10,7 +10,6 @@ const application = createAdminConsoleGateway({
   upstreamBase: required("SOLVELANG_ADMIN_UPSTREAM_API_BASE"),
   upstreamSecret: required("SOLVELANG_ADMIN_UPSTREAM_SECRET", 32),
   adminOrigin: required("SOLVELANG_ADMIN_ORIGIN"),
-  passwordHash: required("SOLVELANG_ADMIN_PASSWORD_SCRYPT", 64),
   sessionSecret: required("SOLVELANG_ADMIN_SESSION_SECRET", 32),
 });
 
