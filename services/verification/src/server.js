@@ -49,6 +49,7 @@ import {
   createPublicTreeFetcher,
   isValidRepoSlug,
 } from "./backtest.js";
+import { createFileAuditStore } from "./audit-store.js";
 import { createGitHubClient, CHECK_RUN_NAME } from "./github.js";
 import { buildManifest } from "./manifest.js";
 import { parseIssueCommentTrigger } from "./trigger.js";
@@ -161,6 +162,17 @@ async function postAudit(body) {
   }
 }
 
+// --- Audit store (service-local, dual-written with the MGOV post) ---
+
+const auditStore = createFileAuditStore({
+  dir: process.env.VERIFICATION_AUDIT_DIR || "/data/audit",
+  makeId: () => `run_${randomBytes(8).toString("hex")}`,
+});
+
+export function getAuditStore() {
+  return auditStore;
+}
+
 // --- Run assembly ---
 
 const inFlight = new Set();
@@ -189,6 +201,7 @@ async function startRun(payload) {
     listChangedFiles: createChangedFilesReader(),
     matchGlob: kit.policy.matchGlob,
     postAudit,
+    onAudit: (record) => auditStore.appendRun(record),
     workRoot: config.workRoot,
     settleTimeoutMs: config.settleTimeoutMs,
     settleRegistrationMs: config.settleRegistrationMs,
