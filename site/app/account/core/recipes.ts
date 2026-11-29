@@ -6,11 +6,13 @@
 // CLAIMS DISCIPLINE (standing rule: a release behind in claims,
 // never a claim ahead of evidence): a recipe renders as available
 // ONLY when its proven flag is true. Every program recipe starts
-// unproven — its executor is a later stage — so in Stage 0 every
-// recipe renders as not yet available, whatever any payload says
-// about enabled/configured state. Enabled/configured describe the
-// repo's .github/solvelang-recipes.json; they never upgrade
-// availability.
+// unproven — its executor is a later stage — and renders as not
+// yet available, whatever any payload says about enabled/configured
+// state. Enabled/configured describe the repo's
+// .github/solvelang-recipes.json; they never upgrade availability.
+// Stage 1 (Nov 29, 2026): license-headers is proven (closure proof
+// on the recipes proof fixture: bot-authored fix PR merged, graded
+// re-check 6/0/1 with audit posted), so it alone renders available.
 
 export const RECIPES_EYEBROW = "Recipes";
 export const RECIPES_TITLE = "Recipe catalog";
@@ -40,7 +42,7 @@ export type RecipeCatalogEntry = {
 // Mirrors services/recipes/src/registry.js — the QA pins keep the
 // two in step on ids, classes, and the proven flags.
 export const RECIPE_CATALOG: RecipeCatalogEntry[] = [
-  { id: "license-headers", title: "License headers", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: false },
+  { id: "license-headers", title: "License headers", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: true },
   { id: "import-organization", title: "Import organization", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: false },
   { id: "lint-autofix", title: "Lint autofix", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: false },
   { id: "error-message-refactors", title: "Error message refactors", triggerClasses: ["schedule", "manual"], identityClass: "process-solution-app", proven: false },
