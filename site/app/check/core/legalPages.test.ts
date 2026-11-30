@@ -30,7 +30,7 @@ test("Terms and Refund Policy pages contain their required customer-facing headi
   assert.match(terms, /legalContent/);
   assert.match(refundPolicy, /legalContent/);
   assert.match(legalContent, /UPCOMINGSOUNDS S\.R\.L\./);
-  assert.match(legalContent, /2026-11-22-v5/);
+  assert.match(legalContent, /2026-11-30-v6/);
   assert.match(legalContent, /API subscriptions renew monthly until canceled/);
   assert.match(legalContent, /API subscription cancellation and refunds/);
   assert.match(legalContent, /does not automatically refund/);
@@ -126,4 +126,43 @@ test("Romanian legal routes, withdrawal flow, and current ANPC SAL asset are pre
   assert.match(landing, /anpc-sal-pictogram\.png/);
   assert.match(landing, /https:\/\/reclamatiisal\.anpc\.ro/);
   assert.equal(existsSync(path.join(siteRoot, "public/anpc-sal-pictogram.png")), true);
+});
+
+test("unified communications clause, privacy touch-points and signup clickwrap are present", async () => {
+  const [legalContent, privacy, accountHome, romanianLegal] = await Promise.all([
+    source("app/legal-content.json"),
+    source("app/(english)/privacy-policy/page.tsx"),
+    source("app/account/home/AccountHome.tsx"),
+    source("app/i18n/romanianLegal.tsx"),
+  ]);
+  const parsed = JSON.parse(legalContent) as { terms: [string, string[]][] };
+  const suspensionAt = parsed.terms.findIndex(([heading]) => heading === "Suspension and termination");
+  assert.ok(suspensionAt >= 0, "suspension section present");
+  assert.equal(parsed.terms[suspensionAt + 1][0], "Communications: service notifications and marketing");
+  assert.equal(parsed.terms[suspensionAt + 1][1].length, 6, "six communications paragraphs");
+  for (const phrase of [
+    "Service notifications are part of the service",
+    "Marketing communications \u2014 only with a lawful basis",
+    "Unsubscribing is free, one-click, and immediate",
+    "Everything promotional stops when the account ends",
+    "Our records of your agreement",
+    "This is a request, not a condition: it does not limit any right you have",
+  ]) {
+    assert.ok(legalContent.includes(phrase), `terms phrase: ${phrase}`);
+  }
+  for (const phrase of [
+    "Service notifications (sign-in, security, billing and legally required notices): performance of our contract with you",
+    "the existing-customer basis permitted by electronic-communications law, always subject to your absolute right to object",
+    '\"Suppression record (email address, kept in hashed form where feasible)\"',
+    '\"Agreement and consent records (terms text and version, timestamp, IP address, marketing basis)\", \"Life of the account and three years after closure.\"',
+    "You can unsubscribe from marketing at any time using the one-click link in any marketing message; this is separate from, and does not limit, the rights described in this section.",
+  ]) {
+    assert.ok(privacy.includes(phrase), `privacy phrase: ${phrase}`);
+  }
+  assert.ok(
+    accountHome.includes("By creating an account you agree to the Terms of Use and the Privacy Policy. We will send you the service notifications described in the Terms, and \u2014 where the Terms allow it \u2014 marketing messages about SolveLang, which you can stop at any time with one click."),
+    "signup clickwrap line",
+  );
+  assert.ok(romanianLegal.includes("Comunic\u0103ri: notific\u0103ri de serviciu \u0219i marketing"), "romanian communications heading");
+  assert.ok(romanianLegal.includes("Dezabonarea este gratuit\u0103, cu un singur clic \u0219i imediat\u0103"), "romanian unsubscribe paragraph");
 });
