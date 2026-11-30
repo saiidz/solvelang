@@ -191,7 +191,6 @@ Start in:
 
 - `site/app/studio/`
 - related `core` modules and tests under the site application
-- `docs/product/`
 
 ### Work on API access
 

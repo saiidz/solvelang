@@ -48,7 +48,7 @@ test("Turnstile verification posts the token, client IP and idempotency key to s
 });
 
 test("Turnstile verification fails closed on mismatch, rejection and transport errors", async () => {
-  const base = { secret: "secret-key", expectedHostname: "www.solve-lang.com", createIdempotencyKey: () => "id" };
+  const base = { secret: "secret-key", expectedHostname: "www.solve-lang.com", createIdempotencyKey: () => "id", logger: { error() {} } };
   const cases = [
     { success: false, hostname: "www.solve-lang.com", action: "signin" },
     { success: true, hostname: "evil.example", action: "signin" },
@@ -138,4 +138,34 @@ test("password bot gate: failed checks return the generic credential error and n
   const clean = await open.handler(event("POST", "/customer/auth/password", { email: "a@example.com", password: "pw" }, signinHeaders));
   assert.equal(clean.statusCode, 200);
   assert.equal(open.calls.password.length, 1);
+});
+
+test("Turnstile verification accepts a token minted for the expected checkout action", async () => {
+  const verifier = createTurnstileVerifier({
+    secret: "secret-key",
+    expectedHostname: "www.solve-lang.com",
+    fetchImpl: siteverifyFetch({ success: true, hostname: "www.solve-lang.com", action: "checkout" }),
+    createIdempotencyKey: () => "id",
+    logger: { error() {} },
+  });
+  assert.equal(await verifier.verify({ token: "t", remoteIp: "203.0.113.8", expectedAction: "checkout" }), true);
+});
+
+test("Turnstile verification logs the failure reason and siteverify error codes, never the token or secret", async () => {
+  const records = [];
+  const logger = { error: (record) => records.push(record) };
+  const base = { secret: "secret-key", expectedHostname: "www.solve-lang.com", createIdempotencyKey: () => "id", logger };
+  const rejected = createTurnstileVerifier({ ...base, fetchImpl: siteverifyFetch({ success: false, "error-codes": ["invalid-input-response", "unlisted-code"] }) });
+  assert.equal(await rejected.verify({ token: "tok-do-not-log", expectedAction: "signin" }), false);
+  assert.equal(records.length, 1);
+  assert.equal(records[0].type, "turnstile_verify_failed");
+  assert.equal(records[0].reason, "rejected");
+  assert.deepEqual(records[0].errorCodes, ["invalid-input-response"]);
+  const mismatch = createTurnstileVerifier({ ...base, fetchImpl: siteverifyFetch({ success: true, hostname: "www.solve-lang.com", action: "checkout" }) });
+  assert.equal(await mismatch.verify({ token: "tok", expectedAction: "signin" }), false);
+  assert.equal(records.length, 2);
+  assert.equal(records[1].reason, "action_mismatch");
+  const printed = JSON.stringify(records);
+  assert.equal(printed.includes("tok-do-not-log"), false);
+  assert.equal(printed.includes("secret-key"), false);
 });

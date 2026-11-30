@@ -89,6 +89,9 @@ test("sitemap route registry includes high-value public proof and excludes priva
   assert.match(routes, /segment: "studio"[^\n]+sitemap: true/);
   assert.match(routes, /segment: "api-pricing"[^\n]+sitemap: true/);
   assert.match(routes, /segment: "process-solution"[^\n]+sitemap: true/);
+  assert.match(routes, /segment: "security-scan"[^\n]+sitemap: true/);
+  assert.match(routes, /segment: "ci-bill-check"[^\n]+sitemap: true/);
+  assert.match(routes, /segment: "change-impact-receipt"[^\n]+sitemap: true/);
   assert.match(routes, /segment: "services"[^\n]+sitemap: true/);
   assert.match(routes, /segment: "checkout"[^\n]+sitemap: false/);
   assert.match(routes, /segment: "success"[^\n]+sitemap: false/);
@@ -103,6 +106,14 @@ test("llms convenience map stays public-only and truth-labeled", () => {
   assert.doesNotMatch(llms, /https:\/\/www\.solve-lang\.com\/account\//);
   assert.doesNotMatch(llms, /https:\/\/www\.solve-lang\.com\/checkout\//);
   assert.doesNotMatch(llms, /api[_-]?key/i);
+});
+
+test("llms states Process Solution merge governance as live, never pilot", () => {
+  assert.ok(
+    llms.includes("- [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, with no public price and no self-serve signup"),
+    "llms.txt Services entry states Process Solution as live",
+  );
+  assert.doesNotMatch(llms, /pilot/i);
 });
 
 test("llms pricing facts state the exact shelf and the embedded-payment fact", () => {
@@ -188,4 +199,388 @@ test("homepage follows the approved product order and preserves maturity boundar
   assert.match(landing, /\/refund-policy\//);
   assert.match(landing, /\/withdraw\//);
   assert.match(landing, /anpc-sal-pictogram\.png/);
+});
+
+test("compatibility page states the platform truth without overclaiming", () => {
+  assert.match(routes, /segment: "compatibility"[^\n]+sitemap: true/);
+  const page = read("app/(english)/compatibility/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/compatibility\/"/);
+  for (const host of ["GitHub", "GitLab", "Bitbucket", "Azure DevOps", "Codeberg", "Forgejo", "Gitea", "SourceHut", "OneDev", "Radicle"]) {
+    assert.ok(page.includes(host), `compatibility page must name ${host}`);
+  }
+  // The context products are the ones scoped to every host.
+  assert.match(page, /Every host listed below/);
+  assert.match(page, /Hosted MCP endpoint and Team Index/);
+  // Runner minutes and governance are stated as GitHub today, in progress
+  // for more platforms, with no dates and no promises.
+  assert.match(page, /Runner minutes and the Process Solution merge-governance engine currently run on\s+GitHub/);
+  assert.match(page, /Extending both to more platforms is in progress/);
+  assert.match(page, /no dates\s+and no promises/);
+  // …and they are never paired with any other platform as supported today.
+  const otherPlatforms = "(?:GitLab|Bitbucket|Azure DevOps|Codeberg|Forgejo|Gitea|SourceHut|OneDev|Radicle)";
+  assert.doesNotMatch(page, new RegExp(`Runner minutes[\\s\\S]{0,120}${otherPlatforms}`, "i"));
+  assert.doesNotMatch(page, new RegExp(`governance[\\s\\S]{0,120}${otherPlatforms}`, "i"));
+});
+
+test("homepage runner minutes section answers the cost question with the dated GitHub comparison (GEO/AEO edit 2)", () => {
+  assert.match(landing, /How much do GitHub Actions minutes cost \u2014 and what does SolveLang charge\?/);
+  assert.match(landing, /GitHub charges \$0\.006 per minute for a standard 2-core Linux runner and rounds every job up to a whole minute/);
+  assert.match(landing, /SolveLang Standard costs \$0\.004 per minute and meters per second with a 10-second minimum/);
+  assert.match(landing, /a 12-second job costs 12 seconds, not a minute/);
+  assert.match(landing, /Whole minute, rounded up per job/);
+  assert.match(landing, /Per second, 10-second minimum/);
+  assert.match(landing, /\$30 at list rate/);
+  assert.match(landing, /\$20 \(pack\)/);
+  assert.match(landing, /300 free minutes, no card, 30 days/);
+  assert.match(landing, /rate card, January 2026/);
+  assert.doesNotMatch(landing, /44%/);
+});
+
+test("ci-bill-check page carries the question heading and the dated GitHub rate table (GEO/AEO edit 3)", () => {
+  const page = read("app/(english)/ci-bill-check/page.tsx");
+  assert.match(page, /Why is my GitHub Actions bill so high\?/);
+  assert.match(page, /Two meters set the bill: the per-minute rate and the number of minutes rounding creates/);
+  assert.match(page, /a 12-second job bills as 60 seconds/);
+  assert.match(page, /over the measured sample only/);
+  assert.match(page, /\$0\.006\/min/);
+  assert.match(page, /\$0\.010\/min/);
+  assert.match(page, /\$0\.062\/min/);
+  assert.match(page, /January 2026 rate card; read November 28, 2026/);
+  assert.doesNotMatch(page, /\$0\.008|\$0\.016/);
+});
+
+test("runner-pricing-compared page carries the dated honest rate table (GEO/AEO edit 4)", () => {
+  const routes = read("app/i18n/routes.ts");
+  assert.match(routes, /segment: "runner-pricing-compared", classification: "english-only-technical", sitemap: true/);
+  const page = read("app/(english)/runner-pricing-compared/page.tsx");
+  assert.match(page, /SolveLang is not the cheapest headline rate in this table\. It is the only one that meters per second\./);
+  assert.match(page, /read from the provider\u2019s own published pricing page on November 28, 2026/);
+  assert.match(page, /Sengi \(Basic\)/);
+  assert.match(page, /\$0\.00125\u20130\.002/);
+  assert.match(page, /Latchkey/);
+  assert.match(page, /\$0\.0025/);
+  assert.match(page, /Blacksmith/);
+  assert.match(page, /WarpBuild/);
+  assert.match(page, /Depot/);
+  assert.match(page, /Per second, 10-second minimum/);
+  assert.match(page, /GitHub \$600/);
+  assert.match(page, /SolveLang Standard: \$400/);
+  assert.match(page, /postponed it before it took effect \u2014 it is not in force as of November 2026/);
+  assert.doesNotMatch(page, /44%|25% faster/);
+});
+
+test("process-solution page carries the FAQ block with approved status language (GEO/AEO edit 5)", () => {
+  const page = read("app/(english)/process-solution/page.tsx");
+  assert.match(page, /What is merge governance\?/);
+  assert.match(page, /deciding, with evidence, what is allowed to land on your main branch/);
+  assert.match(page, /How is Process Solution different from GitHub\u2019s merge queue\?/);
+  assert.match(page, /bisects the batch, ejects only the guilty PR with its reason, and lands the rest/);
+  assert.match(page, /What does it cost\?/);
+  assert.match(page, /There is no public price and no self-serve signup yet\. Process Solution is live and onboarding a small number of design-partner teams\./);
+  assert.match(page, /Does my code leave my infrastructure\?/);
+  assert.match(page, /never a checkout/);
+  assert.match(page, /Process Solution is live\. The full governed cycle \u2014 plan, combined tree, battery, land/);
+});
+
+
+test("first-touch UTM capture is mounted once in the English layout (SEO P0)", () => {
+  const layout = read("app/(english)/layout.tsx");
+  assert.match(layout, /import \{ FirstTouchCapture \} from "..\/attribution\/FirstTouchCapture";/);
+  assert.match(layout, /<FirstTouchCapture \/>/);
+});
+
+test("first-touch core pins the triple, first-touch-wins and the shared wire shape (SEO P0)", () => {
+  const core = read("app/attribution/first-touch.ts");
+  assert.match(core, /FIRST_TOUCH_COOKIE_NAME = "sl_first_touch"/);
+  assert.match(core, /FIRST_TOUCH_STORAGE_KEY = "solvelang-first-touch"/);
+  assert.match(core, /utm_source: attribution\.utmSource/);
+  assert.match(core, /utm_medium: attribution\.utmMedium/);
+  assert.match(core, /utm_campaign: attribution\.utmCampaign/);
+  assert.match(core, /return existing \?\? incoming;/, "first touch wins");
+  assert.match(core, /readFirstTouchCampaign/);
+});
+
+test("the capture component persists to localStorage and the parent-domain cookie (SEO P0)", () => {
+  const capture = read("app/attribution/FirstTouchCapture.tsx");
+  assert.match(capture, /localStorage\.setItem\(FIRST_TOUCH_STORAGE_KEY, wire\)/);
+  assert.match(capture, /domain=\.solve-lang\.com/);
+  assert.match(capture, /SameSite=Lax/);
+  assert.match(capture, /if \(existing\) return;/, "a stored first touch is never overwritten");
+});
+
+test("the bill check sends the persisted campaign and the API logs it additively (SEO P0)", () => {
+  const app = read("app/ci-bill-check/CiBillCheckApp.tsx");
+  assert.match(app, /readFirstTouchCampaign\(\)/);
+  assert.match(app, /\.\.\.\(campaign \? \{ campaign \} : \{\}\)/);
+  const service = fs.readFileSync(path.resolve(here, "../../services/api-access/src/ci-bill-check.js"), "utf8");
+  assert.match(service, /export function normalizeCampaignTag/);
+  assert.match(service, /\.\.\.\(campaign \? \{ campaign \} : \{\}\)/);
+  assert.match(service, /log\("served", slug, campaign\)/);
+});
+test("runson-alternative page carries RunsOn own dated figures (SEO Phase 1 #7c)", () => {
+  const routes = read("app/i18n/routes.ts");
+  assert.match(routes, /segment: "runson-alternative", classification: "english-only-technical", sitemap: true/);
+  const page = read("app/(english)/runson-alternative/page.tsx");
+  assert.match(page, /read November 28, 2026/);
+  assert.match(page, /\$350\/yr under 50,000 jobs a month/);
+  assert.match(page, /\$4,200\/yr at 500,000 and up/);
+  assert.match(page, /CloudFormation stack in your AWS account/);
+  assert.match(page, /no AWS account, no license tiers/);
+  assert.match(page, /utm_campaign=runson-alternative/);
+  assert.doesNotMatch(page, /44%|25% faster/);
+});
+
+test("namespace-pricing page explains the unit minute from Namespace own pricing (SEO Phase 1 #7b)", () => {
+  const routes = read("app/i18n/routes.ts");
+  assert.match(routes, /segment: "namespace-pricing", classification: "english-only-technical", sitemap: true/);
+  const page = read("app/(english)/namespace-pricing/page.tsx");
+  assert.match(page, /read November 28, 2026/);
+  assert.match(page, /1 vCPU with 2 GB of RAM for one minute/);
+  assert.match(page, /\$0\.002\/min prepaid, \$0\.003\/min overage/);
+  assert.match(page, /\$0\.004\/min prepaid, \$0\.006\/min overage/);
+  assert.match(page, /Team is \$100\/mo including 100,000 unit minutes/);
+  assert.match(page, /utm_campaign=namespace-pricing/);
+  assert.doesNotMatch(page, /44%|25% faster/);
+});
+
+test("depot-alternative page carries Depot own dated figures (SEO Phase 1 #7a)", () => {
+  const routes = read("app/i18n/routes.ts");
+  assert.match(routes, /segment: "depot-alternative", classification: "english-only-technical", sitemap: true/);
+  const page = read("app/(english)/depot-alternative/page.tsx");
+  assert.match(page, /read November 28, 2026/);
+  assert.match(page, /\$0\.006\/min for the base 2 vCPU Linux/);
+  assert.match(page, /Developer is \$20\/mo and includes 2,000/);
+  assert.match(page, /Startup is \$200\/mo and includes 20,000/);
+  assert.match(page, /tracks usage by the second, but bills whole minutes at month end/);
+  assert.match(page, /No plan fee/);
+  assert.match(page, /utm_campaign=depot-alternative/);
+  assert.doesNotMatch(page, /44%|25% faster/);
+});
+
+test("github-actions-alternatives page puts the runner swap first (SEO Phase 1 #5)", () => {
+  const routes = read("app/i18n/routes.ts");
+  assert.match(routes, /segment: "github-actions-alternatives", classification: "english-only-technical", sitemap: true/);
+  const page = read("app/(english)/github-actions-alternatives/page.tsx");
+  assert.match(page, /swap the runners, keep GitHub Actions/);
+  assert.match(page, /Sengi \(Basic\): \$0\.001\/min/);
+  assert.match(page, /Latchkey: \$0\.0025\/min/);
+  assert.match(page, /Blacksmith: \$0\.004\/min/);
+  assert.match(page, /Depot tracks usage by the second but bills whole minutes at month end/);
+  assert.match(page, /rewritten in a new syntax/);
+  assert.match(page, /utm_campaign=alternatives/);
+  assert.doesNotMatch(page, /44%|25% faster/);
+});
+
+test("self-hosted-runners-cost page carries the dated ops-bill arithmetic (SEO Phase 1 #4)", () => {
+  const routes = read("app/i18n/routes.ts");
+  assert.match(routes, /segment: "self-hosted-runners-cost", classification: "english-only-technical", sitemap: true/);
+  const page = read("app/(english)/self-hosted-runners-cost/page.tsx");
+  assert.match(page, /December 16, 2025/);
+  assert.match(page, /postponed that charge before it took effect/);
+  assert.match(page, /not in force as of November 28, 2026/);
+  assert.match(page, /\$0\.10 per hour per cluster/);
+  assert.match(page, /\$73 a month/);
+  assert.match(page, /worked example, not a quote/);
+  assert.match(page, /utm_campaign=self-hosted-cost/);
+  assert.doesNotMatch(page, /44%|25% faster/);
+});
+
+test("runner-pricing-compared page keeps the November 28, 2026 re-read and cite block (SEO Phase 1 #6)", () => {
+  const page = read("app/(english)/runner-pricing-compared/page.tsx");
+  assert.match(page, /read from the provider\u2019s own published pricing page on November 28, 2026/);
+  assert.match(page, /Cite this table/);
+  assert.match(page, /Runner pricing compared \u2014 SolveLang, rates read November 28, 2026/);
+  assert.match(page, /utm_campaign=pricing-compared/);
+  assert.doesNotMatch(page, /November 26, 2026/);
+});
+
+test("reduce-bill guide leads with measurement, then the honest levers (SEO Phase 1a #3)", () => {
+  const routes = read("app/i18n/routes.ts");
+  assert.match(routes, /segment: "reduce-bill", classification: "english-only-technical", sitemap: true/);
+  const page = read("app/(english)/reduce-bill/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/reduce-bill\/"/);
+  assert.match(page, /Lever 1: measure your rounding number/);
+  assert.match(page, /meters per second with a 10-second minimum/);
+  assert.match(page, /Lever 2: size runners to the job/);
+  assert.match(page, /Lever 3: cache what you rebuild every run/);
+  assert.match(page, /Lever 4: run the tests the change can affect/);
+  assert.match(page, /Lever 5: batch work that does not need its own run/);
+  assert.ok(page.indexOf("Lever 1") < page.indexOf("Lever 2"), "measurement comes first");
+  assert.match(page, /utm_campaign=reduce-bill/);
+  assert.doesNotMatch(page, /44%|25% faster/);
+});
+test("minutes-cost page carries the full Jan 2026 card and the worked month (SEO Phase 1a #2)", () => {
+  const routes = read("app/i18n/routes.ts");
+  assert.match(routes, /segment: "minutes-cost", classification: "english-only-technical", sitemap: true/);
+  const page = read("app/(english)/minutes-cost/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/minutes-cost\/"/);
+  assert.match(page, /\$0\.006\/min/);
+  assert.match(page, /\$0\.010\/min/);
+  assert.match(page, /\$0\.062\/min/);
+  assert.match(page, /\$0\.012\/min \(4-core\) to \$0\.252\/min \(96-core\)/);
+  assert.match(page, /\$12 on Free, \$18 on Pro and Team, and \$300 on Enterprise Cloud/);
+  assert.match(page, /since October 28, 2026/);
+  assert.match(page, /6,000 jobs × 30 seconds = 180,000 seconds/);
+  assert.match(page, /6,000 × \$0\.006 = \$36/);
+  assert.match(page, /3,000 minutes × \$0\.004 = \$12/);
+  assert.match(page, /utm_campaign=minutes-cost/);
+  assert.doesNotMatch(page, /44%|25% faster/);
+});
+
+test("typed-minutes mode prices typed minutes client-side on the Jan 2026 card (SEO Phase 1a #1)", () => {
+  const core = read("app/ci-bill-check/core/bill-check.ts");
+  assert.match(core, /TYPED_GITHUB_PER_MINUTE_USD = \{ linux: 0\.006, windows: 0\.01, macos: 0\.062 \}/);
+  assert.match(core, /TYPED_STANDARD_PER_MINUTE_USD = 0\.004/);
+  assert.match(core, /export function priceTypedMinutes/);
+  const app = read("app/ci-bill-check/CiBillCheckApp.tsx");
+  assert.match(app, /TypedMinutesEstimator/);
+  assert.match(app, /Estimate from your bill/);
+  assert.match(app, /real-runs check below/);
+  assert.match(app, /priceTypedMinutes/);
+});
+
+test("brand facts and llms.txt list X among the official profiles", () => {
+  assert.match(brandFacts, /officialSocialProfiles: \["https:\/\/github\.com\/saiidz\/solvelang", "https:\/\/x\.com\/solve_lang"\]/);
+  assert.match(llms, /- \[X \(@solve_lang\)\]\(https:\/\/x\.com\/solve_lang\): /);
+});
+
+test("money pages carry internal links from the established surfaces (internal-linking pass, Nov 30, 2026)", () => {
+  const landing = read("app/components/homepage/LandingPage.tsx");
+  assert.match(landing, /href="\/minutes-cost\//);
+  const apiPricing = read("app/(english)/api-pricing/page.tsx");
+  assert.match(apiPricing, /href="\/minutes-cost\//);
+  assert.match(apiPricing, /href="\/runner-pricing-compared\//);
+  const billCheck = read("app/ci-bill-check/CiBillCheckApp.tsx");
+  assert.match(billCheck, /href="\/minutes-cost\//);
+  assert.match(billCheck, /href="\/reduce-bill\//);
+  const minutesCost = read("app/(english)/minutes-cost/page.tsx");
+  assert.match(minutesCost, /href="\/reduce-bill\/\?utm_source=solve-lang\.com&utm_medium=seo&utm_campaign=minutes-cost"/);
+  const reduceBill = read("app/(english)/reduce-bill/page.tsx");
+  assert.match(reduceBill, /href="\/minutes-cost\/\?utm_source=solve-lang\.com&utm_medium=seo&utm_campaign=reduce-bill"/);
+  const compared = read("app/(english)/runner-pricing-compared/page.tsx");
+  assert.match(compared, /href="\/minutes-cost\/\?utm_source=solve-lang\.com&utm_medium=seo&utm_campaign=pricing-compared"/);
+});
+
+test("commercial batch registers the six verification segments and flips refunds out of the sitemap", () => {
+  const routes = read("app/i18n/routes.ts");
+  assert.match(routes, /segment: "vs\/coderabbit", classification: "english-only-technical", sitemap: true/);
+  assert.match(routes, /segment: "vs\/qodo", classification: "english-only-technical", sitemap: true/);
+  assert.match(routes, /segment: "verify-claude-code-changes", classification: "english-only-technical", sitemap: true/);
+  assert.match(routes, /segment: "verify-cursor-generated-code", classification: "english-only-technical", sitemap: true/);
+  assert.match(routes, /segment: "ai-code-verification", classification: "english-only-technical", sitemap: true/);
+  assert.match(routes, /segment: "github-ai-pr-verification", classification: "english-only-technical", sitemap: true/);
+  assert.match(routes, /segment: "refunds", classification: "localizable-public", sitemap: false/);
+});
+
+test("vs/coderabbit page carries the dated review-vs-verification comparison (commercial batch)", () => {
+  const page = read("app/(english)/vs/coderabbit/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/vs\/coderabbit\/"/);
+  assert.match(page, /CodeRabbit reviews the diff\. SolveLang verifies the change\./);
+  assert.match(page, /from each product\u2019s own published pages, read November 26, 2026/);
+  assert.match(page, /50\+ linters and SAST tools run in sandboxed environments/);
+  assert.match(page, /does not run your test suite, and it tests the PR branch, not the combined tree/);
+  assert.match(page, /\$24\/dev\/mo annual \(Essentials\) \+ \$0\.25\/file overage/);
+  assert.match(page, /No public price yet; free for public repos/);
+  assert.match(page, /Is SolveLang Verification a replacement for CodeRabbit\?/);
+  assert.match(page, /utm_campaign=vs-coderabbit/);
+  assert.match(page, /https:\/\/verify\.solve-lang\.com\/install/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("vs/qodo page carries the dated analysis-vs-execution comparison (commercial batch)", () => {
+  const page = read("app/(english)/vs/qodo/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/vs\/qodo\/"/);
+  assert.match(page, /Qodo analyzes the change\. SolveLang runs it\./);
+  assert.match(page, /Facts below are from each product\u2019s own published pages, read November 26, 2026/);
+  assert.match(page, /labeled \u201cResearch Preview\u201d in its own docs/);
+  assert.match(page, /Credits at \$0\.015\/credit, packs from \$30\/mo, credits expire monthly; no permanent free tier/);
+  assert.match(page, /Does Qodo run my test suite\?/);
+  assert.match(page, /19\.7% unverified, zero false \u201cverified\u201d labels/);
+  assert.match(page, /utm_campaign=vs-qodo/);
+  assert.match(page, /https:\/\/verify\.solve-lang\.com\/install/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("verify-claude-code-changes page carries the agent-PR verification story (commercial batch)", () => {
+  const page = read("app/(english)/verify-claude-code-changes/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/verify-claude-code-changes\/"/);
+  assert.match(page, /Claude Code writes the pull request\. Verify it before it lands\./);
+  assert.match(page, /npx -y --package @solvelang\/mcp-server@0\.5\.0 solvelang-mcp/);
+  assert.match(page, /solvelang_verify_change/);
+  assert.match(page, /13 PRs, 117 findings, 19\.7% unverified, zero false \u201cverified\u201d labels/);
+  assert.match(page, /Can it tell agent PRs from human PRs\?/);
+  assert.match(page, /It verifies every PR the same way; the receipt records the run regardless of author\./);
+  assert.match(page, /utm_campaign=verify-claude-code-changes/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("verify-cursor-generated-code page carries the generated-code verification story (commercial batch)", () => {
+  const page = read("app/(english)/verify-cursor-generated-code/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/verify-cursor-generated-code\/"/);
+  assert.match(page, /Cursor generates the code\. Verify the change, not the confidence\./);
+  assert.match(page, /npx -y --package @solvelang\/mcp-server@0\.5\.0 solvelang-mcp/);
+  assert.match(page, /defective PRs caught 3 of 3, and clean PRs falsely blocked 0 of 5/);
+  assert.match(page, /What if the evidence can\u2019t settle a finding\?/);
+  assert.match(page, /in the public backtest that share was 19\.7%, published rather than hidden/);
+  assert.match(page, /utm_campaign=verify-cursor-generated-code/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("ai-code-verification page carries the canonical definition and published evidence (commercial batch)", () => {
+  const page = read("app/(english)/ai-code-verification/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/ai-code-verification\/"/);
+  assert.match(page, /Don\u2019t merge AI-generated code on trust\./);
+  assert.match(page, /SolveLang verifies AI-generated code changes against the combined repository tree before merging\./);
+  assert.match(page, /SolveLang independently runs checks and classifies findings as verified, failed, or unverified\./);
+  assert.match(page, /SolveLang records verification evidence in an auditable receipt\./);
+  assert.match(page, /117 graded findings; unverified share 19\.7%; false \u201cverified\u201d labels 0; defective PRs caught 3 of 3; clean PRs falsely blocked 0 of 5/);
+  assert.match(page, /href="\/vs\/coderabbit\/"/);
+  assert.match(page, /href="\/vs\/qodo\/"/);
+  assert.match(page, /utm_campaign=ai-code-verification/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("github-ai-pr-verification page carries the GitHub install story (commercial batch)", () => {
+  const page = read("app/(english)/github-ai-pr-verification/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/github-ai-pr-verification\/"/);
+  assert.match(page, /Every GitHub PR, verified against the tree it lands as\./);
+  assert.match(page, /recorded in an auditable receipt on the PR itself/);
+  assert.match(page, /Dismissals are recorded, and later runs show dismissed findings with their grades unchanged\./);
+  assert.match(page, /href="\/verify-claude-code-changes\/"/);
+  assert.match(page, /href="\/verify-cursor-generated-code\/"/);
+  assert.match(page, /utm_campaign=github-ai-pr-verification/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("runner-pricing-compared closing block bridges to AI code verification (commercial batch)", () => {
+  const page = read("app/(english)/runner-pricing-compared/page.tsx");
+  assert.match(page, /The fleet whose rates are compared above is the same fleet that executes SolveLang Verification checks on combined trees/);
+  assert.match(page, /href="\/ai-code-verification\/\?utm_source=solve-lang\.com&utm_medium=seo&utm_campaign=pricing-compared"/);
+  assert.match(page, /read from the provider\u2019s own published pricing page on November 28, 2026/);
+});
+
+test("refunds page is a redirect to the canonical refund policy (commercial batch)", () => {
+  const page = read("app/(english)/refunds/page.tsx");
+  assert.match(page, /title: "SolveLang Refund Policy"/);
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/refund-policy\/"/);
+  assert.match(page, /httpEquiv="refresh" content="0; url=\/refund-policy\/"/);
+  assert.match(page, /Refund policy has moved/);
+  assert.match(page, /href="\/refund-policy\/"/);
+  const redirect = read("app/(english)/refunds/RedirectToRefundPolicy.tsx");
+  assert.match(redirect, /window\.location\.replace\("\/refund-policy\/"\)/);
+});
+
+test("llms.txt carries the commercial verification entries, public-only and truth-labeled (commercial batch)", () => {
+  assert.ok(llms.includes("- [AI code verification](https://www.solve-lang.com/ai-code-verification/): What verification means — combined-tree checks, findings graded verified, failed, or unverified, evidence in an auditable receipt"), "llms AI code verification entry");
+  assert.ok(llms.includes("- [GitHub AI PR verification](https://www.solve-lang.com/github-ai-pr-verification/): Install the GitHub App; every PR gets a check run and a graded receipt, report-only by default"), "llms GitHub AI PR verification entry");
+  assert.ok(llms.includes("- [Verify Claude Code changes](https://www.solve-lang.com/verify-claude-code-changes/): Verification for agent-authored pull requests, plus the published MCP server for agent context"), "llms Claude Code entry");
+  assert.ok(llms.includes("- [Verify Cursor-generated code](https://www.solve-lang.com/verify-cursor-generated-code/): Verification for Cursor-generated pull requests"), "llms Cursor entry");
+  assert.ok(llms.includes("- [SolveLang Verification vs CodeRabbit](https://www.solve-lang.com/vs/coderabbit/): Review vs verification, side by side from each product's own pages"), "llms CodeRabbit entry");
+  assert.ok(llms.includes("- [SolveLang Verification vs Qodo](https://www.solve-lang.com/vs/qodo/): Analysis vs execution, side by side from each product's own pages"), "llms Qodo entry");
 });

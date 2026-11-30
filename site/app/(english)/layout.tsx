@@ -7,6 +7,7 @@ import "../globals.css";
 import { LegalFooter } from "../components/LegalFooter";
 import { SiteHeader } from "../components/SiteHeader";
 import { ThemeDeviceListener } from "../components/ThemeDeviceListener";
+import { FirstTouchCapture } from "../attribution/FirstTouchCapture";
 import { ToolPagesShell } from "../components/ToolPagesShell";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
@@ -22,6 +23,9 @@ export const metadata: Metadata = {
   twitter: { card: "summary_large_image", title, description, images: [socialImagePath] },
 };
 const themePrePaintScript = `(function(){try{var t=window.localStorage.getItem("solvelang-theme");var r="dark";if(t==="light"||t==="dark"){r=t;}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches){r="light";}document.documentElement.setAttribute("data-theme",r);}catch(e){document.documentElement.setAttribute("data-theme","dark");}})();`;
+const gtmDataLayerScript = `window.dataLayer = window.dataLayer || [];
+function gtag(){dataLayer.push(arguments);}
+gtag('js', new Date());`;
 const organizationId = `${brandFacts.canonicalDomain}/#organization`;
 const websiteId = `${brandFacts.canonicalDomain}/#website`;
 const softwareId = `${brandFacts.canonicalDomain}/#software`;
@@ -39,16 +43,20 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
   return (
     <html lang="en" dir="ltr" data-theme="dark" suppressHydrationWarning className={`${geistSans.variable} ${geistMono.variable} h-full antialiased`}>
       <head>
+        <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TNDB6T9F" />
+        <script dangerouslySetInnerHTML={{ __html: gtmDataLayerScript }} />
         <style>{`html{background:#0a0e1a}`}</style>
         <script dangerouslySetInnerHTML={{ __html: themePrePaintScript }} />
       </head>
       <body className="min-h-full flex flex-col">
+        <noscript><iframe src="https://www.googletagmanager.com/ns.html?id=GTM-TNDB6T9F" height="0" width="0" style={{ display: "none", visibility: "hidden" }} /></noscript>
         <JsonLd id="site-json-ld" data={siteJsonLd} />
         <SiteHeader />
         <div id="site-content" tabIndex={-1} className="min-w-0 flex-1 scroll-mt-24 outline-none"><ToolPagesShell>{children}</ToolPagesShell></div>
         <LegalFooter />
         <LanguageSuggestion countryHintEndpoint="" />
         <ThemeDeviceListener />
+        <FirstTouchCapture />
       </body>
     </html>
   );
