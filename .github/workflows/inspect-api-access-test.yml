@@ -31,6 +31,8 @@ jobs:
       CONFIRM_INSPECTION_ONLY: ${{ inputs.confirm_inspection_only }}
     steps:
       - uses: actions/checkout@v4
+        with:
+          persist-credentials: false
 
       - name: Check out the private api-access source
         uses: actions/checkout@v4
@@ -61,8 +63,6 @@ jobs:
           cp -n "$GITHUB_WORKSPACE/site/app/studio/core/types.ts" "$GITHUB_WORKSPACE/site/app/studio/core/schema.ts" "$GITHUB_WORKSPACE/site/app/studio/core/workspace-schema.ts" "$priv/site/app/studio/core/"
           cp -n "$GITHUB_WORKSPACE/services/admin-console-gateway/template.yaml" "$priv/services/admin-console-gateway/template.yaml"
 
-        with:
-          persist-credentials: false
       - name: Require the existing main-only test boundary
         id: boundary
         env:
