@@ -89,7 +89,7 @@ function cleanRequestId(value) {
 
 function cleanCustomerId(value) {
   if (value === undefined || value === null || value === "") return undefined;
-  if (typeof value !== "string" || !/^cus_[A-Za-z0-9]+$/.test(value)) {
+  if (typeof value !== "string" || !/^cus_[A-Za-z0-9_]+$/.test(value)) {
     throw new ApiAccessError(400, "invalid_verification_pilot_checkout", "Pilot customer ID is invalid.");
   }
   return value;
