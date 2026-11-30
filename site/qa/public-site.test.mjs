@@ -2038,3 +2038,17 @@ test("verification proof dataset: the published numbers are the recorded numbers
   assert.ok(methodology.includes("missing evidence is not evidence"), "methodology states the backtest evidence rule");
   assert.ok(methodology.includes("are excluded"), "methodology states the proof-set exclusions");
 });
+
+test("commercial batch: proof hero, homepage verification CTA (public-site)", () => {
+  const proofPage = read("app/(english)/verification/proof/page.tsx");
+  assert.ok(proofPage.includes("Don’t merge AI-generated code on trust."), "proof page H1 carries the trust headline");
+  assert.ok(proofPage.includes("Graded in the open, unverified share and all."), "proof page standfirst keeps the graded-in-the-open line");
+  assert.ok(proofPage.includes('href="https://verify.solve-lang.com/install"'), "proof page CTA links the install");
+  assert.ok(proofPage.includes("Verify your repository free"), "proof page CTA label");
+  assert.ok(proofPage.includes('href="/vs/coderabbit/"'), "proof page links the CodeRabbit comparison");
+  assert.ok(proofPage.includes('href="/vs/qodo/"'), "proof page links the Qodo comparison");
+  const landing = read("app/components/homepage/LandingPage.tsx");
+  assert.ok(landing.includes('href="https://verify.solve-lang.com/install"'), "homepage card 07 links the install with the absolute URL");
+  assert.ok(landing.includes("Verify your repository free"), "homepage card 07 audit CTA label");
+  assert.ok(!landing.includes('href="/install"'), "no site-relative install path anywhere on the homepage");
+});
