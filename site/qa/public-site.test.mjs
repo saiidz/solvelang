@@ -2107,3 +2107,31 @@ test("verification proof dataset: the published numbers are the recorded numbers
   assert.ok(methodology.includes("missing evidence is not evidence"), "methodology states the backtest evidence rule");
   assert.ok(methodology.includes("are excluded"), "methodology states the proof-set exclusions");
 });
+
+test("MCP server card is published under .well-known in both standard locations", () => {
+  const cardPaths = ["public/.well-known/mcp.json", "public/.well-known/mcp/server-card.json"];
+  const cards = cardPaths.map((path) => JSON.parse(read(path)));
+  assert.deepEqual(cards[1], cards[0]);
+  const card = cards[0];
+  assert.equal(card.serverInfo.name, "solvelang");
+  assert.equal(card.serverInfo.version, "0.5.0");
+  assert.equal(card.protocolVersion, "2025-06-18");
+  assert.equal(card.transport.type, "streamable-http");
+  assert.equal(card.transport.endpoint, "https://mcp.solve-lang.com/mcp");
+  assert.equal(card.capabilities.tools.listChanged, true);
+  assert.equal(card.authentication.required, true);
+});
+
+test("commercial batch: proof hero, homepage verification CTA (public-site)", () => {
+  const proofPage = read("app/(english)/verification/proof/page.tsx");
+  assert.ok(proofPage.includes("Don’t merge AI-generated code on trust."), "proof page H1 carries the trust headline");
+  assert.ok(proofPage.includes("Graded in the open, unverified share and all."), "proof page standfirst keeps the graded-in-the-open line");
+  assert.ok(proofPage.includes('href="https://verify.solve-lang.com/install"'), "proof page CTA links the install");
+  assert.ok(proofPage.includes("Verify your repository free"), "proof page CTA label");
+  assert.ok(proofPage.includes('href="/vs/coderabbit/"'), "proof page links the CodeRabbit comparison");
+  assert.ok(proofPage.includes('href="/vs/qodo/"'), "proof page links the Qodo comparison");
+  const landing = read("app/components/homepage/LandingPage.tsx");
+  assert.ok(landing.includes('href="https://verify.solve-lang.com/install"'), "homepage card 07 links the install with the absolute URL");
+  assert.ok(landing.includes("Verify your repository free"), "homepage card 07 audit CTA label");
+  assert.ok(!landing.includes('href="/install"'), "no site-relative install path anywhere on the homepage");
+});
