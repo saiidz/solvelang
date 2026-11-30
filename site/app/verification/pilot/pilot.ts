@@ -3,7 +3,7 @@
 // owner-approved pilot terms (Nov 29, 2026); the page renders them from
 // these constants so the copy and the contract tests cannot drift apart.
 
-export const PILOT_CHECKOUT_PATH = "/public/verification-pilot/checkout";
+export const PILOT_CHECKOUT_PATH = "/customer/verification-pilot/checkout";
 
 export const PILOT_TERMS = {
   name: "SolveLang Verification Pilot",
@@ -43,33 +43,37 @@ export function isValidPilotEmail(value: string): boolean {
 }
 
 export interface PilotCheckoutRequest {
-  email: string;
   repo?: string;
   turnstileToken?: string;
+  requestId: string;
 }
 
 export function buildPilotCheckoutRequest(input: {
-  email: string;
   repo: string;
   turnstileToken?: string;
+  requestId: string;
 }): PilotCheckoutRequest | null {
-  const email = input.email.trim();
-  if (!isValidPilotEmail(email)) return null;
   if (!isValidPilotRepo(input.repo)) return null;
   const repo = normalizePilotRepo(input.repo);
   const turnstileToken = input.turnstileToken?.trim();
   return {
-    email,
     ...(repo ? { repo } : {}),
     ...(turnstileToken ? { turnstileToken } : {}),
+    requestId: input.requestId,
   };
 }
 
-// Stripe returns to /verification/pilot/?checkout=success&session_id={id}.
-// A success claim is made only when both parameters are present — the
-// bare page (or a hand-typed ?checkout=success) shows the normal form.
+// Payment confirmation returns to
+// /verification/pilot/?checkout=success&payment_intent={id} (the
+// legacy Checkout Session shape used session_id instead and is still
+// accepted). A success claim is made only when checkout=success and a
+// payment_intent or session_id parameter are present — the bare page
+// (or a hand-typed ?checkout=success) shows the normal form.
 export function isPilotCheckoutSuccess(search: string): boolean {
   const params = new URLSearchParams(search.startsWith("?") ? search.slice(1) : search);
+  const paymentIntent = params.get("payment_intent");
   const sessionId = params.get("session_id");
-  return params.get("checkout") === "success" && typeof sessionId === "string" && sessionId.trim().length > 0;
+  const hasPaymentIntent = typeof paymentIntent === "string" && paymentIntent.trim().length > 0;
+  const hasSessionId = typeof sessionId === "string" && sessionId.trim().length > 0;
+  return params.get("checkout") === "success" && (hasPaymentIntent || hasSessionId);
 }

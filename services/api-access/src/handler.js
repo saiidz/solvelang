@@ -357,7 +357,7 @@ if (environment.subscriptionBillingEnabled) {
   // billing is on and fails closed (503) on its own when the pilot
   // price pointer is absent; the record service exists only when the
   // pilot table pointer is present (see config.js).
-  verificationPilotCheckout = createVerificationPilotCheckoutService({ stripe, priceId: environment.verificationPilotPriceId, siteOrigin: environment.siteOrigin });
+  verificationPilotCheckout = createVerificationPilotCheckoutService({ stripe, priceId: environment.verificationPilotPriceId });
   if (environment.verificationPilotTable) {
     verificationPilot = createVerificationPilotService({ pilotStore: createDynamoVerificationPilotStore(documentClient, environment.verificationPilotTable) });
   }
