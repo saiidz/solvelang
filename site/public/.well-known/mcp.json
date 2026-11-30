@@ -1,0 +1,25 @@
+{
+  "$schema": "https://static.modelcontextprotocol.io/schemas/mcp-server-card/v1.json",
+  "version": "1.0",
+  "protocolVersion": "2025-06-18",
+  "serverInfo": {
+    "name": "solvelang",
+    "title": "SolveLang",
+    "version": "0.5.0",
+    "description": "Read-only MCP server for repository context: context packs, graph impact analysis, and validation.",
+    "websiteUrl": "https://www.solve-lang.com/mcp/"
+  },
+  "transport": {
+    "type": "streamable-http",
+    "endpoint": "https://mcp.solve-lang.com/mcp"
+  },
+  "capabilities": {
+    "tools": {
+      "listChanged": true
+    }
+  },
+  "authentication": {
+    "type": "bearer",
+    "required": true
+  }
+}
