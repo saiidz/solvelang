@@ -55,6 +55,7 @@ export default function RunnerPricingComparedPage() {
         <h2 className="mt-12 text-2xl font-semibold tracking-tight sm:text-3xl">Cite this table</h2>
         <p className="mt-4 max-w-3xl leading-7 text-muted">Runner pricing compared — SolveLang, rates read November 28, 2026, from each provider’s own published pricing page: https://www.solve-lang.com/runner-pricing-compared/ — re-read monthly; the read date on the page is the date of the latest check.</p>
         <p className="mt-10 leading-7 text-muted">Price your own repository’s real runs under both meters: <a href="/ci-bill-check/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=pricing-compared" className="font-semibold text-accent">the free CI Bill Check</a>.</p>
+        <p className="mt-4 max-w-3xl leading-7 text-muted">The fleet whose rates are compared above is the same fleet that executes SolveLang Verification checks on combined trees — see <a href="/ai-code-verification/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=pricing-compared" className="font-semibold text-accent">AI code verification</a>.</p>
       </section>
     </main>
   );
