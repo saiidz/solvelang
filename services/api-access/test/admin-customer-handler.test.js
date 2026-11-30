@@ -15,20 +15,27 @@ function event(method, path, { body, query, headers = {} } = {}) {
   };
 }
 
-function fixture() {
+function fixture({ withOperators = true } = {}) {
   const calls = [];
   const customers = {
     async getCustomer(identity) { calls.push(["get", identity]); return { accountId: ACCOUNT_ID }; },
     async listCustomers(input) { calls.push(["list", input]); return { customers: [], nextCursor: null }; },
+    async listAccounts(input) { calls.push(["accounts", input]); return { accounts: [], nextCursor: null }; },
+    async getBalances() { calls.push(["balances"]); return { configured: true, tenants: [] }; },
+    async getAccounting(identity) { calls.push(["accounting", identity]); return { accountId: ACCOUNT_ID, hasStripeRecord: false, accounting: null }; },
     async updateProfile(identity, profile, actor) { calls.push(["profile", identity, profile, actor]); return { accountId: ACCOUNT_ID, ...profile }; },
     async addNote(identity, note, actor) { calls.push(["note", identity, note, actor]); return { noteId: "note-1", ...note }; },
     async createTask(identity, task, actor) { calls.push(["task", identity, task, actor]); return { taskId: "task-1", ...task }; },
     async updateTask(identity, task, actor) { calls.push(["task-update", identity, task, actor]); return task; },
   };
+  const operators = {
+    async login(input) { calls.push(["login", input]); return { accountId: ACCOUNT_ID, email: "op@example.com", username: "op" }; },
+  };
   return {
     calls,
     handler: createAdminCustomerHandler({
       customers,
+      ...(withOperators ? { operators } : {}),
       adminSecret: ADMIN_SECRET,
       siteOrigin: "https://www.solve-lang.com",
       logger: { error() {} },
@@ -81,6 +88,63 @@ test("POST routes bind customer identity separately from CRM mutation payloads",
     assert.equal(calls.at(-1)[1].username, "customer");
     assert.equal(calls.at(-1).at(-1), "admin-console");
   }
+});
+
+test("module routes serve the accounts list, balances and accounting behind the admin secret", async () => {
+  const { handler, calls } = fixture();
+  const accounts = await handler(event("GET", "/internal/admin/accounts", {
+    headers: authorized,
+    query: { limit: "10", query: "examp", plan: "developer", status: "active" },
+  }));
+  assert.equal(accounts.statusCode, 200);
+  assert.deepEqual(calls[0], ["accounts", { limit: 10, cursor: undefined, query: "examp", plan: "developer", status: "active" }]);
+
+  const balances = await handler(event("GET", "/internal/admin/balances", { headers: authorized }));
+  assert.equal(balances.statusCode, 200);
+  assert.deepEqual(calls[1], ["balances"]);
+
+  const accounting = await handler(event("GET", "/internal/admin/accounting", {
+    headers: authorized,
+    query: { email: "x@example.com" },
+  }));
+  assert.equal(accounting.statusCode, 200);
+  assert.deepEqual(calls[2], ["accounting", { accountId: undefined, email: "x@example.com", username: undefined }]);
+
+  const denied = await handler(event("GET", "/internal/admin/balances"));
+  assert.equal(denied.statusCode, 403);
+});
+
+test("operator login delegates credential verification and fails closed without an operator service", async () => {
+  const { handler, calls } = fixture();
+  const login = await handler(event("POST", "/internal/admin/session/login", {
+    headers: authorized,
+    body: { email: "op@example.com", password: "correct horse battery", totpCode: "123456" },
+  }));
+  assert.equal(login.statusCode, 200);
+  assert.deepEqual(calls[0], ["login", { email: "op@example.com", password: "correct horse battery", totpCode: "123456" }]);
+  assert.equal(JSON.parse(login.body).operator.email, "op@example.com");
+
+  const noOperators = fixture({ withOperators: false });
+  const missing = await noOperators.handler(event("POST", "/internal/admin/session/login", {
+    headers: authorized,
+    body: { email: "op@example.com", password: "correct horse battery" },
+  }));
+  assert.equal(missing.statusCode, 404);
+});
+
+test("CRM mutations audit under the named operator actor when the gateway provides one", async () => {
+  const { handler, calls } = fixture();
+  await handler(event("POST", "/internal/admin/customers/notes", {
+    headers: { ...authorized, "x-solvelang-admin-actor": "Op@Example.com" },
+    body: { identity: { accountId: ACCOUNT_ID }, note: { text: "hi" } },
+  }));
+  assert.equal(calls.at(-1).at(-1), "op@example.com");
+
+  await handler(event("POST", "/internal/admin/customers/notes", {
+    headers: { ...authorized, "x-solvelang-admin-actor": "not an email" },
+    body: { identity: { accountId: ACCOUNT_ID }, note: { text: "hi" } },
+  }));
+  assert.equal(calls.at(-1).at(-1), "admin-console");
 });
 
 test("unknown methods and malformed JSON fail closed with sanitized errors", async () => {

@@ -2,6 +2,18 @@ AWSTemplateFormatVersion: '2010-09-09'
 Transform: AWS::Serverless-2016-10-31
 Description: SolveLang API subscription keys, customer accounts, billing lifecycle, authorization, admin CRM, and hard usage limits
 
+# cfn-lint W8001 is suppressed for one intentional case: the
+# StudioAcceptanceOriginConfigured condition is unused in this template
+# body (57f0ff42 removed its only use, the Fn::If CORS wrapper API
+# Gateway could not evaluate), but scripts/production-maintenance.mjs
+# requires the reviewed condition definition to be present in the
+# source template and copies it into the maintained stack template.
+Metadata:
+  cfn-lint:
+    config:
+      ignore_checks:
+        - W8001
+
 Parameters:
   ApiAccessEnabled:
     Type: String
@@ -27,6 +39,14 @@ Parameters:
     Type: String
     AllowedValues: ["true", "false"]
     Default: "false"
+  # Named admin operators (CRS pattern): comma-separated account
+  # emails allowed to sign in to the admin console with their own
+  # product credentials. An email here is necessary but not
+  # sufficient - the account must exist, be active, and pass its
+  # own password (+ TOTP when enabled) verification.
+  AdminOperatorEmails:
+    Type: String
+    Default: saiidzeidan@gmail.com
   SubscriptionBillingEnabled:
     Type: String
     AllowedValues: ["true", "false"]
@@ -40,8 +60,8 @@ Parameters:
     Description: Public health URL of the managed-execution service (merge-governance pilot) probed by the public status collector; blank leaves that component unmonitored.
   PublicStatusRunnerMinutesHealthUrl:
     Type: String
-    Default: ""
-    Description: Public health URL of the runner-minutes service probed by the public status collector; blank until that service is deployed, and its status component reports unmonitored meanwhile.
+    Default: https://runners.solve-lang.com/health
+    Description: Public health URL of the runner-minutes service probed by the public status collector; blank leaves that component unmonitored.
   StudioAcceptanceOrigin:
     Type: String
     Default: ""
@@ -100,6 +120,14 @@ Parameters:
     Type: String
     Default: ""
     Description: Level 4 standing-mandate operations gate for the get_ops_digest tool on /agent/actions (the ops digest read over the shared mandate ledger); only the exact value "true" enables it. Blank (the default) leaves the tool answering 503 agent_ops_disabled. This flag is the Level 4 kill switch, independent of the Level 3 flag; the ops loop itself lives in the runners service behind its own AGENT_OPS_ENABLED.
+  SecurityScanEnabled:
+    Type: String
+    Default: ""
+    Description: Public repo security scan gate for /public/repo-security-scan (the free read-only scan over public GitHub API facts); only the exact value "true" enables it. Blank (the default) leaves the route answering 503 security_scan_disabled. This flag is the kill switch.
+  CiBillCheckEnabled:
+    Type: String
+    Default: ""
+    Description: Public CI bill check gate for /public/ci-bill-check (the free read-only comparison of real workflow-run job seconds under per-minute vs per-second billing); only the exact value "true" enables it. Blank (the default) leaves the route answering 503 ci_bill_check_disabled. This flag is the kill switch.
   ProductAppSlug:
     Type: String
     Default: "solvelang-process-solution"
@@ -161,6 +189,28 @@ Parameters:
   StripeMgovPlusAnnualPriceId:
     Type: String
     Default: ""
+  StripeTeamContextPriceId:
+    Type: String
+    Default: ""
+    Description: Team Context Index per-seat monthly price ID; blank leaves the team checkout dark.
+  StripeVerificationPilotPriceId:
+    Type: String
+    Default: "price_1UhEPA4HWc7PvaDYnjLxxKPa"
+    Description: Verification Pilot one-time 900 USD price ID (live, created Nov 29, 2026); the Redeploy workflow does not pass this parameter, so the default carries it - blank would leave the pilot checkout dark.
+  TeamContextSyncSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Shared secret the hosted MCP service presents on the team seat-sync route; blank leaves seat sync dark.
+  TeamContextMcpBaseUrl:
+    Type: String
+    Default: ""
+    Description: Hosted MCP base URL for Team Context Index seat reads; blank (with the billing token blank) leaves seat reads dark.
+  TeamContextMcpBillingToken:
+    Type: String
+    NoEcho: true
+    Default: ""
+    Description: Billing read token presented to the hosted MCP service for Team Context Index seat reads.
   MgovPilotBaseUrl:
     Type: String
     Default: ""
@@ -241,7 +291,9 @@ Rules:
 Conditions:
   CustomerAccountsFeatureEnabled: !Equals [!Ref CustomerAccountsEnabled, "true"]
   CustomerTotpFeatureEnabled: !Equals [!Ref CustomerTotpEnabled, "true"]
+  PlatformConnectionsFeatureEnabled: !Equals [!Ref CustomerAccountsEnabled, "true"]
   AdminCrmFeatureEnabled: !Equals [!Ref AdminCrmEnabled, "true"]
+  StudioAcceptanceOriginConfigured: !Not [!Equals [!Ref StudioAcceptanceOrigin, ""]]
 
 Resources:
   ApiAccountsTable:
@@ -350,6 +402,21 @@ Resources:
       TimeToLiveSpecification:
         AttributeName: expiresAt
         Enabled: true
+      SSESpecification:
+        SSEEnabled: true
+
+  VerificationPilotTable:
+    Type: AWS::DynamoDB::Table
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      BillingMode: PAY_PER_REQUEST
+      AttributeDefinitions:
+        - AttributeName: pilotId
+          AttributeType: S
+      KeySchema:
+        - AttributeName: pilotId
+          KeyType: HASH
       SSESpecification:
         SSEEnabled: true
 
@@ -527,6 +594,10 @@ Resources:
           STRIPE_MGOV_REGULAR_ANNUAL_PRICE_ID: !Ref StripeMgovRegularAnnualPriceId
           STRIPE_MGOV_PLUS_MONTHLY_PRICE_ID: !Ref StripeMgovPlusMonthlyPriceId
           STRIPE_MGOV_PLUS_ANNUAL_PRICE_ID: !Ref StripeMgovPlusAnnualPriceId
+          STRIPE_TEAM_CONTEXT_PRICE_ID: !Ref StripeTeamContextPriceId
+          TEAM_CONTEXT_SYNC_SECRET: !Ref TeamContextSyncSecret
+          TEAM_CONTEXT_MCP_BASE_URL: !Ref TeamContextMcpBaseUrl
+          TEAM_CONTEXT_MCP_BILLING_TOKEN: !Ref TeamContextMcpBillingToken
           AGENT_ACTIONS_ENABLED: !Ref AgentActionsEnabled
           AGENT_OPS_ENABLED: !Ref AgentOpsEnabled
           MGOV_PILOT_BASE_URL: !Ref MgovPilotBaseUrl
@@ -568,6 +639,405 @@ Resources:
             ApiId: !Ref ApiAccessHttpApi
             Path: /customer/agent-plan-purchases
             Method: POST
+
+
+  # The Admin CMS Phase 1 endpoints (all-accounts list, runner
+  # balances, read-only accounting, operator session login) ride
+  # their own function for the same reason as the agent actions
+  # above: ApiAccessFunction's resource policy is at the
+  # 20,480-byte ceiling (44 events pinned), so new routes never go
+  # on the main function. Same code, same handler, shared execution
+  # role (no new role - see the agent satellite comment), own log
+  # group. The satellite carries the same environment because
+  # handler.js constructs the full service at cold start; the
+  # admin pointers in it (CRM table, operator allowlist, runners
+  # ledger, Stripe) are what light up these routes.
+  AdminConsoleFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs22.x
+      Handler: src/handler.handler
+      CodeUri: .
+      MemorySize: 256
+      Timeout: 30
+      Architectures: [arm64]
+      # Shared execution role - see the block comment above.
+      Role: !GetAtt ApiAccessFunctionRole.Arn
+      Environment:
+        Variables:
+          API_ACCESS_ENABLED: !Ref ApiAccessEnabled
+          API_ACCESS_MODE: !Ref ApiAccessMode
+          API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
+          API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
+          API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
+          API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
+          API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
+          API_ADMIN_OPERATOR_EMAILS: !Ref AdminOperatorEmails
+          API_SUBSCRIPTION_BILLING_ENABLED: !Ref SubscriptionBillingEnabled
+          API_KEY_PEPPER: !Ref ApiKeyPepper
+          API_KEY_PEPPER_PREVIOUS: !Ref ApiKeyPepperPrevious
+          API_ACCESS_ADMIN_SECRET: !Ref ApiAccessAdminSecret
+          API_CUSTOMER_AUTH_PEPPER: !Ref CustomerAuthPepper
+          API_CUSTOMER_AUTH_PEPPER_PREVIOUS: !Ref CustomerAuthPepperPrevious
+          API_CUSTOMER_AUTH_EMAIL_SENDER: !Ref CustomerAuthEmailSender
+          API_CUSTOMER_AUTH_EMAIL_REPLY_TO: !Ref CustomerAuthEmailReplyTo
+          SITE_ORIGIN: !Ref SiteOrigin
+          PUBLIC_STATUS_TABLE: !Ref PublicStatusTable
+          RUN_TELEMETRY_TABLE: !Ref RunTelemetryTable
+          STUDIO_ACCEPTANCE_ORIGIN: !Ref StudioAcceptanceOrigin
+          API_TURNSTILE_SECRET_KEY: !Ref TurnstileSecretKey
+          API_ACCOUNTS_TABLE: !Ref ApiAccountsTable
+          API_KEYS_TABLE: !Ref ApiKeysTable
+          API_KEYS_ACCOUNT_INDEX: AccountIdIndex
+          API_USAGE_TABLE: !Ref ApiUsageTable
+          API_USAGE_IDEMPOTENCY_TABLE: !Ref ApiUsageIdempotencyTable
+          API_SUBSCRIPTION_EVENTS_TABLE: !Ref ApiSubscriptionEventsTable
+          API_CUSTOMER_AUTH_TABLE: !Ref ApiCustomerAuthTable
+          API_GITHUB_APP_ID: !Ref GitHubAppId
+          API_GITHUB_APP_CLIENT_ID: !Ref GitHubAppClientId
+          API_GITHUB_APP_CLIENT_SECRET: !Ref GitHubAppClientSecret
+          API_GITHUB_APP_PRIVATE_KEY: !Ref GitHubAppPrivateKey
+          API_GITHUB_APP_WEBHOOK_SECRET: !Ref GitHubAppWebhookSecret
+          API_GITHUB_APP_SLUG: !Ref GitHubAppSlug
+          PRODUCT_APP_SLUG: !Ref ProductAppSlug
+          API_GITHUB_INSTALLATIONS_TABLE: !Ref GitHubInstallationsTable
+          STRIPE_SECRET_KEY: !Ref StripeSecretKey
+          STRIPE_SUBSCRIPTION_WEBHOOK_SECRET: !Ref StripeSubscriptionWebhookSecret
+          STRIPE_API_DEVELOPER_PRICE_ID: !Ref StripeApiDeveloperPriceId
+          STRIPE_API_PRO_PRICE_ID: !Ref StripeApiProPriceId
+          STRIPE_API_BUSINESS_PRICE_ID: !Ref StripeApiBusinessPriceId
+          STRIPE_MGOV_REGULAR_MONTHLY_PRICE_ID: !Ref StripeMgovRegularMonthlyPriceId
+          STRIPE_MGOV_REGULAR_ANNUAL_PRICE_ID: !Ref StripeMgovRegularAnnualPriceId
+          STRIPE_MGOV_PLUS_MONTHLY_PRICE_ID: !Ref StripeMgovPlusMonthlyPriceId
+          STRIPE_MGOV_PLUS_ANNUAL_PRICE_ID: !Ref StripeMgovPlusAnnualPriceId
+          MGOV_PILOT_BASE_URL: !Ref MgovPilotBaseUrl
+          MGOV_ADMIN_TOKEN: !Ref MgovAdminToken
+          MGOV_PILOT_TENANT: !Ref MgovPilotTenant
+          MGOV_PILOT_OWNER: !Ref MgovPilotOwner
+          MGOV_PILOT_REPO: !Ref MgovPilotRepo
+          MGOV_PILOT_INSTALLATION_ID: !Ref MgovPilotInstallationId
+          RUNNERS_LEDGER_BASE_URL: !Ref RunnersLedgerBaseUrl
+          RUNNERS_LEDGER_ADMIN_TOKEN: !Ref RunnersLedgerAdminToken
+      Events:
+        AdminAccounts:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /internal/admin/accounts
+            Method: GET
+        AdminBalances:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /internal/admin/balances
+            Method: GET
+        AdminAccounting:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /internal/admin/accounting
+            Method: GET
+        AdminSessionLogin:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /internal/admin/session/login
+            Method: POST
+
+  # Team Context Index billing routes ride their own function for
+  # the same reason as the agent actions above: ApiAccessFunction's
+  # resource policy is at the 20,480-byte ceiling (its event count
+  # is pinned at 44), so new routes go on a satellite - same code,
+  # same handler, shared execution role (no new role; see the agent
+  # satellite comment), own log group. The satellite carries the
+  # same environment because handler.js constructs the full service
+  # at cold start; the team pointers in it are what light up the
+  # checkout, the billing bridge, and the seat-sync route here.
+  TeamContextFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs22.x
+      Handler: src/handler.handler
+      CodeUri: .
+      MemorySize: 256
+      Timeout: 30
+      Architectures: [arm64]
+      # Shared execution role - see the agent satellite comment.
+      Role: !GetAtt ApiAccessFunctionRole.Arn
+      Environment:
+        Variables:
+          API_ACCESS_ENABLED: !Ref ApiAccessEnabled
+          API_ACCESS_MODE: !Ref ApiAccessMode
+          API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
+          API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
+          API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
+          API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
+          API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
+          API_SUBSCRIPTION_BILLING_ENABLED: !Ref SubscriptionBillingEnabled
+          API_KEY_PEPPER: !Ref ApiKeyPepper
+          API_KEY_PEPPER_PREVIOUS: !Ref ApiKeyPepperPrevious
+          API_ACCESS_ADMIN_SECRET: !Ref ApiAccessAdminSecret
+          API_CUSTOMER_AUTH_PEPPER: !Ref CustomerAuthPepper
+          API_CUSTOMER_AUTH_PEPPER_PREVIOUS: !Ref CustomerAuthPepperPrevious
+          API_CUSTOMER_AUTH_EMAIL_SENDER: !Ref CustomerAuthEmailSender
+          API_CUSTOMER_AUTH_EMAIL_REPLY_TO: !Ref CustomerAuthEmailReplyTo
+          SITE_ORIGIN: !Ref SiteOrigin
+          PUBLIC_STATUS_TABLE: !Ref PublicStatusTable
+          RUN_TELEMETRY_TABLE: !Ref RunTelemetryTable
+          STUDIO_ACCEPTANCE_ORIGIN: !Ref StudioAcceptanceOrigin
+          API_TURNSTILE_SECRET_KEY: !Ref TurnstileSecretKey
+          API_ACCOUNTS_TABLE: !Ref ApiAccountsTable
+          API_KEYS_TABLE: !Ref ApiKeysTable
+          API_KEYS_ACCOUNT_INDEX: AccountIdIndex
+          API_USAGE_TABLE: !Ref ApiUsageTable
+          API_USAGE_IDEMPOTENCY_TABLE: !Ref ApiUsageIdempotencyTable
+          API_SUBSCRIPTION_EVENTS_TABLE: !Ref ApiSubscriptionEventsTable
+          API_CUSTOMER_AUTH_TABLE: !Ref ApiCustomerAuthTable
+          API_GITHUB_APP_ID: !Ref GitHubAppId
+          API_GITHUB_APP_CLIENT_ID: !Ref GitHubAppClientId
+          API_GITHUB_APP_CLIENT_SECRET: !Ref GitHubAppClientSecret
+          API_GITHUB_APP_PRIVATE_KEY: !Ref GitHubAppPrivateKey
+          API_GITHUB_APP_WEBHOOK_SECRET: !Ref GitHubAppWebhookSecret
+          API_GITHUB_APP_SLUG: !Ref GitHubAppSlug
+          PRODUCT_APP_SLUG: !Ref ProductAppSlug
+          API_GITHUB_INSTALLATIONS_TABLE: !Ref GitHubInstallationsTable
+          STRIPE_SECRET_KEY: !Ref StripeSecretKey
+          STRIPE_SUBSCRIPTION_WEBHOOK_SECRET: !Ref StripeSubscriptionWebhookSecret
+          STRIPE_API_DEVELOPER_PRICE_ID: !Ref StripeApiDeveloperPriceId
+          STRIPE_API_PRO_PRICE_ID: !Ref StripeApiProPriceId
+          STRIPE_API_BUSINESS_PRICE_ID: !Ref StripeApiBusinessPriceId
+          STRIPE_MGOV_REGULAR_MONTHLY_PRICE_ID: !Ref StripeMgovRegularMonthlyPriceId
+          STRIPE_MGOV_REGULAR_ANNUAL_PRICE_ID: !Ref StripeMgovRegularAnnualPriceId
+          STRIPE_MGOV_PLUS_MONTHLY_PRICE_ID: !Ref StripeMgovPlusMonthlyPriceId
+          STRIPE_MGOV_PLUS_ANNUAL_PRICE_ID: !Ref StripeMgovPlusAnnualPriceId
+          STRIPE_TEAM_CONTEXT_PRICE_ID: !Ref StripeTeamContextPriceId
+          TEAM_CONTEXT_SYNC_SECRET: !Ref TeamContextSyncSecret
+          TEAM_CONTEXT_MCP_BASE_URL: !Ref TeamContextMcpBaseUrl
+          TEAM_CONTEXT_MCP_BILLING_TOKEN: !Ref TeamContextMcpBillingToken
+          MGOV_PILOT_BASE_URL: !Ref MgovPilotBaseUrl
+          MGOV_ADMIN_TOKEN: !Ref MgovAdminToken
+          MGOV_PILOT_TENANT: !Ref MgovPilotTenant
+          MGOV_PILOT_OWNER: !Ref MgovPilotOwner
+          MGOV_PILOT_REPO: !Ref MgovPilotRepo
+          MGOV_PILOT_INSTALLATION_ID: !Ref MgovPilotInstallationId
+      Events:
+        TeamContextTeamsList:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /customer/team-context/teams
+            Method: GET
+        TeamContextCustomerCheckout:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /customer/subscriptions/team-context/elements-checkout
+            Method: POST
+        TeamContextInternalCheckout:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /internal/subscriptions/team-context/elements-checkout
+            Method: POST
+        TeamContextSeatSync:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /team-context/seat-sync
+            Method: POST
+
+  # Public tools satellite (free repo security scan + CI bill
+  # check): the same reason as the satellites above -
+  # ApiAccessFunction's resource policy is at the 20,480-byte
+  # ceiling (its event count is pinned at 44), so the two new
+  # public routes go on a satellite - same code, same handler,
+  # shared execution role (no new role; see the agent satellite
+  # comment), own log group. The satellite carries the same
+  # environment because handler.js constructs the full service
+  # at cold start; the two public-tools flags in it are what
+  # light up the scan and bill-check routes here.
+  PublicToolsFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs22.x
+      Handler: src/handler.handler
+      CodeUri: .
+      MemorySize: 256
+      Timeout: 30
+      Architectures: [arm64]
+      # Shared execution role - see the agent satellite comment.
+      Role: !GetAtt ApiAccessFunctionRole.Arn
+      Environment:
+        Variables:
+          API_ACCESS_ENABLED: !Ref ApiAccessEnabled
+          API_ACCESS_MODE: !Ref ApiAccessMode
+          API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
+          API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
+          API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
+          API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
+          API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
+          API_SUBSCRIPTION_BILLING_ENABLED: !Ref SubscriptionBillingEnabled
+          API_KEY_PEPPER: !Ref ApiKeyPepper
+          API_KEY_PEPPER_PREVIOUS: !Ref ApiKeyPepperPrevious
+          API_ACCESS_ADMIN_SECRET: !Ref ApiAccessAdminSecret
+          API_CUSTOMER_AUTH_PEPPER: !Ref CustomerAuthPepper
+          API_CUSTOMER_AUTH_PEPPER_PREVIOUS: !Ref CustomerAuthPepperPrevious
+          API_CUSTOMER_AUTH_EMAIL_SENDER: !Ref CustomerAuthEmailSender
+          API_CUSTOMER_AUTH_EMAIL_REPLY_TO: !Ref CustomerAuthEmailReplyTo
+          SITE_ORIGIN: !Ref SiteOrigin
+          PUBLIC_STATUS_TABLE: !Ref PublicStatusTable
+          RUN_TELEMETRY_TABLE: !Ref RunTelemetryTable
+          STUDIO_ACCEPTANCE_ORIGIN: !Ref StudioAcceptanceOrigin
+          API_TURNSTILE_SECRET_KEY: !Ref TurnstileSecretKey
+          API_ACCOUNTS_TABLE: !Ref ApiAccountsTable
+          API_KEYS_TABLE: !Ref ApiKeysTable
+          API_KEYS_ACCOUNT_INDEX: AccountIdIndex
+          API_USAGE_TABLE: !Ref ApiUsageTable
+          API_USAGE_IDEMPOTENCY_TABLE: !Ref ApiUsageIdempotencyTable
+          API_SUBSCRIPTION_EVENTS_TABLE: !Ref ApiSubscriptionEventsTable
+          API_CUSTOMER_AUTH_TABLE: !Ref ApiCustomerAuthTable
+          API_GITHUB_APP_ID: !Ref GitHubAppId
+          API_GITHUB_APP_CLIENT_ID: !Ref GitHubAppClientId
+          API_GITHUB_APP_CLIENT_SECRET: !Ref GitHubAppClientSecret
+          API_GITHUB_APP_PRIVATE_KEY: !Ref GitHubAppPrivateKey
+          API_GITHUB_APP_WEBHOOK_SECRET: !Ref GitHubAppWebhookSecret
+          API_GITHUB_APP_SLUG: !Ref GitHubAppSlug
+          PRODUCT_APP_SLUG: !Ref ProductAppSlug
+          API_GITHUB_INSTALLATIONS_TABLE: !Ref GitHubInstallationsTable
+          STRIPE_SECRET_KEY: !Ref StripeSecretKey
+          STRIPE_SUBSCRIPTION_WEBHOOK_SECRET: !Ref StripeSubscriptionWebhookSecret
+          STRIPE_API_DEVELOPER_PRICE_ID: !Ref StripeApiDeveloperPriceId
+          STRIPE_API_PRO_PRICE_ID: !Ref StripeApiProPriceId
+          STRIPE_API_BUSINESS_PRICE_ID: !Ref StripeApiBusinessPriceId
+          STRIPE_MGOV_REGULAR_MONTHLY_PRICE_ID: !Ref StripeMgovRegularMonthlyPriceId
+          STRIPE_MGOV_REGULAR_ANNUAL_PRICE_ID: !Ref StripeMgovRegularAnnualPriceId
+          STRIPE_MGOV_PLUS_MONTHLY_PRICE_ID: !Ref StripeMgovPlusMonthlyPriceId
+          STRIPE_MGOV_PLUS_ANNUAL_PRICE_ID: !Ref StripeMgovPlusAnnualPriceId
+          STRIPE_TEAM_CONTEXT_PRICE_ID: !Ref StripeTeamContextPriceId
+          TEAM_CONTEXT_SYNC_SECRET: !Ref TeamContextSyncSecret
+          TEAM_CONTEXT_MCP_BASE_URL: !Ref TeamContextMcpBaseUrl
+          TEAM_CONTEXT_MCP_BILLING_TOKEN: !Ref TeamContextMcpBillingToken
+          MGOV_PILOT_BASE_URL: !Ref MgovPilotBaseUrl
+          MGOV_ADMIN_TOKEN: !Ref MgovAdminToken
+          MGOV_PILOT_TENANT: !Ref MgovPilotTenant
+          MGOV_PILOT_OWNER: !Ref MgovPilotOwner
+          MGOV_PILOT_REPO: !Ref MgovPilotRepo
+          MGOV_PILOT_INSTALLATION_ID: !Ref MgovPilotInstallationId
+          SECURITY_SCAN_ENABLED: !Ref SecurityScanEnabled
+          CI_BILL_CHECK_ENABLED: !Ref CiBillCheckEnabled
+      Events:
+        PublicRepoSecurityScan:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /public/repo-security-scan
+            Method: POST
+        PublicCiBillCheck:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /public/ci-bill-check
+            Method: POST
+
+  # Verification Pilot satellite: the same reason as the satellites
+  # above - ApiAccessFunction's resource policy is at the
+  # 20,480-byte ceiling (44 events pinned), so the pilot's three
+  # routes (public checkout + two operator reads) live here - same
+  # code, same handler, shared execution role (no new role), own
+  # log group. The Stripe webhook stays on ApiAccessFunction's
+  # existing route; this satellite never receives it.
+
+  VerificationPilotFunction:
+    Type: AWS::Serverless::Function
+    Properties:
+      Runtime: nodejs22.x
+      Handler: src/handler.handler
+      CodeUri: .
+      MemorySize: 256
+      Timeout: 30
+      Architectures: [arm64]
+      # Shared execution role - see the agent satellite comment.
+      Role: !GetAtt ApiAccessFunctionRole.Arn
+      Environment:
+        Variables:
+          API_ACCESS_ENABLED: !Ref ApiAccessEnabled
+          API_ACCESS_MODE: !Ref ApiAccessMode
+          API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
+          API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
+          API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
+          API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
+          API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
+          API_ADMIN_OPERATOR_EMAILS: !Ref AdminOperatorEmails
+          API_SUBSCRIPTION_BILLING_ENABLED: !Ref SubscriptionBillingEnabled
+          API_KEY_PEPPER: !Ref ApiKeyPepper
+          API_KEY_PEPPER_PREVIOUS: !Ref ApiKeyPepperPrevious
+          API_ACCESS_ADMIN_SECRET: !Ref ApiAccessAdminSecret
+          API_CUSTOMER_AUTH_PEPPER: !Ref CustomerAuthPepper
+          API_CUSTOMER_AUTH_PEPPER_PREVIOUS: !Ref CustomerAuthPepperPrevious
+          API_CUSTOMER_AUTH_EMAIL_SENDER: !Ref CustomerAuthEmailSender
+          API_CUSTOMER_AUTH_EMAIL_REPLY_TO: !Ref CustomerAuthEmailReplyTo
+          SITE_ORIGIN: !Ref SiteOrigin
+          PUBLIC_STATUS_TABLE: !Ref PublicStatusTable
+          RUN_TELEMETRY_TABLE: !Ref RunTelemetryTable
+          STUDIO_ACCEPTANCE_ORIGIN: !Ref StudioAcceptanceOrigin
+          API_TURNSTILE_SECRET_KEY: !Ref TurnstileSecretKey
+          API_ACCOUNTS_TABLE: !Ref ApiAccountsTable
+          API_KEYS_TABLE: !Ref ApiKeysTable
+          API_KEYS_ACCOUNT_INDEX: AccountIdIndex
+          API_USAGE_TABLE: !Ref ApiUsageTable
+          API_USAGE_IDEMPOTENCY_TABLE: !Ref ApiUsageIdempotencyTable
+          API_SUBSCRIPTION_EVENTS_TABLE: !Ref ApiSubscriptionEventsTable
+          API_CUSTOMER_AUTH_TABLE: !Ref ApiCustomerAuthTable
+          API_GITHUB_APP_ID: !Ref GitHubAppId
+          API_GITHUB_APP_CLIENT_ID: !Ref GitHubAppClientId
+          API_GITHUB_APP_CLIENT_SECRET: !Ref GitHubAppClientSecret
+          API_GITHUB_APP_PRIVATE_KEY: !Ref GitHubAppPrivateKey
+          API_GITHUB_APP_WEBHOOK_SECRET: !Ref GitHubAppWebhookSecret
+          API_GITHUB_APP_SLUG: !Ref GitHubAppSlug
+          PRODUCT_APP_SLUG: !Ref ProductAppSlug
+          API_GITHUB_INSTALLATIONS_TABLE: !Ref GitHubInstallationsTable
+          STRIPE_SECRET_KEY: !Ref StripeSecretKey
+          STRIPE_SUBSCRIPTION_WEBHOOK_SECRET: !Ref StripeSubscriptionWebhookSecret
+          STRIPE_API_DEVELOPER_PRICE_ID: !Ref StripeApiDeveloperPriceId
+          STRIPE_API_PRO_PRICE_ID: !Ref StripeApiProPriceId
+          STRIPE_API_BUSINESS_PRICE_ID: !Ref StripeApiBusinessPriceId
+          STRIPE_MGOV_REGULAR_MONTHLY_PRICE_ID: !Ref StripeMgovRegularMonthlyPriceId
+          STRIPE_MGOV_REGULAR_ANNUAL_PRICE_ID: !Ref StripeMgovRegularAnnualPriceId
+          STRIPE_MGOV_PLUS_MONTHLY_PRICE_ID: !Ref StripeMgovPlusMonthlyPriceId
+          STRIPE_MGOV_PLUS_ANNUAL_PRICE_ID: !Ref StripeMgovPlusAnnualPriceId
+          STRIPE_VERIFICATION_PILOT_PRICE_ID: !Ref StripeVerificationPilotPriceId
+          VERIFICATION_PILOT_TABLE: !Ref VerificationPilotTable
+          MGOV_PILOT_BASE_URL: !Ref MgovPilotBaseUrl
+          MGOV_ADMIN_TOKEN: !Ref MgovAdminToken
+          MGOV_PILOT_TENANT: !Ref MgovPilotTenant
+          MGOV_PILOT_OWNER: !Ref MgovPilotOwner
+          MGOV_PILOT_REPO: !Ref MgovPilotRepo
+          MGOV_PILOT_INSTALLATION_ID: !Ref MgovPilotInstallationId
+          SECURITY_SCAN_ENABLED: !Ref SecurityScanEnabled
+          CI_BILL_CHECK_ENABLED: !Ref CiBillCheckEnabled
+      Events:
+        VerificationPilotCheckout:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /customer/verification-pilot/checkout
+            Method: POST
+        VerificationPilotsList:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /internal/verification-pilots
+            Method: GET
+        VerificationPilotRead:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /internal/verification-pilots/{pilotId}
+            Method: GET
 
   ApiAccessFunction:
     Type: AWS::Serverless::Function
@@ -626,6 +1096,11 @@ Resources:
           STRIPE_MGOV_REGULAR_ANNUAL_PRICE_ID: !Ref StripeMgovRegularAnnualPriceId
           STRIPE_MGOV_PLUS_MONTHLY_PRICE_ID: !Ref StripeMgovPlusMonthlyPriceId
           STRIPE_MGOV_PLUS_ANNUAL_PRICE_ID: !Ref StripeMgovPlusAnnualPriceId
+          STRIPE_TEAM_CONTEXT_PRICE_ID: !Ref StripeTeamContextPriceId
+          VERIFICATION_PILOT_TABLE: !Ref VerificationPilotTable
+          TEAM_CONTEXT_SYNC_SECRET: !Ref TeamContextSyncSecret
+          TEAM_CONTEXT_MCP_BASE_URL: !Ref TeamContextMcpBaseUrl
+          TEAM_CONTEXT_MCP_BILLING_TOKEN: !Ref TeamContextMcpBillingToken
           AG_UI_PILOT_ENABLED: !Ref AgUiPilotEnabled
           AGENT_TALKBACK_ENABLED: !Ref AgentTalkbackEnabled
           AGENT_ACTIONS_ENABLED: !Ref AgentActionsEnabled
@@ -649,6 +1124,8 @@ Resources:
             TableName: !Ref ApiUsageIdempotencyTable
         - DynamoDBCrudPolicy:
             TableName: !Ref ApiSubscriptionEventsTable
+        - DynamoDBCrudPolicy:
+            TableName: !Ref VerificationPilotTable
         - DynamoDBCrudPolicy:
             TableName: !Ref ApiCustomerAuthTable
         - DynamoDBCrudPolicy:
@@ -976,6 +1453,7 @@ Resources:
           API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
           API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
           API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_PLATFORM_TOKENS_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
@@ -989,6 +1467,7 @@ Resources:
           API_CUSTOMER_AUTH_EMAIL_REPLY_TO: !Ref CustomerAuthEmailReplyTo
           SITE_ORIGIN: !Ref SiteOrigin
           PUBLIC_STATUS_TABLE: !Ref PublicStatusTable
+          RUN_TELEMETRY_TABLE: !Ref RunTelemetryTable
           STUDIO_ACCEPTANCE_ORIGIN: !Ref StudioAcceptanceOrigin
           API_TURNSTILE_SECRET_KEY: !Ref TurnstileSecretKey
           API_ACCOUNTS_TABLE: !Ref ApiAccountsTable
@@ -1016,6 +1495,10 @@ Resources:
           STRIPE_MGOV_REGULAR_ANNUAL_PRICE_ID: !Ref StripeMgovRegularAnnualPriceId
           STRIPE_MGOV_PLUS_MONTHLY_PRICE_ID: !Ref StripeMgovPlusMonthlyPriceId
           STRIPE_MGOV_PLUS_ANNUAL_PRICE_ID: !Ref StripeMgovPlusAnnualPriceId
+          STRIPE_TEAM_CONTEXT_PRICE_ID: !Ref StripeTeamContextPriceId
+          TEAM_CONTEXT_SYNC_SECRET: !Ref TeamContextSyncSecret
+          TEAM_CONTEXT_MCP_BASE_URL: !Ref TeamContextMcpBaseUrl
+          TEAM_CONTEXT_MCP_BILLING_TOKEN: !Ref TeamContextMcpBillingToken
           MGOV_PILOT_BASE_URL: !Ref MgovPilotBaseUrl
           MGOV_ADMIN_TOKEN: !Ref MgovAdminToken
           MGOV_PILOT_TENANT: !Ref MgovPilotTenant
@@ -1029,6 +1512,24 @@ Resources:
             TableName: !Ref ApiCustomerAuthTable
         - DynamoDBCrudPolicy:
             TableName: !Ref GitHubInstallationsTable
+        - !If
+          - PlatformConnectionsFeatureEnabled
+          - Statement:
+              Effect: Allow
+              Action:
+                - kms:Encrypt
+                - kms:Decrypt
+              Resource: !Ref CustomerTotpKmsKeyArn
+              Condition:
+                StringEquals:
+                  kms:EncryptionContext:purpose: solvelang-platform-connection
+                StringLike:
+                  kms:EncryptionContext:accountId: acct_*
+                ForAllValues:StringEquals:
+                  kms:EncryptionContextKeys:
+                    - purpose
+                    - accountId
+          - !Ref AWS::NoValue
       Events:
         GitHubAuthAuthorize:
           Type: HttpApi
@@ -1084,6 +1585,24 @@ Resources:
             ApiId: !Ref ApiAccessHttpApi
             Path: /customer/github/bindings
             Method: GET
+        CustomerPlatformConnectionsRegister:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /customer/platform-connections
+            Method: POST
+        CustomerPlatformConnectionsList:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /customer/platform-connections
+            Method: GET
+        CustomerPlatformConnectionsAudit:
+          Type: HttpApi
+          Properties:
+            ApiId: !Ref ApiAccessHttpApi
+            Path: /customer/platform-connections/{proxy+}
+            Method: POST
 
   ApiAccessFunctionLogGroup:
     Type: AWS::Logs::LogGroup
@@ -1099,6 +1618,38 @@ Resources:
     UpdateReplacePolicy: Retain
     Properties:
       LogGroupName: !Sub "/aws/lambda/${AgentActionsFunction}"
+      RetentionInDays: 90
+
+  AdminConsoleFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${AdminConsoleFunction}"
+      RetentionInDays: 90
+
+  TeamContextFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${TeamContextFunction}"
+      RetentionInDays: 90
+
+  PublicToolsFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${PublicToolsFunction}"
+      RetentionInDays: 90
+
+  VerificationPilotFunctionLogGroup:
+    Type: AWS::Logs::LogGroup
+    DeletionPolicy: Retain
+    UpdateReplacePolicy: Retain
+    Properties:
+      LogGroupName: !Sub "/aws/lambda/${VerificationPilotFunction}"
       RetentionInDays: 90
 
   PublicStatusCollectorFunction:

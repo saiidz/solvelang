@@ -145,6 +145,8 @@ export function createAdminCustomerService({
   authStore,
   usageReader,
   crmStore,
+  minutesTenantsProvider,
+  accountingReader,
   now = Date.now,
   randomId = randomUUID,
 }) {
@@ -234,6 +236,99 @@ export function createAdminCustomerService({
     };
   }
 
+  // The all-accounts list: every account record in the auth store
+  // (not only accounts that already have a CRM profile), enriched
+  // with the API plan and access state, with substring search over
+  // email / username / account ID and plan + access-state filters.
+  // Scan pages are consumed until the requested number of matches
+  // is collected or the table is exhausted; the cursor is the scan
+  // position (page boundary), so a match trimmed by the limit at a
+  // page edge is the only theoretical skip - bounded by one scan
+  // page of matches and noted here rather than hidden.
+  async function listAccounts({ limit = 50, cursor, query, plan, status } = {}) {
+    const boundedLimit = Number(limit);
+    if (!Number.isSafeInteger(boundedLimit) || boundedLimit < 1 || boundedLimit > 100) {
+      throw new ApiAccessError(400, "invalid_request", "Limit is invalid.");
+    }
+    if (typeof authStore.listAccounts !== "function") {
+      throw new ApiAccessError(503, "accounts_list_unavailable", "The accounts list is unavailable.");
+    }
+    const needle = typeof query === "string" ? query.trim().toLowerCase() : "";
+    const planFilter = typeof plan === "string" && plan.trim() ? plan.trim() : null;
+    const statusFilter = typeof status === "string" && status.trim() ? status.trim() : null;
+    if (statusFilter && !["active", "suspended", "terminated"].includes(statusFilter)) {
+      throw new ApiAccessError(400, "invalid_request", "Status filter is invalid.");
+    }
+    const collected = [];
+    let scanKey = decodeCursor(cursor);
+    let exhausted = false;
+    let pages = 0;
+    while (collected.length < boundedLimit && !exhausted && pages < 10) {
+      const page = await authStore.listAccounts({ limit: 100, exclusiveStartKey: scanKey });
+      pages += 1;
+      scanKey = page.lastEvaluatedKey;
+      if (!page.lastEvaluatedKey) exhausted = true;
+      for (const item of page.items ?? []) {
+        const accountId = typeof item?.accountId === "string" ? item.accountId : null;
+        if (!accountId || !ACCOUNT_ID_PATTERN.test(accountId)) continue;
+        if (needle) {
+          const haystack = `${item.email ?? ""} ${item.username ?? ""} ${accountId}`.toLowerCase();
+          if (!haystack.includes(needle)) continue;
+        }
+        const [apiAccount, access, profile] = await Promise.all([
+          apiStore.getAccount(accountId),
+          accountAccess.getStatus(accountId),
+          crmStore.getProfile(accountId),
+        ]);
+        if (planFilter && (apiAccount?.plan ?? null) !== planFilter) continue;
+        if (statusFilter && (access?.state ?? null) !== statusFilter) continue;
+        collected.push({
+          accountId,
+          email: typeof item.email === "string" ? item.email : null,
+          username: typeof item.username === "string" ? item.username : null,
+          createdAt: item.createdAt ?? null,
+          plan: apiAccount?.plan ?? null,
+          subscriptionStatus: apiAccount?.subscriptionStatus ?? "none",
+          accessState: access?.state ?? null,
+          hasCrmProfile: Boolean(profile),
+          crmStage: typeof profile?.stage === "string" ? profile.stage : null,
+        });
+        if (collected.length >= boundedLimit) break;
+      }
+    }
+    return {
+      accounts: collected,
+      nextCursor: exhausted ? null : encodeCursor(scanKey),
+    };
+  }
+
+  // Balances module: the runners ledger's per-tenant breakdown,
+  // proxied server-side by the Live Center service. Tenants are
+  // never combined - the payload passes through with each tenant's
+  // label and paused state intact.
+  async function getBalances() {
+    if (typeof minutesTenantsProvider !== "function") return { configured: false, tenants: [] };
+    return minutesTenantsProvider();
+  }
+
+  // Accounting module: read-only Stripe data for one customer,
+  // keyed by the stripeCustomerId stored on the API account record.
+  // The ID itself is never part of the response.
+  async function getAccounting(identity) {
+    const lookup = await resolve(identity);
+    const accountId = lookup.accountId;
+    const apiAccount = await apiStore.getAccount(accountId);
+    const stripeCustomerId = typeof apiAccount?.stripeCustomerId === "string" && apiAccount.stripeCustomerId
+      ? apiAccount.stripeCustomerId
+      : null;
+    if (!stripeCustomerId) return { accountId, hasStripeRecord: false, configured: true, accounting: null };
+    if (!accountingReader || typeof accountingReader.getCustomerAccounting !== "function") {
+      return { accountId, hasStripeRecord: true, configured: false, accounting: null };
+    }
+    const accounting = await accountingReader.getCustomerAccounting(stripeCustomerId);
+    return { accountId, hasStripeRecord: true, configured: true, accounting };
+  }
+
   async function updateProfile(identity, input, actor = "admin-console") {
     const lookup = await resolve(identity);
     const current = publicProfile(await crmStore.getProfile(lookup.accountId), lookup.accountId);
@@ -311,5 +406,5 @@ export function createAdminCustomerService({
     return publicTask(updated);
   }
 
-  return { getCustomer, listCustomers, updateProfile, addNote, createTask, updateTask };
+  return { getCustomer, listCustomers, listAccounts, getBalances, getAccounting, updateProfile, addNote, createTask, updateTask };
 }

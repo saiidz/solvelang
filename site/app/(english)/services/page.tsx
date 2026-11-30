@@ -4,7 +4,7 @@ import { JsonLd } from "../../components/JsonLd";
 
 export const metadata: Metadata = {
   title: "Services",
-  description: "SolveLang services: Runner Minutes for GitHub Actions, the SolveLang language and toolchain, API access plans, and merge governance (pilot).",
+  description: "SolveLang services: Runner Minutes for GitHub Actions, the SolveLang language and toolchain, API access plans, and merge governance (live).",
   alternates: { canonical: "https://www.solve-lang.com/services/" },
 };
 
@@ -146,10 +146,6 @@ function LiveBadge() {
   return <span className="rounded-full bg-accent-soft px-3 py-1 text-xs font-bold uppercase tracking-wider text-accent">Live</span>;
 }
 
-function PilotBadge() {
-  return <span className="rounded-full border border-warning bg-warning-soft px-3 py-1 text-xs font-bold uppercase tracking-wider text-warning">Pilot</span>;
-}
-
 export default function ServicesPage() {
   return (
     <main className="min-h-screen bg-canvas px-6 py-16 text-ink">
@@ -158,8 +154,8 @@ export default function ServicesPage() {
       <div className="mx-auto max-w-6xl">
         <header className="mx-auto max-w-3xl py-12 text-center">
           <p className="text-sm font-semibold uppercase tracking-[0.25em] text-accent">SolveLang services</p>
-          <h1 className="mt-5 text-5xl font-bold tracking-tight md:text-6xl">What you can buy today — and what is still a pilot.</h1>
-          <p className="mt-6 text-lg leading-8 text-body">Four services. Three are live and purchasable on this site today. The fourth is a pilot and is labeled as one, with no public price and no self-serve signup.</p>
+          <h1 className="mt-5 text-5xl font-bold tracking-tight md:text-6xl">What you can buy today — and what is live but not for sale.</h1>
+          <p className="mt-6 text-lg leading-8 text-body">Four services. Three are live and purchasable on this site today. The fourth is live and is labeled as one, with no public price and no self-serve signup. The free tools and SolveLang Verification follow below.</p>
         </header>
 
         <section className="rounded-3xl border border-line bg-panel p-8 sm:p-10" aria-labelledby="runner-minutes-heading">
@@ -312,13 +308,41 @@ export default function ServicesPage() {
         <section className="mt-10 rounded-3xl border border-line bg-panel p-8 sm:p-10" aria-labelledby="merge-governance-heading">
           <div className="flex flex-wrap items-center gap-4">
             <h2 id="merge-governance-heading" className="text-3xl font-bold">Merge governance — Process Solution</h2>
-            <PilotBadge />
+            <LiveBadge />
           </div>
           <p className="mt-4 max-w-4xl leading-7 text-body">Process Solution is governed merge automation for busy GitHub repositories. It builds the exact tree that will land — base plus batch together — runs one capped battery of your existing checks on that combined tree, and lands the tree only on FULL GREEN. Every merge and every block writes its reason to a decision audit log, and a scoreboard proves the savings on your own queue. Your code never leaves your infrastructure: the control plane works from webhooks, pull-request metadata, and test results — never a checkout.</p>
-          <p className="mt-4 max-w-4xl leading-7 text-body"><strong className="text-ink">Pilot status:</strong> Process Solution is in pilot with a small number of design-partner teams. There is no public price and no self-serve signup yet.</p>
+          <p className="mt-4 max-w-4xl leading-7 text-body"><strong className="text-ink">Live status:</strong> Process Solution is live. The full governed cycle — plan, combined tree, battery, land — is proven end-to-end in production, with the landed tree verified identical to the tested tree and every decision written to the audit log. There is no public price and no self-serve signup yet.</p>
           <div className="mt-8 flex flex-wrap gap-4">
             <Link href="/process-solution/" className="inline-flex rounded-xl border border-line-strong px-5 py-3 font-semibold hover:bg-canvas">How Process Solution works</Link>
-            <a href="mailto:hello@solve-lang.com" className="inline-flex rounded-xl border border-line-strong px-5 py-3 font-semibold hover:bg-canvas">Ask about the pilot</a>
+            <a href="mailto:hello@solve-lang.com" className="inline-flex rounded-xl border border-line-strong px-5 py-3 font-semibold hover:bg-canvas">Ask about Process Solution</a>
+          </div>
+        </section>
+
+        <section className="mt-10 rounded-3xl border border-line bg-panel p-8 sm:p-10" aria-labelledby="free-tools-heading">
+          <div className="flex flex-wrap items-center gap-4">
+            <h2 id="free-tools-heading" className="text-3xl font-bold">Free tools</h2>
+            <LiveBadge />
+          </div>
+          <p className="mt-4 max-w-4xl leading-7 text-body">Three checks that run on any public repository today — no signup, no install. Every finding is graded verified / failed / unverified, with its evidence attached.</p>
+          <ul className="mt-4 list-disc space-y-2 pl-5 leading-7 text-body">
+            <li><strong className="text-ink">Repo Security Scan:</strong> scan a public repository and get its security findings graded one by one — <Link className="font-semibold text-ink underline" href="/security-scan/">run a scan</Link>.</li>
+            <li><strong className="text-ink">CI Bill Check:</strong> price a public repo&apos;s recent GitHub Actions runs under per-minute vs per-second billing, from the runs&apos; real job seconds — <Link className="font-semibold text-ink underline" href="/ci-bill-check/">check a bill</Link>.</li>
+            <li><strong className="text-ink">Change Impact Receipts:</strong> a graded receipt for a pull request — what it touches, and what the evidence shows — <Link className="font-semibold text-ink underline" href="/change-impact-receipt/">see how receipts work</Link>.</li>
+          </ul>
+        </section>
+
+        <section className="mt-10 rounded-3xl border border-line bg-panel p-8 sm:p-10" aria-labelledby="verification-heading">
+          <div className="flex flex-wrap items-center gap-4">
+            <h2 id="verification-heading" className="text-3xl font-bold">SolveLang Verification</h2>
+            <span className="rounded-full bg-panel-alt px-3 py-1 text-xs font-bold uppercase tracking-wider text-body">Live — free for public repositories</span>
+          </div>
+          <p className="mt-4 max-w-4xl leading-7 text-body">An installable GitHub check that grades pull-request changes: a Change Impact Receipt — verified / failed / unverified — posted as a check run with inline annotations and a receipt comment, with every run written to an audit log. Report-only by default; a repository can switch it to enforce mode in its own config.</p>
+          <p className="mt-4 max-w-4xl leading-7 text-body"><strong className="text-ink">Status:</strong> live. Install the app on any repository today — free for public repositories, no card required, report-only by default. The evidence is public: 13 real pull requests graded with the unverified share published, and a self-serve backtest that replays a public repository&apos;s recent merged pull requests. There is no public price yet.</p>
+          <div className="mt-8 flex flex-wrap gap-4">
+            <a href="https://verify.solve-lang.com/install" className="inline-flex rounded-xl border border-line-strong px-5 py-3 font-semibold hover:bg-canvas">Install the app</a>
+            <Link href="/verification/proof/" className="inline-flex rounded-xl border border-line-strong px-5 py-3 font-semibold hover:bg-canvas">See the public proof</Link>
+            <Link href="/verification/backtest/" className="inline-flex rounded-xl border border-line-strong px-5 py-3 font-semibold hover:bg-canvas">Run a backtest</Link>
+            <Link href="/change-impact-receipt/" className="inline-flex rounded-xl border border-line-strong px-5 py-3 font-semibold hover:bg-canvas">How Change Impact Receipts work</Link>
           </div>
         </section>
 
@@ -334,11 +358,15 @@ export default function ServicesPage() {
                 <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">Rust CLI (<code>solvec</code>) &amp; the <code>.solve</code> runtime</td><td className="py-3 pr-4">Pre-1.0 — active development</td><td className="py-3 pr-4 leading-6 text-body">The canonical local runtime and policy boundary for <code>.solve</code> workflows. Not a stable 1.0 contract, and not a general automation-platform replacement.</td><td className="py-3 pr-4">Yes — build from source</td><td className="py-3 pr-4">No</td><td className="py-3">November 22, 2026</td></tr>
                 <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">Workflow Studio &amp; the <code>/run/</code> browser preview</td><td className="py-3 pr-4">Available — local-first</td><td className="py-3 pr-4 leading-6 text-body">Model a workflow, inspect its risks, and run scenarios in the browser; projects save locally first. <code>/run/</code> executes a pinned WebAssembly build of the runtime (build <code>565fbc1c</code>) in your browser, never on a server — your code never leaves the browser, and the only thing recorded is an anonymous count that a run happened.</td><td className="py-3 pr-4">Yes</td><td className="py-3 pr-4">No — an account is only needed to save projects</td><td className="py-3">November 22, 2026</td></tr>
                 <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">Repository Audit, Solve Graph &amp; Server Audit</td><td className="py-3 pr-4">Available — read-only</td><td className="py-3 pr-4 leading-6 text-body">Bounded static analysis and impact explanation over a repository or a server. It does not execute repository code and does not change anything it examines.</td><td className="py-3 pr-4">Yes</td><td className="py-3 pr-4">No</td><td className="py-3">November 22, 2026</td></tr>
-                <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">MCP server — local package</td><td className="py-3 pr-4">Published — v0.3.0</td><td className="py-3 pr-4 leading-6 text-body">Read-only tools for MCP clients such as Codex and Claude Code, bounded to the workspace you name: 29 tools in the published package. Newer work on the repository&apos;s main branch (31 tools, including the two context-index tools) is <strong>not</strong> in the npm package until the next release ships it. Install with the explicit command — the package ships two executables, so npx has to be told which one: <code>npx -y --package @solvelang/mcp-server@0.3.0 solvelang-mcp</code></td><td className="py-3 pr-4">Yes</td><td className="py-3 pr-4">No</td><td className="py-3">November 22, 2026</td></tr>
+                <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">MCP server — local package</td><td className="py-3 pr-4">Published — v0.5.0</td><td className="py-3 pr-4 leading-6 text-body">Read-only tools for MCP clients such as Codex and Claude Code, bounded to the workspace you name: 32 tools in the published package, including the two context-index tools and the verify-change tool. Install with the bare command — the package ships a single executable: <code>npx --yes @solvelang/mcp-server@0.5.0</code></td><td className="py-3 pr-4">Yes</td><td className="py-3 pr-4">No</td><td className="py-3">November 30, 2026</td></tr>
                 <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">MCP server — hosted endpoint</td><td className="py-3 pr-4">Live — read-only</td><td className="py-3 pr-4 leading-6 text-body"><code>https://mcp.solve-lang.com</code> — the same read-only analysis over raw JSON you send in the request: 10 tools, no server-side workspace, a 4 MiB request ceiling, and a rate limit of 60 requests per minute per source address. A bearer token is required.</td><td className="py-3 pr-4">By request</td><td className="py-3 pr-4">Token required — tokens are issued by SolveLang; write to hello@solve-lang.com for access</td><td className="py-3">November 22, 2026</td></tr>
                 <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">Runner Minutes &amp; Speed Lane Cache</td><td className="py-3 pr-4">Live</td><td className="py-3 pr-4 leading-6 text-body">Prepaid GitHub Actions runner minutes on fresh Linux machines created for each job and destroyed after it, metered per second with a 10-second minimum, never auto-renewing, expiring 12 months after purchase. Standard (2-vCPU class): 5,000 minutes $20 · 25,000 $100 · 100,000 $400. High-Power (16-vCPU class): 1,000 minutes $80 up to 10,000 $400. Start with 300 free Standard minutes when you connect GitHub — no card required, valid 30 days. Optional Speed Lane Cache: 10 GB for $2/month. Guaranteed on-demand starts draw minutes at 2× — faster is never free.</td><td className="py-3 pr-4">Yes — on SolveLang&apos;s own checkout page</td><td className="py-3 pr-4">Yes</td><td className="py-3">November 22, 2026</td></tr>
                 <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">API access plans</td><td className="py-3 pr-4">Live</td><td className="py-3 pr-4 leading-6 text-body">Monthly weighted-credit plans for the SolveLang API and repository-audit integrations. One base credit covers up to 5,000 input tokens and 1,000 output tokens. Developer $49/month (1,000 credits) · Pro $199/month (10,000 credits) · Business $699/month (50,000 credits).</td><td className="py-3 pr-4">Yes — on SolveLang&apos;s own checkout page</td><td className="py-3 pr-4">Yes</td><td className="py-3">November 22, 2026</td></tr>
-                <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">Process Solution (merge governance)</td><td className="py-3 pr-4">Pilot</td><td className="py-3 pr-4 leading-6 text-body">Combined-tree batch checks, merge decisions, and audit logs for pull-request queues — running on the operator&apos;s own queues today. There is no public price and no self-serve signup yet.</td><td className="py-3 pr-4">No</td><td className="py-3 pr-4">— (pilot)</td><td className="py-3">November 22, 2026</td></tr>
+                <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">Free tools (Repo Security Scan, CI Bill Check, Change Impact Receipts)</td><td className="py-3 pr-4">Live — free</td><td className="py-3 pr-4 leading-6 text-body">Run on any public repository with no signup; every finding graded verified / failed / unverified.</td><td className="py-3 pr-4">Yes</td><td className="py-3 pr-4">No</td><td className="py-3">November 26, 2026</td></tr>
+                <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">Team Context Index</td><td className="py-3 pr-4">Live</td><td className="py-3 pr-4 leading-6 text-body">A shared context index for a team&apos;s repositories: $8 per seat per month — billing counts active members only, and the owner counts as a seat.</td><td className="py-3 pr-4">Yes — in your account</td><td className="py-3 pr-4">Yes</td><td className="py-3">November 26, 2026</td></tr>
+                <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">Weekly CI Health Digest</td><td className="py-3 pr-4">Live</td><td className="py-3 pr-4 leading-6 text-body">A weekly digest of your CI health in your account, published Mondays 06:00 EST.</td><td className="py-3 pr-4">Yes — in your account</td><td className="py-3 pr-4">Yes</td><td className="py-3">November 26, 2026</td></tr>
+                <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">SolveLang Verification</td><td className="py-3 pr-4">Live — free for public repositories</td><td className="py-3 pr-4 leading-6 text-body">Graded verification for pull requests — a receipt posted as a check run with a receipt comment, every run written to an audit log. Free for public repositories, installed self-serve; public proof: 13 real pull requests graded, unverified share published. There is no public price yet.</td><td className="py-3 pr-4">Yes — install the app</td><td className="py-3 pr-4">No</td><td className="py-3">November 28, 2026</td></tr>
+                <tr className="border-b border-line align-top last:border-0"><td className="py-3 pr-4 font-semibold">Process Solution (merge governance)</td><td className="py-3 pr-4">Live</td><td className="py-3 pr-4 leading-6 text-body">Combined-tree batch checks, merge decisions, and audit logs for pull-request queues — running on the operator&apos;s own queues today. There is no public price and no self-serve signup yet.</td><td className="py-3 pr-4">No</td><td className="py-3 pr-4">— (live)</td><td className="py-3">November 25, 2026</td></tr>
               </tbody>
             </table>
           </div>

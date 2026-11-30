@@ -8,6 +8,7 @@
 
 export type RunnerMinutesAdminAccount = {
   tenantId: string;
+  label: string;
   status: "active" | "paused";
   standardMinutes: number;
   standardSeconds: number;
@@ -58,6 +59,7 @@ export function normalizeAdminAccount(raw: unknown): RunnerMinutesAdminAccount |
   const cache = asRecord(balances.cache);
   return {
     tenantId,
+    label: asText(account.label) || tenantId,
     status: account.status === "paused" ? "paused" : "active",
     standardMinutes: asNumber(standard.minutes),
     standardSeconds: asNumber(standard.seconds),

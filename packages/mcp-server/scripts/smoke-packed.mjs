@@ -74,6 +74,43 @@ const expectedFiles = [
   "package/dist/src/solve-graph-unreachable-candidates.js",
   "package/dist/src/solve-graph.d.ts",
   "package/dist/src/solve-graph.js",
+  "package/dist/src/team-billing.d.ts",
+  "package/dist/src/team-billing.js",
+  "package/dist/src/team.d.ts",
+  "package/dist/src/team.js",
+  "package/dist/src/verify-change.d.ts",
+  "package/dist/src/verify-change.js",
+  "package/dist/src/verify-kit/pr-gate/package.json",
+  "package/dist/src/verify-kit/pr-gate/packages/mcp-server/src/context-pack.js",
+  "package/dist/src/verify-kit/pr-gate/packages/mcp-server/src/context-selection.js",
+  "package/dist/src/verify-kit/pr-gate/packages/mcp-server/src/context-workspace.js",
+  "package/dist/src/verify-kit/pr-gate/packages/mcp-server/src/solve-graph.js",
+  "package/dist/src/verify-kit/pr-gate/packages/mcp-server/src/workspace.js",
+  "package/dist/src/verify-kit/pr-gate/packages/pr-gate/src/azure-receipt.js",
+  "package/dist/src/verify-kit/pr-gate/packages/pr-gate/src/bitbucket-receipt.js",
+  "package/dist/src/verify-kit/pr-gate/packages/pr-gate/src/cli.js",
+  "package/dist/src/verify-kit/pr-gate/packages/pr-gate/src/forge-receipt.js",
+  "package/dist/src/verify-kit/pr-gate/packages/pr-gate/src/github-receipt.js",
+  "package/dist/src/verify-kit/pr-gate/packages/pr-gate/src/gitlab-receipt.js",
+  "package/dist/src/verify-kit/pr-gate/packages/pr-gate/src/policy.js",
+  "package/dist/src/verify-kit/pr-gate/packages/pr-gate/src/report.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/change-impact-receipt/core/receipt.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/repository-audit/core/ingestion.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/repository-audit/core/inventory.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/solve-graph/core/affected-validations.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/solve-graph/core/blade-directive-extractor.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/solve-graph/core/canonical.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/solve-graph/core/contracts.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/solve-graph/core/dependency-extractor.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/solve-graph/core/impact-explanation.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/solve-graph/core/import-extractor.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/solve-graph/core/inventory-extractor.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/solve-graph/core/limits.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/solve-graph/core/php-import-extractor.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/solve-graph/core/python-import-extractor.js",
+  "package/dist/src/verify-kit/pr-gate/site/app/solve-graph/core/query-impact.js",
+  "package/dist/src/verify-kit/receipt.cjs",
+  "package/dist/src/verify-kit/verdict.mjs",
   "package/dist/src/workspace.d.ts",
   "package/dist/src/workspace.js",
   "package/package.json",
@@ -84,9 +121,6 @@ assert.equal(manifest.private, false, "package must explicitly opt out of npm pr
 assert.equal(manifest.publishConfig?.access, "public", "scoped package must explicitly publish with public access");
 assert.deepEqual(manifest.bin, {
   "solvelang-mcp": "dist/src/index.js",
-  "solvelang-mcp-remote": "dist/src/remote-cli.js",
-  "solvelang-bus": "dist/src/bus-cli.js",
-  "solvelang-mcp-relay": "dist/src/relay-cli.js",
 });
 
 const temporaryRoot = await mkdtemp(path.join(os.tmpdir(), "solvelang-packed-"));
@@ -123,9 +157,6 @@ try {
   ));
   assert.deepEqual(installedPackage.bin, {
     "solvelang-mcp": "dist/src/index.js",
-    "solvelang-mcp-remote": "dist/src/remote-cli.js",
-    "solvelang-bus": "dist/src/bus-cli.js",
-    "solvelang-mcp-relay": "dist/src/relay-cli.js",
   });
 
   const installedRuntimeRoot = path.join(consumerRoot, "node_modules", "@solvelang", "mcp-server", "dist", "src");
@@ -204,6 +235,24 @@ try {
   assert.match(installedCompaction, /no-byte-reduction/, "packed compactor must refuse false savings claims");
   assert.doesNotMatch(installedCompaction, /JSON\.stringify\(JSON\.parse/, "packed JSON compactor must not parse-and-reserialize emitted JSON");
 
+  const installedVerifyChange = await readFile(
+    path.join(consumerRoot, "node_modules", "@solvelang", "mcp-server", "dist", "src", "verify-change.js"),
+    "utf8",
+  );
+  assert.match(installedVerifyChange, /solvelang_verify_change/, "packed consumer must include the verify-change MCP tool registration");
+  assert.match(installedVerifyChange, /verify-kit/, "packed verify-change runtime must load the shared grader kit");
+
+  const installedVerifyKitCli = await readFile(
+    path.join(consumerRoot, "node_modules", "@solvelang", "mcp-server", "dist", "src", "verify-kit", "pr-gate", "packages", "pr-gate", "src", "cli.js"),
+    "utf8",
+  );
+  assert.match(installedVerifyKitCli, /runPrGate/, "packed verify kit must include the PR Gate CLI the tool spawns");
+  const installedVerifyKitVerdict = await readFile(
+    path.join(consumerRoot, "node_modules", "@solvelang", "mcp-server", "dist", "src", "verify-kit", "verdict.mjs"),
+    "utf8",
+  );
+  assert.match(installedVerifyKitVerdict, /computeBlocking/, "packed verify kit must include the shared verdict layer");
+
   const installedRemote = await readFile(
     path.join(consumerRoot, "node_modules", "@solvelang", "mcp-server", "dist", "src", "remote.js"),
     "utf8",
@@ -245,7 +294,7 @@ try {
 
   let remoteFailure;
   try {
-    await execFileAsync("npx", ["--no-install", "solvelang-mcp-remote"], {
+    await execFileAsync("node", [path.join(installedRuntimeRoot, "remote-cli.js")], {
       cwd: consumerRoot,
       env: npmEnvironment,
       timeout: 10_000,

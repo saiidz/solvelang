@@ -1,17 +1,14 @@
 import assert from "node:assert/strict";
-import { scryptSync } from "node:crypto";
 import { readFile } from "node:fs/promises";
 import test from "node:test";
 import {
   ADMIN_COOKIE,
   createAdminConsoleGateway,
   createSessionCodec,
-  verifyAdminPassword,
 } from "../src/gateway.js";
 
 const password = "correct horse battery staple";
-const salt = Buffer.from("00112233445566778899aabbccddeeff", "hex");
-const passwordHash = `${salt.toString("hex")}:${scryptSync(password, salt, 32, { N: 16384, r: 8, p: 1 }).toString("hex")}`;
+const operatorEmail = "op@example.com";
 const upstreamSecret = "upstream-secret-0123456789-abcdefghijklmnopqrstuvwxyz";
 const sessionSecret = "session-secret-0123456789-abcdefghijklmnopqrstuvwxyz";
 const origin = "https://admin.solve-lang.com";
@@ -35,25 +32,54 @@ function cookieToken(response) {
   return cookie.split(";")[0].slice(`${ADMIN_COOKIE}=`.length);
 }
 
+// The upstream double: api-access answers the delegated operator
+// login; every other upstream call returns a generic 200.
+async function upstreamDouble(url, options) {
+  if (String(url).endsWith("/internal/admin/session/login")) {
+    const body = JSON.parse(options.body);
+    if (body.email === operatorEmail && body.password === password) {
+      return new Response(JSON.stringify({ operator: { accountId, email: operatorEmail, username: "op" } }), { status: 200 });
+    }
+    if (body.email === operatorEmail && body.password === "totp-password") {
+      return new Response(JSON.stringify({ error: "An authenticator code is required.", code: "admin_totp_required" }), { status: 401 });
+    }
+    return new Response(JSON.stringify({ error: "Invalid credentials.", code: "invalid_credentials" }), { status: 401 });
+  }
+  return new Response(JSON.stringify({ ok: true }), { status: 200 });
+}
+
 function app(overrides = {}) {
   return createAdminConsoleGateway({
     upstreamBase,
     upstreamSecret,
     adminOrigin: origin,
-    passwordHash,
     sessionSecret,
     now: () => 1_800_000_000_000,
     random: (size) => Buffer.alloc(size, 7),
-    fetchImpl: async () => new Response(JSON.stringify({ ok: true }), { status: 200 }),
+    fetchImpl: upstreamDouble,
     logger: { warn() {}, error() {} },
     ...overrides,
   });
 }
 
-test("password verifier uses the reviewed scrypt hash shape and rejects malformed input", () => {
-  assert.equal(verifyAdminPassword(password, passwordHash), true);
-  assert.equal(verifyAdminPassword("wrong password value", passwordHash), false);
-  assert.equal(verifyAdminPassword(password, "broken"), false);
+test("login delegates credential verification upstream and relays the verdict", async () => {
+  const calls = [];
+  const application = app({
+    fetchImpl: async (url, options) => {
+      calls.push({ url: String(url), options });
+      return upstreamDouble(url, options);
+    },
+  });
+  const accepted = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
+  assert.equal(accepted.statusCode, 200);
+  assert.equal(calls[0].url, `${upstreamBase}/internal/admin/session/login`);
+  assert.equal(calls[0].options.headers["x-solvelang-admin-secret"], upstreamSecret);
+  assert.deepEqual(JSON.parse(calls[0].options.body), { email: operatorEmail, password });
+  assert.equal(JSON.parse(accepted.body).operator.email, operatorEmail);
+
+  const totp = await application(event("POST", "/session/login", { body: { email: operatorEmail, password: "totp-password" } }));
+  assert.equal(totp.statusCode, 401);
+  assert.equal(JSON.parse(totp.body).code, "admin_totp_required");
 });
 
 test("signed sessions reject tampering and expiry", () => {
@@ -68,11 +94,11 @@ test("signed sessions reject tampering and expiry", () => {
 
 test("login returns only a signed HttpOnly session and never exposes the upstream admin secret", async () => {
   const application = app();
-  const denied = await application(event("POST", "/session/login", { body: { password: "incorrect-password" } }));
+  const denied = await application(event("POST", "/session/login", { body: { email: operatorEmail, password: "incorrect-password" } }));
   assert.equal(denied.statusCode, 401);
   assert.doesNotMatch(denied.body, /upstream-secret/);
 
-  const accepted = await application(event("POST", "/session/login", { body: { password } }));
+  const accepted = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
   assert.equal(accepted.statusCode, 200);
   assert.match(accepted.cookies[0], /HttpOnly/);
   assert.match(accepted.cookies[0], /Secure/);
@@ -87,13 +113,15 @@ test("proxy is session-bound, exact-origin protected, CSRF protected, and inject
   const calls = [];
   const application = app({
     fetchImpl: async (url, options) => {
+      if (String(url).endsWith("/internal/admin/session/login")) return upstreamDouble(url, options);
       calls.push({ url: String(url), options });
       return new Response(JSON.stringify({ profile: { accountId } }), { status: 200 });
     },
   });
-  const login = await application(event("POST", "/session/login", { body: { password } }));
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
   const token = cookieToken(login);
   const csrf = JSON.parse(login.body).csrfToken;
+  calls.length = 0;
 
   const noCsrf = await application(event("POST", "/crm/profile", { cookies: [`${ADMIN_COOKIE}=${token}`], body: { identity: { accountId }, profile: {} } }));
   assert.equal(noCsrf.statusCode, 403);
@@ -115,10 +143,11 @@ test("proxy is session-bound, exact-origin protected, CSRF protected, and inject
 
 test("irreversible termination requires exact server-side confirmation and strips it before upstream forwarding", async () => {
   const calls = [];
-  const application = app({ fetchImpl: async (url, options) => { calls.push({ url: String(url), options }); return new Response("{}", { status: 200 }); } });
-  const login = await application(event("POST", "/session/login", { body: { password } }));
+  const application = app({ fetchImpl: async (url, options) => { if (String(url).endsWith("/internal/admin/session/login")) return upstreamDouble(url, options); calls.push({ url: String(url), options }); return new Response("{}", { status: 200 }); } });
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
   const token = cookieToken(login);
   const csrf = JSON.parse(login.body).csrfToken;
+  calls.length = 0;
   const headers = { "x-solvelang-csrf": csrf };
   const cookies = [`${ADMIN_COOKIE}=${token}`];
   const mutation = { accountId, state: "terminated", reason: "confirmed violation", requestId: "terminate-12345678" };
@@ -139,10 +168,11 @@ test("irreversible termination requires exact server-side confirmation and strip
 
 test("gateway exposes only the reviewed upstream route allowlist", async () => {
   const calls = [];
-  const application = app({ fetchImpl: async (url) => { calls.push(String(url)); return new Response("{}", { status: 200 }); } });
-  const login = await application(event("POST", "/session/login", { body: { password } }));
+  const application = app({ fetchImpl: async (url, options) => { if (String(url).endsWith("/internal/admin/session/login")) return upstreamDouble(url, options); calls.push(String(url)); return new Response("{}", { status: 200 }); } });
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
   const token = cookieToken(login);
   const cookies = [`${ADMIN_COOKIE}=${token}`];
+  calls.length = 0;
 
   await application(event("GET", "/customers", { cookies, query: { email: "owner@example.com", ignored: "secret" } }));
   assert.match(calls[0], /\/internal\/admin\/customers\?email=owner%40example.com$/);
@@ -160,4 +190,103 @@ test("SAM contract is opt-in and never puts the upstream secret into a browser/s
   assert.match(template, /AdminPasswordScrypt:\n    Type: String\n    NoEcho: true/);
   assert.match(template, /AdminSessionSecret:\n    Type: String\n    NoEcho: true/);
   assert.doesNotMatch(template, /NEXT_PUBLIC|Output.*Secret|Value:.*UpstreamAdminSecret/);
+});
+
+test("proxied requests carry the named operator as the audit actor", async () => {
+  const calls = [];
+  const application = app({
+    fetchImpl: async (url, options) => {
+      if (String(url).endsWith("/internal/admin/session/login")) return upstreamDouble(url, options);
+      calls.push({ url: String(url), options });
+      return new Response("{}", { status: 200 });
+    },
+  });
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
+  const token = cookieToken(login);
+  await application(event("GET", "/customers", { cookies: [`${ADMIN_COOKIE}=${token}`], query: { accountId } }));
+  assert.equal(calls[0].options.headers["x-solvelang-admin-actor"], operatorEmail);
+  assert.equal(calls[0].options.headers["x-solvelang-admin-secret"], upstreamSecret);
+});
+
+test("session endpoint reports the signed-in operator identity", async () => {
+  const application = app();
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
+  const token = cookieToken(login);
+  const session = await application(event("GET", "/session", { cookies: [`${ADMIN_COOKIE}=${token}`] }));
+  assert.equal(session.statusCode, 200);
+  const payload = JSON.parse(session.body);
+  assert.equal(payload.operator.email, operatorEmail);
+  assert.equal(payload.operator.accountId, accountId);
+});
+
+test("module routes proxy to the reviewed upstream paths with whitelisted query keys", async () => {
+  const calls = [];
+  const application = app({
+    fetchImpl: async (url, options) => {
+      if (String(url).endsWith("/internal/admin/session/login")) return upstreamDouble(url, options);
+      calls.push(String(url));
+      return new Response("{}", { status: 200 });
+    },
+  });
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
+  const token = cookieToken(login);
+  const cookies = [`${ADMIN_COOKIE}=${token}`];
+
+  await application(event("GET", "/accounts", { cookies, query: { query: "examp", plan: "developer", status: "active", ignored: "x" } }));
+  assert.match(calls[0], /\/internal\/admin\/accounts\?query=examp&plan=developer&status=active$/);
+
+  await application(event("GET", "/balances", { cookies }));
+  assert.match(calls[1], /\/internal\/admin\/balances$/);
+
+  await application(event("GET", "/accounting", { cookies, query: { email: operatorEmail, ignored: "x" } }));
+  assert.match(calls[2], /\/internal\/admin\/accounting\?email=op%40example.com$/);
+});
+
+test("template no longer wires any password hash into the gateway function", async () => {
+  const template = await readFile(new URL("../template.yaml", import.meta.url), "utf8");
+  assert.doesNotMatch(template, /SOLVELANG_ADMIN_PASSWORD_SCRYPT/);
+});
+
+test("comma allowlist accepts www and apex console origins and echoes the requesting origin", async () => {
+  const application = app({ adminOrigin: "https://www.solve-lang.com,https://solve-lang.com" });
+
+  for (const consoleOrigin of ["https://www.solve-lang.com", "https://solve-lang.com"]) {
+    const login = await application(event("POST", "/session/login", {
+      headers: { origin: consoleOrigin },
+      body: { email: operatorEmail, password },
+    }));
+    assert.equal(login.statusCode, 200);
+    assert.equal(login.headers["access-control-allow-origin"], consoleOrigin);
+    const token = cookieToken(login);
+
+    const session = await application(event("GET", "/session", {
+      headers: { origin: consoleOrigin },
+      cookies: [`${ADMIN_COOKIE}=${token}`],
+    }));
+    assert.equal(session.statusCode, 200);
+    assert.equal(session.headers["access-control-allow-origin"], consoleOrigin);
+
+    const proxied = await application(event("GET", "/customers", {
+      headers: { origin: consoleOrigin },
+      cookies: [`${ADMIN_COOKIE}=${token}`],
+    }));
+    assert.equal(proxied.statusCode, 200);
+    assert.equal(proxied.headers["access-control-allow-origin"], consoleOrigin);
+  }
+
+  const denied = await application(event("POST", "/session/login", {
+    headers: { origin: "https://evil.example" },
+    body: { email: operatorEmail, password },
+  }));
+  assert.equal(denied.statusCode, 403);
+  assert.equal(JSON.parse(denied.body).code, "origin_denied");
+  // A denied origin never gets its own origin reflected back.
+  assert.equal(denied.headers["access-control-allow-origin"], "https://www.solve-lang.com");
+});
+
+test("allowlist rejects non-HTTPS entries at startup", () => {
+  assert.throws(
+    () => app({ adminOrigin: "https://www.solve-lang.com,http://solve-lang.com" }),
+    /Admin origin must use HTTPS/,
+  );
 });

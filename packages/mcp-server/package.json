@@ -1,7 +1,7 @@
 {
   "name": "@solvelang/mcp-server",
   "mcpName": "io.github.saiidz/solvelang",
-  "version": "0.3.0",
+  "version": "0.5.0",
   "description": "Local-first and remote-ready, read-only MCP server for deterministic SolveLang and n8n workflow validation",
   "private": false,
   "type": "module",
@@ -25,10 +25,7 @@
     "validation"
   ],
   "bin": {
-    "solvelang-mcp": "dist/src/index.js",
-    "solvelang-mcp-remote": "dist/src/remote-cli.js",
-    "solvelang-bus": "dist/src/bus-cli.js",
-    "solvelang-mcp-relay": "dist/src/relay-cli.js"
+    "solvelang-mcp": "dist/src/index.js"
   },
   "files": [
     "dist/src/context-compaction-tools.d.ts",
@@ -68,6 +65,10 @@
     "dist/src/remote-cli.d.ts",
     "dist/src/remote-cli.js",
     "dist/src/remote.d.ts",
+    "dist/src/team-billing.d.ts",
+    "dist/src/team-billing.js",
+    "dist/src/team.d.ts",
+    "dist/src/team.js",
     "dist/src/remote.js",
     "dist/src/solve-graph-affected-validations.d.ts",
     "dist/src/solve-graph-affected-validations.js",
@@ -96,13 +97,16 @@
     "dist/src/workspace.d.ts",
     "dist/src/workspace.js",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "dist/src/verify-change.d.ts",
+    "dist/src/verify-change.js",
+    "dist/src/verify-kit"
   ],
   "publishConfig": {
     "access": "public"
   },
   "scripts": {
-    "build": "tsc -p tsconfig.json",
+    "build": "node scripts/build-verify-kit.mjs && tsc -p tsconfig.json",
     "test": "npm run build && node --test dist/test/*.test.js",
     "eval:context": "npm run build && node scripts/run-context-evals.mjs",
     "eval:context:repository": "npm run build && node --test scripts/context-repository-eval.test.mjs && node scripts/run-context-repository-evals.mjs",
@@ -115,7 +119,8 @@
     "eval:context:agent-matrix": "npm run build && node scripts/generate-agent-eval-matrix.mjs",
     "eval:context:agent-matrix:tier2": "npm run build && node scripts/generate-agent-eval-matrix-tier2.mjs",
     "eval:context:agent-summary": "npm run build && node scripts/render-agent-eval-summary.mjs",
-    "test:context-agent-eval-cli": "npm run build && node --test scripts/context-agent-eval-cli.test.mjs scripts/validate-context-agent-evals.test.mjs scripts/validate-context-agent-evals-tier2.test.mjs scripts/generate-agent-eval-matrix.test.mjs scripts/generate-agent-eval-matrix-tier2.test.mjs scripts/render-agent-eval-summary.test.mjs",
+    "eval:context:agent-pickup": "npm run build && node scripts/summarize-agent-eval-pickup.mjs",
+    "test:context-agent-eval-cli": "npm run build && node --test scripts/context-agent-eval-cli.test.mjs scripts/validate-context-agent-evals.test.mjs scripts/validate-context-agent-evals-tier2.test.mjs scripts/generate-agent-eval-matrix.test.mjs scripts/generate-agent-eval-matrix-tier2.test.mjs scripts/render-agent-eval-summary.test.mjs scripts/summarize-agent-eval-pickup.test.mjs",
     "test:packed": "node scripts/smoke-packed.mjs",
     "test:plugin-roundtrip": "node scripts/smoke-plugin-roundtrip.mjs",
     "test:release-candidate": "node scripts/validate-release-candidate.mjs",

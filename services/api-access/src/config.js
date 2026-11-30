@@ -71,6 +71,35 @@ function mergeGovernanceService(environment) {
   return { mergeGovernanceService: { baseUrl, adminToken, enabled: Boolean(baseUrl && adminToken) } };
 }
 
+function teamContext(environment) {
+  // Team Context Index billing pointers stay optional at parse time,
+  // exactly like the Merge Governance prices and pilot pointers above:
+  // each surface fails closed on its own when its pointer is absent
+  // (checkout without a price ID, seat reads without the MCP pair,
+  // seat sync without the shared secret), never the whole API.
+  const rawBase = typeof environment.TEAM_CONTEXT_MCP_BASE_URL === "string" ? environment.TEAM_CONTEXT_MCP_BASE_URL.trim().replace(/\/+$/, "") : "";
+  return {
+    teamContext: {
+      priceId: environment.STRIPE_TEAM_CONTEXT_PRICE_ID || undefined,
+      syncSecret: environment.TEAM_CONTEXT_SYNC_SECRET || undefined,
+      mcpBaseUrl: rawBase || undefined,
+      mcpBillingToken: environment.TEAM_CONTEXT_MCP_BILLING_TOKEN || undefined,
+    },
+  };
+}
+
+function verificationPilot(environment) {
+  // Verification Pilot pointers stay optional at parse time, exactly
+  // like the Merge Governance prices and the Team Context price
+  // above: an absent price ID leaves only the pilot checkout dark
+  // (503), and an absent table leaves only the pilot record/read
+  // surface dark - never the whole API.
+  return {
+    verificationPilotPriceId: environment.STRIPE_VERIFICATION_PILOT_PRICE_ID || undefined,
+    verificationPilotTable: environment.VERIFICATION_PILOT_TABLE || undefined,
+  };
+}
+
 function customerAccess(environment) {
   const enabled = environment.API_CUSTOMER_ACCOUNTS_ENABLED === "true";
   return { customerAccountsEnabled: enabled, customerAuthTable: enabled ? required(environment, "API_CUSTOMER_AUTH_TABLE") : undefined };
@@ -95,7 +124,16 @@ function customerAccounts(environment) {
 
 function adminCrm(environment) {
   const enabled = environment.API_ADMIN_CRM_ENABLED === "true";
-  return { adminCrmEnabled: enabled, adminCrmTable: enabled ? required(environment, "API_ADMIN_CRM_TABLE") : undefined, adminCrmProfileIndex: environment.API_ADMIN_CRM_PROFILE_INDEX ?? "RecordTypeUpdatedAtIndex" };
+  // Named admin operators (CRS pattern): the allowlist names the
+  // product accounts allowed to sign in to the admin console.
+  // Accounts still authenticate with their own password (+ TOTP
+  // when enabled) against the auth store - this list only decides
+  // WHICH accounts are operators. Comma-separated emails.
+  const adminOperatorEmails = String(environment.API_ADMIN_OPERATOR_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  return { adminCrmEnabled: enabled, adminCrmTable: enabled ? required(environment, "API_ADMIN_CRM_TABLE") : undefined, adminCrmProfileIndex: environment.API_ADMIN_CRM_PROFILE_INDEX ?? "RecordTypeUpdatedAtIndex", adminOperatorEmails };
 }
 
 function supportAutomation(environment) {
@@ -172,6 +210,26 @@ function agentTalkback(environment) {
   return { agentTalkbackEnabled: environment.AGENT_TALKBACK_ENABLED === "true" };
 }
 
+function ciBillCheck(environment) {
+  // The public CI bill check (free read-only doorway, see
+  // ci-bill-check.js) stays dark unless its flag is exactly
+  // "true" - the same fail-closed optional-feature discipline as
+  // the flags above. The flag is also the kill switch: flipping
+  // it off refuses the check route on the next configuration
+  // update or deploy.
+  return { ciBillCheckEnabled: environment.CI_BILL_CHECK_ENABLED === "true" };
+}
+
+function securityScan(environment) {
+  // The public repo security scan (free read-only doorway, see
+  // repo-security-scan.js) stays dark unless its flag is exactly
+  // "true" - the same fail-closed optional-feature discipline as
+  // the flags above. The flag is also the kill switch: flipping
+  // it off refuses the scan route on the next configuration
+  // update or deploy.
+  return { securityScanEnabled: environment.SECURITY_SCAN_ENABLED === "true" };
+}
+
 function agentActions(environment) {
   // The Level 3 agent-actions gate (delegated tokens + the
   // authenticated /agent/actions endpoint, see
@@ -224,7 +282,7 @@ export function parseApiAccessEnvironment(environment = process.env) {
   if (automation.supportAutomationEnabled && !customer.customerAccountsEnabled) throw new Error("Support automation requires customer accounts to be enabled.");
   const siteOrigin = required(environment, "SITE_ORIGIN");
   return {
-    ...shared(environment), ...usage(environment), ...billing(environment), ...customer, ...adminCrm(environment), ...automation, ...githubApp(environment), ...productConnect(environment), ...agUiPilot(environment), ...agentTalkback(environment), ...agentActions(environment), ...agentOps(environment), ...mergeGovernanceService(environment), ...liveCenter(environment),
+    ...shared(environment), ...usage(environment), ...billing(environment), ...customer, ...adminCrm(environment), ...automation, ...githubApp(environment), ...productConnect(environment), ...agUiPilot(environment), ...agentTalkback(environment), ...ciBillCheck(environment), ...securityScan(environment), ...agentActions(environment), ...agentOps(environment), ...mergeGovernanceService(environment), ...teamContext(environment), ...liveCenter(environment), ...verificationPilot(environment),
     adminSecret: required(environment, "API_ACCESS_ADMIN_SECRET", 32), siteOrigin,
     studioAcceptanceOrigin: parseStudioAcceptanceOrigin(environment.STUDIO_ACCEPTANCE_ORIGIN, siteOrigin),
     turnstileSecretKey: environment.API_TURNSTILE_SECRET_KEY || undefined,
