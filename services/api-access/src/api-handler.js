@@ -75,6 +75,8 @@ export function createApiAccessHandler({
   stripeGateway,
   verificationPilotCheckout = null,
   verificationPilot = null,
+  repoFixAuditCheckout = null,
+  repoFixAudit = null,
   botProtection = null,
   githubApp = null,
   productConnectLink = null,
@@ -325,6 +327,23 @@ export function createApiAccessHandler({
         return response(201, await verificationPilotCheckout.createCheckout({ accountId: session.accountId, email: session.email, repo: body.repo, customerId: account?.stripeCustomerId, requestId: body.requestId }));
       }
 
+      // Customer Repo Fix Audit checkout doorway: a one-time $399
+      // charge on SolveLang's own page (see
+      // repo-fix-audit-checkout.js). Behind login exactly like the
+      // pilot doorway: session first (identity from the session,
+      // never the body), then the Turnstile bot check; a failed bot
+      // check refuses the checkout and no PaymentIntent is created.
+      if (method === "POST" && path.endsWith("/customer/repo-fix-audit/checkout")) {
+        if (!repoFixAuditCheckout) throw new ApiAccessError(503, "repo_fix_audit_checkout_disabled", "Repo Fix Audit checkout is not enabled.");
+        const session = await customerSession(event, true);
+        const body = parseJson(event);
+        if (!(await botCheckPasses(event, body, "checkout"))) {
+          throw new ApiAccessError(403, "bot_check_failed", "Bot check failed.");
+        }
+        const account = await service.getSubscriptionAccount(session.accountId);
+        return response(201, await repoFixAuditCheckout.createCheckout({ accountId: session.accountId, email: session.email, repo: body.repo, customerId: account?.stripeCustomerId, requestId: body.requestId }));
+      }
+
       if (method === "POST" && path.endsWith("/stripe/subscriptions/webhook")) {
         if (!subscriptionBillingEnabled) throw new ApiAccessError(503, "subscription_billing_disabled", "API subscription billing is not enabled.");
         const signature = header(event, "stripe-signature");
@@ -334,6 +353,16 @@ export function createApiAccessHandler({
           stripeEvent = stripeGateway.constructWebhookEvent(Buffer.from(bodyText(event), "utf8"), signature);
         } catch {
           throw new ApiAccessError(400, "invalid_webhook_signature", "Invalid webhook.");
+        }
+        // Repo Fix Audit payments are one-time payments too:
+        // branch them to the audit service BEFORE the subscription
+        // lifecycle. The audit write is idempotent on the payment
+        // intent id, so Stripe redelivery is safe.
+        if (stripeEvent?.type === "payment_intent.succeeded"
+          && stripeEvent?.data?.object?.metadata?.solvelang_product === "repo_fix_audit"
+          && repoFixAudit) {
+          const auditResult = await repoFixAudit.processEvent(stripeEvent);
+          return response(200, { received: true, handled: auditResult.handled, duplicate: auditResult.duplicate });
         }
         // Verification Pilot payments are one-time payments, not
         // subscriptions: branch them to the pilot service BEFORE the
@@ -771,6 +800,15 @@ export function createApiAccessHandler({
           customerTotpEnabled,
           subscriptionBillingEnabled,
         });
+      }
+      if (method === "GET" && path.endsWith("/internal/repo-fix-audits")) {
+        if (!repoFixAudit) throw new ApiAccessError(503, "repo_fix_audit_disabled", "Repo Fix Audit records are not enabled.");
+        return response(200, await repoFixAudit.listAudits());
+      }
+      const repoFixAuditMatch = path.match(/\/internal\/repo-fix-audits\/([^/]+)$/);
+      if (method === "GET" && repoFixAuditMatch) {
+        if (!repoFixAudit) throw new ApiAccessError(503, "repo_fix_audit_disabled", "Repo Fix Audit records are not enabled.");
+        return response(200, await repoFixAudit.getAudit(decodeURIComponent(repoFixAuditMatch[1])));
       }
       if (method === "GET" && path.endsWith("/internal/verification-pilots")) {
         if (!verificationPilot) throw new ApiAccessError(503, "verification_pilot_disabled", "Verification Pilot records are not enabled.");
