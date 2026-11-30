@@ -2,6 +2,7 @@
 
 [![mcptry](https://mcptry.com/badge/io.github.saiidz/solvelang)](https://mcptry.com/servers/io.github.saiidz/solvelang)
 [![saiidz/solvelang MCP server](https://glama.ai/mcp/servers/saiidz/solvelang/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.saiidz/solvelang)
+[![MCP Rating](https://mcprating.io/badge/solvelang-mcp-server.svg)](https://mcprating.io/servers/solvelang-mcp-server)
 
 ## Current verification — 2026-11-30
 
