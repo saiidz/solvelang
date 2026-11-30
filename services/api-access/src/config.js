@@ -100,6 +100,17 @@ function verificationPilot(environment) {
   };
 }
 
+function repoFixAudit(environment) {
+  // Repo Fix Audit pointers follow the pilot's optional discipline:
+  // an absent price ID leaves only the audit checkout dark (503),
+  // and an absent table leaves only the audit record/read surface
+  // dark - never the whole API.
+  return {
+    repoFixAuditPriceId: environment.STRIPE_REPO_FIX_AUDIT_PRICE_ID || undefined,
+    repoFixAuditTable: environment.REPO_FIX_AUDIT_TABLE || undefined,
+  };
+}
+
 function customerAccess(environment) {
   const enabled = environment.API_CUSTOMER_ACCOUNTS_ENABLED === "true";
   return { customerAccountsEnabled: enabled, customerAuthTable: enabled ? required(environment, "API_CUSTOMER_AUTH_TABLE") : undefined };
@@ -282,7 +293,7 @@ export function parseApiAccessEnvironment(environment = process.env) {
   if (automation.supportAutomationEnabled && !customer.customerAccountsEnabled) throw new Error("Support automation requires customer accounts to be enabled.");
   const siteOrigin = required(environment, "SITE_ORIGIN");
   return {
-    ...shared(environment), ...usage(environment), ...billing(environment), ...customer, ...adminCrm(environment), ...automation, ...githubApp(environment), ...productConnect(environment), ...agUiPilot(environment), ...agentTalkback(environment), ...ciBillCheck(environment), ...securityScan(environment), ...agentActions(environment), ...agentOps(environment), ...mergeGovernanceService(environment), ...teamContext(environment), ...liveCenter(environment), ...verificationPilot(environment),
+    ...shared(environment), ...usage(environment), ...billing(environment), ...customer, ...adminCrm(environment), ...automation, ...githubApp(environment), ...productConnect(environment), ...agUiPilot(environment), ...agentTalkback(environment), ...ciBillCheck(environment), ...securityScan(environment), ...agentActions(environment), ...agentOps(environment), ...mergeGovernanceService(environment), ...teamContext(environment), ...liveCenter(environment), ...verificationPilot(environment), ...repoFixAudit(environment),
     adminSecret: required(environment, "API_ACCESS_ADMIN_SECRET", 32), siteOrigin,
     studioAcceptanceOrigin: parseStudioAcceptanceOrigin(environment.STUDIO_ACCEPTANCE_ORIGIN, siteOrigin),
     turnstileSecretKey: environment.API_TURNSTILE_SECRET_KEY || undefined,
