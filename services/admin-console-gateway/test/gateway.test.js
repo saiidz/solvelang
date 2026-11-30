@@ -246,3 +246,47 @@ test("template no longer wires any password hash into the gateway function", asy
   const template = await readFile(new URL("../template.yaml", import.meta.url), "utf8");
   assert.doesNotMatch(template, /SOLVELANG_ADMIN_PASSWORD_SCRYPT/);
 });
+
+test("comma allowlist accepts www and apex console origins and echoes the requesting origin", async () => {
+  const application = app({ adminOrigin: "https://www.solve-lang.com,https://solve-lang.com" });
+
+  for (const consoleOrigin of ["https://www.solve-lang.com", "https://solve-lang.com"]) {
+    const login = await application(event("POST", "/session/login", {
+      headers: { origin: consoleOrigin },
+      body: { email: operatorEmail, password },
+    }));
+    assert.equal(login.statusCode, 200);
+    assert.equal(login.headers["access-control-allow-origin"], consoleOrigin);
+    const token = cookieToken(login);
+
+    const session = await application(event("GET", "/session", {
+      headers: { origin: consoleOrigin },
+      cookies: [`${ADMIN_COOKIE}=${token}`],
+    }));
+    assert.equal(session.statusCode, 200);
+    assert.equal(session.headers["access-control-allow-origin"], consoleOrigin);
+
+    const proxied = await application(event("GET", "/customers", {
+      headers: { origin: consoleOrigin },
+      cookies: [`${ADMIN_COOKIE}=${token}`],
+    }));
+    assert.equal(proxied.statusCode, 200);
+    assert.equal(proxied.headers["access-control-allow-origin"], consoleOrigin);
+  }
+
+  const denied = await application(event("POST", "/session/login", {
+    headers: { origin: "https://evil.example" },
+    body: { email: operatorEmail, password },
+  }));
+  assert.equal(denied.statusCode, 403);
+  assert.equal(JSON.parse(denied.body).code, "origin_denied");
+  // A denied origin never gets its own origin reflected back.
+  assert.equal(denied.headers["access-control-allow-origin"], "https://www.solve-lang.com");
+});
+
+test("allowlist rejects non-HTTPS entries at startup", () => {
+  assert.throws(
+    () => app({ adminOrigin: "https://www.solve-lang.com,http://solve-lang.com" }),
+    /Admin origin must use HTTPS/,
+  );
+});
