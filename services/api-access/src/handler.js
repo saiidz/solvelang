@@ -39,6 +39,8 @@ import { createDynamoApiAccessStore } from "./dynamo-store.js";
 import { createEmbeddedSubscriptionCheckoutService } from "./embedded-subscription-checkout.js";
 import { createVerificationPilotCheckoutService, createVerificationPilotService } from "./verification-pilot-checkout.js";
 import { createDynamoVerificationPilotStore } from "./verification-pilot-store.js";
+import { createRepoFixAuditCheckoutService, createRepoFixAuditService } from "./repo-fix-audit-checkout.js";
+import { createDynamoRepoFixAuditStore } from "./repo-fix-audit-store.js";
 import { createElementsSubscriptionCheckoutService } from "./elements-subscription-checkout.js";
 import { createMergeGovernanceCheckoutService } from "./merge-governance-checkout.js";
 import { createTeamContextCheckoutService } from "./team-context-checkout.js";
@@ -333,6 +335,8 @@ let subscriptionManagementApplication;
 let subscriptionManagementService;
 let verificationPilotCheckout;
 let verificationPilot;
+let repoFixAuditCheckout;
+let repoFixAudit;
 if (environment.subscriptionBillingEnabled) {
   const stripe = new Stripe(environment.stripeSecretKey, { apiVersion: "2026-06-24.dahlia" });
   stripeGateway = createStripeSubscriptionGateway(stripe, environment.stripeWebhookSecret);
@@ -360,6 +364,15 @@ if (environment.subscriptionBillingEnabled) {
   verificationPilotCheckout = createVerificationPilotCheckoutService({ stripe, priceId: environment.verificationPilotPriceId });
   if (environment.verificationPilotTable) {
     verificationPilot = createVerificationPilotService({ pilotStore: createDynamoVerificationPilotStore(documentClient, environment.verificationPilotTable) });
+  }
+  // Repo Fix Audit: same construction discipline as the pilot -
+  // the checkout service exists whenever billing is on and fails
+  // closed (503) on its own when the price pointer is absent; the
+  // record service exists only when the audit table pointer is
+  // present.
+  repoFixAuditCheckout = createRepoFixAuditCheckoutService({ stripe, priceId: environment.repoFixAuditPriceId });
+  if (environment.repoFixAuditTable) {
+    repoFixAudit = createRepoFixAuditService({ auditStore: createDynamoRepoFixAuditStore(documentClient, environment.repoFixAuditTable) });
   }
   statusProbes.billing = async () => { await stripe.balance.retrieve(); return true; };
   subscriptionManagementService = createSubscriptionManagementService({ gateway: stripeGateway, apiAccessService: guardedService, priceIds: environment.priceIds, enabled: true });
@@ -462,6 +475,8 @@ const application = createApiAccessHandler({
   stripeGateway,
   verificationPilotCheckout,
   verificationPilot,
+  repoFixAuditCheckout,
+  repoFixAudit,
   botProtection,
   githubApp,
   publicStatusReader: () => publicStatusStore.readSnapshot(),
