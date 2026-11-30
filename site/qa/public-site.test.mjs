@@ -10,6 +10,7 @@ const { parseStatusObservations, fetchStatusObservations } = require("../.studio
 const { capabilityGroups, billingAvailability } = require("../.studio-test-dist/public-site/product-capabilities.js");
 const { LIVE_RUNS, RECEIPT_AUDITS, liveTotals, receiptTotals, combinedTotals } = require("../.studio-test-dist/public-site/verification/demo-data.js");
 const { PILOT_TERMS, PILOT_POST_PILOT_PLANS, PILOT_CHECKOUT_PATH, normalizePilotRepo, buildPilotCheckoutRequest, isPilotCheckoutSuccess } = require("../.studio-test-dist/public-site/verification/pilot/pilot.js");
+const { AUDIT_TERMS, AUDIT_FIX_CLASSES, AUDIT_FINDINGS_ONLY, AUDIT_CHECKOUT_PATH, normalizeAuditRepo, buildAuditCheckoutRequest, isAuditCheckoutSuccess } = require("../.studio-test-dist/public-site/repo-fix-audit/audit.js");
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const now = Date.parse("2026-09-13T21:00:00Z");
 const healthy = { name: "Test", description: "Test fixture, not live evidence", state: "operational", checkedAt: new Date(now - 1000).toISOString(), validForMs: 60_000 };
@@ -1994,6 +1995,74 @@ test("verification pilot page: fixed terms, Payment Element embedded contract, a
   assert.doesNotMatch(checkout, /checkout\.stripe\.com/, "no hosted Checkout redirect remains");
 
   // Standing claims rule: no benchmark percentage figures anywhere on the pilot surface.
+  for (const source of [page, checkout]) {
+    assert.ok(!source.includes("44%"), "no 44% benchmark figure");
+    assert.ok(!source.includes("25%"), "no 25% benchmark figure");
+  }
+});
+
+
+test("repo fix audit page: fixed terms, scope-honest copy, Payment Element embedded contract, and success gate", () => {
+  // The fixed owner-approved audit terms (Nov 30, 2026).
+  assert.equal(AUDIT_TERMS.priceDollars, 399);
+  assert.equal(AUDIT_TERMS.name, "SolveLang Repo Fix Audit");
+  assert.deepEqual([...AUDIT_FIX_CLASSES], ["License headers", "Import organization", "Lint formatting", "Error-message wording"]);
+  assert.deepEqual([...AUDIT_FINDINGS_ONLY], ["Security review", "Dependency and secret scanning", "Code review"]);
+  assert.equal(AUDIT_CHECKOUT_PATH, "/customer/repo-fix-audit/checkout");
+
+  // Request building: the repository is the deliverable, so it is
+  // required and normalized; no email anywhere (identity comes
+  // from the session); turnstile passed only when present;
+  // requestId always carried.
+  assert.deepEqual(buildAuditCheckoutRequest({ repo: "https://github.com/acme/widgets/", turnstileToken: "tok", requestId: "checkout_x" }), { repo: "acme/widgets", turnstileToken: "tok", requestId: "checkout_x" });
+  assert.deepEqual(buildAuditCheckoutRequest({ repo: "acme/widgets", requestId: "checkout_x" }), { repo: "acme/widgets", requestId: "checkout_x" });
+  assert.equal(buildAuditCheckoutRequest({ repo: "", requestId: "checkout_x" }), null);
+  assert.equal(buildAuditCheckoutRequest({ repo: "no-slash", requestId: "checkout_x" }), null);
+  assert.equal(normalizeAuditRepo("acme/widgets.git"), "acme/widgets");
+  assert.equal(normalizeAuditRepo("  "), undefined);
+
+  // The success claim exists only on the payment return URL with a
+  // payment_intent id; this product never had a Checkout Session
+  // shape, so a session_id parameter proves nothing here.
+  assert.equal(isAuditCheckoutSuccess("?checkout=success&payment_intent=pi_123"), true);
+  assert.equal(isAuditCheckoutSuccess("?checkout=success"), false);
+  assert.equal(isAuditCheckoutSuccess("?checkout=success&session_id=cs_test_123"), false);
+  assert.equal(isAuditCheckoutSuccess(""), false);
+
+  // Route + sitemap registration and page copy.
+  const routes = read("app/i18n/routes.ts");
+  assert.ok(routes.includes('segment: "repo-fix-audit"'), "audit route registered for the sitemap");
+  const page = read("app/(english)/repo-fix-audit/page.tsx");
+  assert.ok(page.includes("https://www.solve-lang.com/repo-fix-audit/"), "audit canonical URL");
+  assert.ok(page.includes("What the audit does — and does not do"), "page states the scope section");
+  assert.ok(page.includes("never auto-fixed"), "page states findings-only honesty");
+  assert.ok(page.includes("AUDIT_FIX_CLASSES") && page.includes("AUDIT_FINDINGS_ONLY"), "scope lists render from the constants");
+
+  // The checkout component follows the fixed backend contract: the
+  // Payment Element pattern behind the customer session gate.
+  const checkout = read("app/repo-fix-audit/AuditCheckout.tsx");
+  assert.ok(checkout.includes("stripe.elements("), "Payment Element created from the returned clientSecret");
+  assert.ok(checkout.includes('elements.create("payment"'), "payment element mount");
+  assert.ok(checkout.includes("confirmPayment"), "payment confirmed in place");
+  assert.ok(checkout.includes("clientSecret: result.clientSecret"), "elements use the returned clientSecret");
+  assert.ok(checkout.includes('"/customer/account"'), "session gate loads the signed-in account");
+  assert.ok(checkout.includes('"/account/"'), "signed-out panel links the account sign-in");
+  assert.ok(checkout.includes("Sign in to buy the audit"), "signed-out panel sign-in label");
+  assert.ok(checkout.includes("persistApiCheckoutRequestId"), "checkout request id persisted for idempotent retries");
+  assert.ok(checkout.includes("csrfToken: account.csrfToken"), "checkout POST carries the session CSRF token");
+  assert.ok(checkout.includes("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"), "publishable key from the public env");
+  assert.ok(checkout.includes("normalizeApiBase(process.env.NEXT_PUBLIC_API_ACCESS_BASE_URL)"), "API base via normalizeApiBase");
+  assert.ok(checkout.includes("turnstileToken"), "turnstile token is obtained and passed");
+  assert.ok(checkout.includes("Continue to payment — pay $399"), "full-price presentation preserved");
+  assert.ok(checkout.includes("Buy the audit — $399 today"), "full-price header preserved");
+  assert.ok(checkout.includes("within one business day"), "success panel states the kickoff email timing");
+  assert.ok(checkout.includes("isAuditCheckoutSuccess(window.location.search)"), "no success claim without the return parameters");
+  assert.ok(checkout.includes("reported, never auto-fixed"), "checkout restates the findings-only scope");
+  assert.doesNotMatch(checkout, /createEmbeddedCheckoutPage/, "no embedded Checkout Session mount");
+  assert.doesNotMatch(checkout, /checkout\.stripe\.com/, "no hosted Checkout redirect");
+
+  // Standing claims rule: no benchmark percentage figures anywhere
+  // on the audit surface.
   for (const source of [page, checkout]) {
     assert.ok(!source.includes("44%"), "no 44% benchmark figure");
     assert.ok(!source.includes("25%"), "no 25% benchmark figure");
