@@ -1,5 +1,5 @@
 {
-  "termsVersion": "2026-11-22-v5",
+  "termsVersion": "2026-11-30-v6",
   "operator": "UPCOMINGSOUNDS S.R.L., Str. Nerva Traian nr. 27-33, Birou 6, Scara B, Etaj 1, Sector 3, Bucharest, Romania",
   "supportEmail": "hello@solve-lang.com",
   "terms": [
@@ -7,7 +7,7 @@
       "Acceptance, eligibility, and operator",
       [
         "These Terms of Use (Terms) govern use of SolveLang. By using SolveLang or purchasing a Workflow Preflight report, you agree to these Terms. You must be at least 16 years old and able to enter into a binding agreement, or use the service with permission from a parent, guardian, or authorized organization representative.",
-        "SolveLang is operated by UPCOMINGSOUNDS S.R.L., Romania (Operator). Registered office: Str. Nerva Traian nr. 27-33, Birou 6, Scara B, Etaj 1, Sector 3, Bucharest, Romania. Trade Registry number J2026027621002. Fiscal code (CUI) 54564122. European unique identifier (EUID) ROONRC.J2026027621002. The Operator is not registered for VAT in Romania. Contact the Operator at hello@solve-lang.com or +1 786-420-3128. These Terms are effective as of version 2026-11-22-v5.",
+        "SolveLang is operated by UPCOMINGSOUNDS S.R.L., Romania (Operator). Registered office: Str. Nerva Traian nr. 27-33, Birou 6, Scara B, Etaj 1, Sector 3, Bucharest, Romania. Trade Registry number J2026027621002. Fiscal code (CUI) 54564122. European unique identifier (EUID) ROONRC.J2026027621002. The Operator is not registered for VAT in Romania. Contact the Operator at hello@solve-lang.com or +1 786-420-3128. These Terms are effective as of version 2026-11-30-v6.",
         "These Terms are available in English and Romanian. For consumers in Romania, the Romanian version prevails. The separate Workflow Preflight one-time checkout remains gated pending its own delivery and confirmation checks. Current API subscription availability is described on the API Pricing page."
       ]
     ],
@@ -93,6 +93,17 @@
       [
         "The Operator may suspend or terminate access for fraud, abuse, chargebacks, unlawful activity, or a security risk, giving notice where it is reasonable to do so. You may terminate your subscription at any time as described in the API subscriptions section, and consumers keep their statutory withdrawal and termination rights at all times. This does not limit mandatory consumer rights.",
         "When a contract ends, you may request an export of Your Content that the service holds for you, free of charge, in a commonly used machine-readable format, as described in the Privacy Policy and, for business customers, the Data Processing Addendum."
+      ]
+    ],
+    [
+      "Communications: service notifications and marketing",
+      [
+        "1. Service notifications are part of the service. By holding an account, you agree that the Operator will send you the notifications needed to provide and secure the service: sign-in links, security notices (such as password or two-factor changes), billing and subscription notices, and notices these Terms require (including changes to the Terms and to the service). These messages are not marketing, they do not carry promotional content, and they cannot be switched off while your account is active, because the service cannot be provided safely without them.",
+        "2. Marketing communications — only with a lawful basis. The Operator sends marketing communications (product news, offers and similar messages) only where the law allows: with your prior consent, or — if you are an existing customer — about the Operator's own similar services where the law permits this for existing customers and you have not objected. You are never required to accept marketing as a condition of using the service, and refusing or withdrawing marketing consent never affects your account, your subscription, or your access to support.",
+        "3. Unsubscribing is free, one-click, and immediate. Every marketing message contains a one-click unsubscribe link. Using it is free and requires no sign-in and no explanation. When you unsubscribe or object to marketing, the Operator stops all marketing to that address immediately and in any case within 48 hours, and records the address on a suppression list so the marketing is not resumed. Service notifications under paragraph 1 are unaffected, because they are not marketing.",
+        "4. Everything promotional stops when the account ends. When your account or subscription ends — whether you end it or the Operator terminates it — all marketing communications and all non-essential notifications to you stop automatically. After closure the Operator keeps only: (a) the suppression record described in paragraph 3, kept solely so that you are never marketed to again; (b) records the law requires the Operator to keep (such as invoices and tax records); and (c) where applicable, the confirmation of a withdrawal or similar legal request you have just made. This paragraph does not limit mandatory consumer rights or your data-protection rights, which you keep at all times.",
+        "5. Our records of your agreement. When you create an account, subscribe, or accept these Terms, the Operator records the text and version you were shown, the date and time, and the IP address used, together with the basis on which marketing may be sent to you (your consent, or your status as an existing customer). These records are kept for the life of the account and for three years after it closes, and are used to demonstrate your agreement and to answer questions from regulators and from the providers that deliver our email.",
+        "6. A request about messages you no longer want. If you receive a marketing message from us that you no longer want, we ask you to use the unsubscribe link in the message rather than a spam report: unsubscribing stops our messages to you at once, while a spam report does not unsubscribe you and can prevent our security and billing notices from reaching other customers. This is a request, not a condition: it does not limit any right you have, including your rights to object to marketing, to withdraw consent, to complain to your email provider, to the Romanian data protection authority (ANSPDCP) or another competent authority, or to bring a claim before the courts."
       ]
     ],
     [
