@@ -43,13 +43,15 @@ test("privacy policy carries the Phase 2 trial section, retention row and cookie
   );
   // SS7.3 cookie sentence
   for (const phrase of [
-    "SolveLang uses only the cookies and similar storage that are strictly necessary to deliver and secure the services you request, and we do not use analytics or marketing cookies.",
+    "SolveLang uses cookies and similar storage that are strictly necessary to deliver and secure the services you request.",
+    "We also use Google Tag Manager and Google Analytics (GA4), provided by Google, to understand how this website is used",
     "we also read a small set of device and browser characteristics to create the coded identifier",
     "That check runs only when you claim a trial, and it is used only to prevent trial abuse.",
   ]) {
     assert.ok(privacy.includes(phrase), `cookie sentence phrase: ${phrase}`);
   }
   assert.ok(!privacy.includes("SolveLang currently uses only the cookies"), "old cookie wording replaced");
+  assert.ok(!privacy.includes("we do not use analytics or marketing cookies"), "false no-analytics wording replaced");
 });
 
 test("terms carry the Phase 2 claim sentence and the v5 version in both legal copies", async () => {
