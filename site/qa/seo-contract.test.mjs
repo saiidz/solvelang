@@ -460,3 +460,127 @@ test("money pages carry internal links from the established surfaces (internal-l
   const compared = read("app/(english)/runner-pricing-compared/page.tsx");
   assert.match(compared, /href="\/minutes-cost\/\?utm_source=solve-lang\.com&utm_medium=seo&utm_campaign=pricing-compared"/);
 });
+
+test("commercial batch registers the six verification segments and flips refunds out of the sitemap", () => {
+  const routes = read("app/i18n/routes.ts");
+  assert.match(routes, /segment: "vs\/coderabbit", classification: "english-only-technical", sitemap: true/);
+  assert.match(routes, /segment: "vs\/qodo", classification: "english-only-technical", sitemap: true/);
+  assert.match(routes, /segment: "verify-claude-code-changes", classification: "english-only-technical", sitemap: true/);
+  assert.match(routes, /segment: "verify-cursor-generated-code", classification: "english-only-technical", sitemap: true/);
+  assert.match(routes, /segment: "ai-code-verification", classification: "english-only-technical", sitemap: true/);
+  assert.match(routes, /segment: "github-ai-pr-verification", classification: "english-only-technical", sitemap: true/);
+  assert.match(routes, /segment: "refunds", classification: "localizable-public", sitemap: false/);
+});
+
+test("vs/coderabbit page carries the dated review-vs-verification comparison (commercial batch)", () => {
+  const page = read("app/(english)/vs/coderabbit/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/vs\/coderabbit\/"/);
+  assert.match(page, /CodeRabbit reviews the diff\. SolveLang verifies the change\./);
+  assert.match(page, /from each product\u2019s own published pages, read November 26, 2026/);
+  assert.match(page, /50\+ linters and SAST tools run in sandboxed environments/);
+  assert.match(page, /does not run your test suite, and it tests the PR branch, not the combined tree/);
+  assert.match(page, /\$24\/dev\/mo annual \(Essentials\) \+ \$0\.25\/file overage/);
+  assert.match(page, /No public price yet; free for public repos/);
+  assert.match(page, /Is SolveLang Verification a replacement for CodeRabbit\?/);
+  assert.match(page, /utm_campaign=vs-coderabbit/);
+  assert.match(page, /https:\/\/verify\.solve-lang\.com\/install/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("vs/qodo page carries the dated analysis-vs-execution comparison (commercial batch)", () => {
+  const page = read("app/(english)/vs/qodo/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/vs\/qodo\/"/);
+  assert.match(page, /Qodo analyzes the change\. SolveLang runs it\./);
+  assert.match(page, /Facts below are from each product\u2019s own published pages, read November 26, 2026/);
+  assert.match(page, /labeled \u201cResearch Preview\u201d in its own docs/);
+  assert.match(page, /Credits at \$0\.015\/credit, packs from \$30\/mo, credits expire monthly; no permanent free tier/);
+  assert.match(page, /Does Qodo run my test suite\?/);
+  assert.match(page, /19\.7% unverified, zero false \u201cverified\u201d labels/);
+  assert.match(page, /utm_campaign=vs-qodo/);
+  assert.match(page, /https:\/\/verify\.solve-lang\.com\/install/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("verify-claude-code-changes page carries the agent-PR verification story (commercial batch)", () => {
+  const page = read("app/(english)/verify-claude-code-changes/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/verify-claude-code-changes\/"/);
+  assert.match(page, /Claude Code writes the pull request\. Verify it before it lands\./);
+  assert.match(page, /npx -y --package @solvelang\/mcp-server@0\.5\.0 solvelang-mcp/);
+  assert.match(page, /solvelang_verify_change/);
+  assert.match(page, /13 PRs, 117 findings, 19\.7% unverified, zero false \u201cverified\u201d labels/);
+  assert.match(page, /Can it tell agent PRs from human PRs\?/);
+  assert.match(page, /It verifies every PR the same way; the receipt records the run regardless of author\./);
+  assert.match(page, /utm_campaign=verify-claude-code-changes/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("verify-cursor-generated-code page carries the generated-code verification story (commercial batch)", () => {
+  const page = read("app/(english)/verify-cursor-generated-code/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/verify-cursor-generated-code\/"/);
+  assert.match(page, /Cursor generates the code\. Verify the change, not the confidence\./);
+  assert.match(page, /npx -y --package @solvelang\/mcp-server@0\.5\.0 solvelang-mcp/);
+  assert.match(page, /defective PRs caught 3 of 3, and clean PRs falsely blocked 0 of 5/);
+  assert.match(page, /What if the evidence can\u2019t settle a finding\?/);
+  assert.match(page, /in the public backtest that share was 19\.7%, published rather than hidden/);
+  assert.match(page, /utm_campaign=verify-cursor-generated-code/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("ai-code-verification page carries the canonical definition and published evidence (commercial batch)", () => {
+  const page = read("app/(english)/ai-code-verification/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/ai-code-verification\/"/);
+  assert.match(page, /Don\u2019t merge AI-generated code on trust\./);
+  assert.match(page, /SolveLang verifies AI-generated code changes against the combined repository tree before merging\./);
+  assert.match(page, /SolveLang independently runs checks and classifies findings as verified, failed, or unverified\./);
+  assert.match(page, /SolveLang records verification evidence in an auditable receipt\./);
+  assert.match(page, /117 graded findings; unverified share 19\.7%; false \u201cverified\u201d labels 0; defective PRs caught 3 of 3; clean PRs falsely blocked 0 of 5/);
+  assert.match(page, /href="\/vs\/coderabbit\/"/);
+  assert.match(page, /href="\/vs\/qodo\/"/);
+  assert.match(page, /utm_campaign=ai-code-verification/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("github-ai-pr-verification page carries the GitHub install story (commercial batch)", () => {
+  const page = read("app/(english)/github-ai-pr-verification/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/github-ai-pr-verification\/"/);
+  assert.match(page, /Every GitHub PR, verified against the tree it lands as\./);
+  assert.match(page, /recorded in an auditable receipt on the PR itself/);
+  assert.match(page, /Dismissals are recorded, and later runs show dismissed findings with their grades unchanged\./);
+  assert.match(page, /href="\/verify-claude-code-changes\/"/);
+  assert.match(page, /href="\/verify-cursor-generated-code\/"/);
+  assert.match(page, /utm_campaign=github-ai-pr-verification/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("runner-pricing-compared closing block bridges to AI code verification (commercial batch)", () => {
+  const page = read("app/(english)/runner-pricing-compared/page.tsx");
+  assert.match(page, /The fleet whose rates are compared above is the same fleet that executes SolveLang Verification checks on combined trees/);
+  assert.match(page, /href="\/ai-code-verification\/\?utm_source=solve-lang\.com&utm_medium=seo&utm_campaign=pricing-compared"/);
+  assert.match(page, /read from the provider\u2019s own published pricing page on November 28, 2026/);
+});
+
+test("refunds page is a redirect to the canonical refund policy (commercial batch)", () => {
+  const page = read("app/(english)/refunds/page.tsx");
+  assert.match(page, /title: "SolveLang Refund Policy"/);
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/refund-policy\/"/);
+  assert.match(page, /httpEquiv="refresh" content="0; url=\/refund-policy\/"/);
+  assert.match(page, /Refund policy has moved/);
+  assert.match(page, /href="\/refund-policy\/"/);
+  const redirect = read("app/(english)/refunds/RedirectToRefundPolicy.tsx");
+  assert.match(redirect, /window\.location\.replace\("\/refund-policy\/"\)/);
+});
+
+test("llms.txt carries the commercial verification entries, public-only and truth-labeled (commercial batch)", () => {
+  assert.ok(llms.includes("- [AI code verification](https://www.solve-lang.com/ai-code-verification/): What verification means — combined-tree checks, findings graded verified, failed, or unverified, evidence in an auditable receipt"), "llms AI code verification entry");
+  assert.ok(llms.includes("- [GitHub AI PR verification](https://www.solve-lang.com/github-ai-pr-verification/): Install the GitHub App; every PR gets a check run and a graded receipt, report-only by default"), "llms GitHub AI PR verification entry");
+  assert.ok(llms.includes("- [Verify Claude Code changes](https://www.solve-lang.com/verify-claude-code-changes/): Verification for agent-authored pull requests, plus the published MCP server for agent context"), "llms Claude Code entry");
+  assert.ok(llms.includes("- [Verify Cursor-generated code](https://www.solve-lang.com/verify-cursor-generated-code/): Verification for Cursor-generated pull requests"), "llms Cursor entry");
+  assert.ok(llms.includes("- [SolveLang Verification vs CodeRabbit](https://www.solve-lang.com/vs/coderabbit/): Review vs verification, side by side from each product's own pages"), "llms CodeRabbit entry");
+  assert.ok(llms.includes("- [SolveLang Verification vs Qodo](https://www.solve-lang.com/vs/qodo/): Analysis vs execution, side by side from each product's own pages"), "llms Qodo entry");
+});

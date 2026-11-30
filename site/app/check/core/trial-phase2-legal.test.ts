@@ -43,13 +43,15 @@ test("privacy policy carries the Phase 2 trial section, retention row and cookie
   );
   // SS7.3 cookie sentence
   for (const phrase of [
-    "SolveLang uses only the cookies and similar storage that are strictly necessary to deliver and secure the services you request, and we do not use analytics or marketing cookies.",
+    "SolveLang uses cookies and similar storage that are strictly necessary to deliver and secure the services you request.",
+    "We also use Google Tag Manager and Google Analytics (GA4), provided by Google, to understand how this website is used",
     "we also read a small set of device and browser characteristics to create the coded identifier",
     "That check runs only when you claim a trial, and it is used only to prevent trial abuse.",
   ]) {
     assert.ok(privacy.includes(phrase), `cookie sentence phrase: ${phrase}`);
   }
   assert.ok(!privacy.includes("SolveLang currently uses only the cookies"), "old cookie wording replaced");
+  assert.ok(!privacy.includes("we do not use analytics or marketing cookies"), "false no-analytics wording replaced");
 });
 
 test("terms carry the Phase 2 claim sentence and the v6 version in both legal copies", async () => {
@@ -79,4 +81,25 @@ test("homepage trial line is reconciled with claim activation (SS7.6)", async ()
     "reconciled homepage trial line",
   );
   assert.ok(!landing.includes("added automatically when you connect GitHub"), "old automatic wording gone");
+});
+
+test("cookie policy describes Google Analytics truthfully (GTM wording update)", async () => {
+  const [privacy, cookie] = await Promise.all([
+    source("app/(english)/privacy-policy/page.tsx"),
+    source("app/(english)/cookie-policy/page.tsx"),
+  ]);
+  for (const phrase of [
+    "This website uses Google Tag Manager and Google Analytics (GA4), a web analytics service provided by Google",
+    "Google Analytics sets cookies (for example _ga and _ga_HQ727J1C5B)",
+    "This website does not load advertising pixels, and analytics information is not used for advertising.",
+    "the analytics cookies described above",
+  ]) {
+    assert.ok(cookie.includes(phrase), `cookie policy phrase: ${phrase}`);
+  }
+  assert.ok(
+    !cookie.includes("does not load advertising pixels or third-party web analytics"),
+    "false no-analytics claim removed from cookie policy",
+  );
+  assert.ok(!cookie.includes("does not enable optional tracking"), "false no-tracking claim removed from cookie policy");
+  assert.ok(!privacy.includes("we do not use analytics or marketing cookies"), "false no-analytics claim removed from privacy policy");
 });

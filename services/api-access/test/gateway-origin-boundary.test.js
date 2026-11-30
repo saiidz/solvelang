@@ -18,3 +18,7 @@ test("gateway deploy boundary whitelists the two known console origins", () => {
   assert.match(workflow, /\$ADMIN_ORIGIN" == "https:\/\/www\.solve-lang\.com"/);
   assert.doesNotMatch(workflow, /Private admin origin must be separate from the public site origin/);
 });
+
+test("gateway deploy boundary also accepts the exact www+apex origin pair", () => {
+  assert.match(workflow, /\$ADMIN_ORIGIN" == "https:\/\/www\.solve-lang\.com,https:\/\/solve-lang\.com"/);
+});
