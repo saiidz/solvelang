@@ -485,6 +485,26 @@ test("runner minutes checkout points at the live service by default", () => {
   assert.match(component, /NEXT_PUBLIC_RUNNER_MINUTES_BASE_URL \|\| "https:\/\/runners\.solve-lang\.com"/);
 });
 
+test("runner minutes checkout shows the customer balance in its account panel", () => {
+  const component = read("app/account/runner-minutes-checkout/EmbeddedRunnerMinutesCheckout.tsx");
+  // Owner decision (Nov 29, 2026): customer balances are shown. The
+  // checkout reads the same account view as the account home; the
+  // balances slice of that payload is typed, stored from the read,
+  // and rendered - the page may not silently discard it again.
+  assert.match(component, /balances\?: RunnerMinutesAccountBalances/);
+  assert.match(component, /setMinutesBalances\(minutesAccount\.balances \?\? null\)/);
+  assert.match(component, /minutesBalances\.standard\.minutes/);
+  assert.match(component, /minutesBalances\.highPower\.minutes/);
+  assert.match(component, /minutes left/);
+  // The balance block lives inside the account panel: after the
+  // panel's status row and before the paused line that follows it.
+  const panelAt = component.indexOf('Runner minutes: {minutesStatus === "paused" ? "Paused" : "Active"}');
+  const balanceAt = component.indexOf("{minutesBalances ? (");
+  const pausedLineAt = component.indexOf("{RUNNER_MINUTES_PAUSED_LINE}", panelAt);
+  assert.ok(panelAt !== -1 && balanceAt > panelAt, "balance block sits inside the account panel, after the status row");
+  assert.ok(pausedLineAt !== -1 && balanceAt < pausedLineAt, "balance block precedes the paused line in the panel");
+});
+
 test("runner minutes checkout terms state the GitHub fee is absorbed, never passed through", () => {
   const checkout = read("app/account/runner-minutes-checkout/EmbeddedRunnerMinutesCheckout.tsx");
   // Standing product decision (Nov 13, 2026): if GitHub's announced
