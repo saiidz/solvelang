@@ -443,3 +443,20 @@ test("brand facts and llms.txt list X among the official profiles", () => {
   assert.match(brandFacts, /officialSocialProfiles: \["https:\/\/github\.com\/saiidz\/solvelang", "https:\/\/x\.com\/solve_lang"\]/);
   assert.match(llms, /- \[X \(@solve_lang\)\]\(https:\/\/x\.com\/solve_lang\): /);
 });
+
+test("money pages carry internal links from the established surfaces (internal-linking pass, Nov 30, 2026)", () => {
+  const landing = read("app/components/homepage/LandingPage.tsx");
+  assert.match(landing, /href="\/minutes-cost\//);
+  const apiPricing = read("app/(english)/api-pricing/page.tsx");
+  assert.match(apiPricing, /href="\/minutes-cost\//);
+  assert.match(apiPricing, /href="\/runner-pricing-compared\//);
+  const billCheck = read("app/ci-bill-check/CiBillCheckApp.tsx");
+  assert.match(billCheck, /href="\/minutes-cost\//);
+  assert.match(billCheck, /href="\/reduce-bill\//);
+  const minutesCost = read("app/(english)/minutes-cost/page.tsx");
+  assert.match(minutesCost, /href="\/reduce-bill\/\?utm_source=solve-lang\.com&utm_medium=seo&utm_campaign=minutes-cost"/);
+  const reduceBill = read("app/(english)/reduce-bill/page.tsx");
+  assert.match(reduceBill, /href="\/minutes-cost\/\?utm_source=solve-lang\.com&utm_medium=seo&utm_campaign=reduce-bill"/);
+  const compared = read("app/(english)/runner-pricing-compared/page.tsx");
+  assert.match(compared, /href="\/minutes-cost\/\?utm_source=solve-lang\.com&utm_medium=seo&utm_campaign=pricing-compared"/);
+});
