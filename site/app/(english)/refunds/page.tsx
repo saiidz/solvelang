@@ -1,13 +1,24 @@
-import type { Metadata } from 'next';
+import type { Metadata } from "next";
 import Link from "next/link";
-import { alternatesForRoute } from "../../i18n/seo";
+import RedirectToRefundPolicy from "./RedirectToRefundPolicy";
 
 export const metadata: Metadata = {
-  title: "Refund Access After Payment",
-  description: "Technical access behavior after a SolveLang Workflow Preflight refund.",
-  alternates: alternatesForRoute("refunds"),
+  title: "SolveLang Refund Policy",
+  description: "SolveLang refund terms, eligibility, and consumer information live on the Refund Policy page.",
+  alternates: { canonical: "https://www.solve-lang.com/refund-policy/" },
 };
 
-export default function Page() {
-  return <main className="min-h-screen bg-panel text-ink"><section className="mx-auto max-w-3xl px-6 py-20"><h1 className="text-4xl font-semibold">Refund access after payment</h1><p className="mt-6 leading-7 text-muted">For customer refund terms, eligibility, and consumer information, read the <Link className="font-medium text-accent underline" href="/refund-policy/">SolveLang Refund Policy</Link>.</p><div className="mt-8 space-y-6 leading-7 text-muted"><p>Approved full refunds prevent that payment from receiving or renewing report access. A signed entitlement issued before the refund may remain active until its current expiration, for no more than 15 minutes.</p><p>A partial refund does not revoke report access because the payment has not been fully refunded. Contact us if the partial-refund amount or remaining access is unexpected.</p><p>Duplicate and suspected fraudulent charges are reviewed against Stripe&apos;s payment and refund records, which remain the payment source of truth.</p><p>Include the Stripe receipt email, approximate payment time, and the last four characters of the PaymentIntent ID when contacting <span className="font-medium text-ink">hello@solve-lang.com</span>. Never email workflow JSON, credentials, card numbers, or secrets.</p></div></section></main>;
+export default function RefundsPage() {
+  return (
+    <main className="min-h-screen bg-canvas px-6 py-16 text-ink">
+      <RedirectToRefundPolicy />
+      <meta httpEquiv="refresh" content="0; url=/refund-policy/" />
+      <section className="mx-auto max-w-4xl rounded-3xl border bg-panel p-8 sm:p-12">
+        <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">SolveLang refunds</p>
+        <h1 className="mt-4 text-4xl font-bold tracking-tight">Refund policy has moved</h1>
+        <p className="mt-5 leading-7 text-body">SolveLang refund terms, eligibility, and consumer information now live on the Refund Policy page. You should be redirected automatically.</p>
+        <Link className="mt-8 inline-flex rounded-xl bg-canvas px-5 py-3 font-semibold text-ink hover:bg-panel-alt" href="/refund-policy/">Read the refund policy</Link>
+      </section>
+    </main>
+  );
 }
