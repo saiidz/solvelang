@@ -10,6 +10,7 @@ const { parseStatusObservations, fetchStatusObservations } = require("../.studio
 const { capabilityGroups, billingAvailability } = require("../.studio-test-dist/public-site/product-capabilities.js");
 const { LIVE_RUNS, RECEIPT_AUDITS, liveTotals, receiptTotals, combinedTotals } = require("../.studio-test-dist/public-site/verification/demo-data.js");
 const { PILOT_TERMS, PILOT_POST_PILOT_PLANS, PILOT_CHECKOUT_PATH, normalizePilotRepo, buildPilotCheckoutRequest, isPilotCheckoutSuccess } = require("../.studio-test-dist/public-site/verification/pilot/pilot.js");
+const { AUDIT_TERMS, AUDIT_FIX_CLASSES, AUDIT_FINDINGS_ONLY, AUDIT_CHECKOUT_PATH, normalizeAuditRepo, buildAuditCheckoutRequest, isAuditCheckoutSuccess } = require("../.studio-test-dist/public-site/repo-fix-audit/audit.js");
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const now = Date.parse("2026-09-13T21:00:00Z");
 const healthy = { name: "Test", description: "Test fixture, not live evidence", state: "operational", checkedAt: new Date(now - 1000).toISOString(), validForMs: 60_000 };
@@ -2000,6 +2001,74 @@ test("verification pilot page: fixed terms, Payment Element embedded contract, a
   }
 });
 
+
+test("repo fix audit page: fixed terms, scope-honest copy, Payment Element embedded contract, and success gate", () => {
+  // The fixed owner-approved audit terms (Nov 30, 2026).
+  assert.equal(AUDIT_TERMS.priceDollars, 399);
+  assert.equal(AUDIT_TERMS.name, "SolveLang Repo Fix Audit");
+  assert.deepEqual([...AUDIT_FIX_CLASSES], ["License headers", "Import organization", "Lint formatting", "Error-message wording"]);
+  assert.deepEqual([...AUDIT_FINDINGS_ONLY], ["Security review", "Dependency and secret scanning", "Code review"]);
+  assert.equal(AUDIT_CHECKOUT_PATH, "/customer/repo-fix-audit/checkout");
+
+  // Request building: the repository is the deliverable, so it is
+  // required and normalized; no email anywhere (identity comes
+  // from the session); turnstile passed only when present;
+  // requestId always carried.
+  assert.deepEqual(buildAuditCheckoutRequest({ repo: "https://github.com/acme/widgets/", turnstileToken: "tok", requestId: "checkout_x" }), { repo: "acme/widgets", turnstileToken: "tok", requestId: "checkout_x" });
+  assert.deepEqual(buildAuditCheckoutRequest({ repo: "acme/widgets", requestId: "checkout_x" }), { repo: "acme/widgets", requestId: "checkout_x" });
+  assert.equal(buildAuditCheckoutRequest({ repo: "", requestId: "checkout_x" }), null);
+  assert.equal(buildAuditCheckoutRequest({ repo: "no-slash", requestId: "checkout_x" }), null);
+  assert.equal(normalizeAuditRepo("acme/widgets.git"), "acme/widgets");
+  assert.equal(normalizeAuditRepo("  "), undefined);
+
+  // The success claim exists only on the payment return URL with a
+  // payment_intent id; this product never had a Checkout Session
+  // shape, so a session_id parameter proves nothing here.
+  assert.equal(isAuditCheckoutSuccess("?checkout=success&payment_intent=pi_123"), true);
+  assert.equal(isAuditCheckoutSuccess("?checkout=success"), false);
+  assert.equal(isAuditCheckoutSuccess("?checkout=success&session_id=cs_test_123"), false);
+  assert.equal(isAuditCheckoutSuccess(""), false);
+
+  // Route + sitemap registration and page copy.
+  const routes = read("app/i18n/routes.ts");
+  assert.ok(routes.includes('segment: "repo-fix-audit"'), "audit route registered for the sitemap");
+  const page = read("app/(english)/repo-fix-audit/page.tsx");
+  assert.ok(page.includes("https://www.solve-lang.com/repo-fix-audit/"), "audit canonical URL");
+  assert.ok(page.includes("What the audit does — and does not do"), "page states the scope section");
+  assert.ok(page.includes("never auto-fixed"), "page states findings-only honesty");
+  assert.ok(page.includes("AUDIT_FIX_CLASSES") && page.includes("AUDIT_FINDINGS_ONLY"), "scope lists render from the constants");
+
+  // The checkout component follows the fixed backend contract: the
+  // Payment Element pattern behind the customer session gate.
+  const checkout = read("app/repo-fix-audit/AuditCheckout.tsx");
+  assert.ok(checkout.includes("stripe.elements("), "Payment Element created from the returned clientSecret");
+  assert.ok(checkout.includes('elements.create("payment"'), "payment element mount");
+  assert.ok(checkout.includes("confirmPayment"), "payment confirmed in place");
+  assert.ok(checkout.includes("clientSecret: result.clientSecret"), "elements use the returned clientSecret");
+  assert.ok(checkout.includes('"/customer/account"'), "session gate loads the signed-in account");
+  assert.ok(checkout.includes('"/account/"'), "signed-out panel links the account sign-in");
+  assert.ok(checkout.includes("Sign in to buy the audit"), "signed-out panel sign-in label");
+  assert.ok(checkout.includes("persistApiCheckoutRequestId"), "checkout request id persisted for idempotent retries");
+  assert.ok(checkout.includes("csrfToken: account.csrfToken"), "checkout POST carries the session CSRF token");
+  assert.ok(checkout.includes("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"), "publishable key from the public env");
+  assert.ok(checkout.includes("normalizeApiBase(process.env.NEXT_PUBLIC_API_ACCESS_BASE_URL)"), "API base via normalizeApiBase");
+  assert.ok(checkout.includes("turnstileToken"), "turnstile token is obtained and passed");
+  assert.ok(checkout.includes("Continue to payment — pay $399"), "full-price presentation preserved");
+  assert.ok(checkout.includes("Buy the audit — $399 today"), "full-price header preserved");
+  assert.ok(checkout.includes("within one business day"), "success panel states the kickoff email timing");
+  assert.ok(checkout.includes("isAuditCheckoutSuccess(window.location.search)"), "no success claim without the return parameters");
+  assert.ok(checkout.includes("reported, never auto-fixed"), "checkout restates the findings-only scope");
+  assert.doesNotMatch(checkout, /createEmbeddedCheckoutPage/, "no embedded Checkout Session mount");
+  assert.doesNotMatch(checkout, /checkout\.stripe\.com/, "no hosted Checkout redirect");
+
+  // Standing claims rule: no benchmark percentage figures anywhere
+  // on the audit surface.
+  for (const source of [page, checkout]) {
+    assert.ok(!source.includes("44%"), "no 44% benchmark figure");
+    assert.ok(!source.includes("25%"), "no 25% benchmark figure");
+  }
+});
+
 test("verification proof dataset: the published numbers are the recorded numbers", () => {
   const live = liveTotals();
   assert.equal(LIVE_RUNS.length, 8);
@@ -2037,4 +2106,32 @@ test("verification proof dataset: the published numbers are the recorded numbers
   assert.ok(methodology.includes("Missing evidence is never guessed into a verdict."), "methodology states the unverified rule");
   assert.ok(methodology.includes("missing evidence is not evidence"), "methodology states the backtest evidence rule");
   assert.ok(methodology.includes("are excluded"), "methodology states the proof-set exclusions");
+});
+
+test("MCP server card is published under .well-known in both standard locations", () => {
+  const cardPaths = ["public/.well-known/mcp.json", "public/.well-known/mcp/server-card.json"];
+  const cards = cardPaths.map((path) => JSON.parse(read(path)));
+  assert.deepEqual(cards[1], cards[0]);
+  const card = cards[0];
+  assert.equal(card.serverInfo.name, "solvelang");
+  assert.equal(card.serverInfo.version, "0.5.0");
+  assert.equal(card.protocolVersion, "2025-06-18");
+  assert.equal(card.transport.type, "streamable-http");
+  assert.equal(card.transport.endpoint, "https://mcp.solve-lang.com/mcp");
+  assert.equal(card.capabilities.tools.listChanged, true);
+  assert.equal(card.authentication.required, true);
+});
+
+test("commercial batch: proof hero, homepage verification CTA (public-site)", () => {
+  const proofPage = read("app/(english)/verification/proof/page.tsx");
+  assert.ok(proofPage.includes("Don’t merge AI-generated code on trust."), "proof page H1 carries the trust headline");
+  assert.ok(proofPage.includes("Graded in the open, unverified share and all."), "proof page standfirst keeps the graded-in-the-open line");
+  assert.ok(proofPage.includes('href="https://verify.solve-lang.com/install"'), "proof page CTA links the install");
+  assert.ok(proofPage.includes("Verify your repository free"), "proof page CTA label");
+  assert.ok(proofPage.includes('href="/vs/coderabbit/"'), "proof page links the CodeRabbit comparison");
+  assert.ok(proofPage.includes('href="/vs/qodo/"'), "proof page links the Qodo comparison");
+  const landing = read("app/components/homepage/LandingPage.tsx");
+  assert.ok(landing.includes('href="https://verify.solve-lang.com/install"'), "homepage card 07 links the install with the absolute URL");
+  assert.ok(landing.includes("Verify your repository free"), "homepage card 07 audit CTA label");
+  assert.ok(!landing.includes('href="/install"'), "no site-relative install path anywhere on the homepage");
 });
