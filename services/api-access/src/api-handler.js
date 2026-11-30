@@ -155,8 +155,8 @@ export function createApiAccessHandler({
   }
 
   // Bot gate for the public, session-establishing routes (magic-link and
-  // password sign-in) and, with its own expected action, the public
-  // Verification Pilot checkout. The honeypot and timing checks always apply;
+  // password sign-in) and, with its own expected action, the customer
+  // Verification Pilot checkout (which checks the session first). The honeypot and timing checks always apply;
   // Turnstile applies when a verifier is configured (botProtection). A
   // failed check must be indistinguishable from success to the caller: no
   // email is sent, no record is created, and the response stays neutral —
@@ -306,20 +306,23 @@ export function createApiAccessHandler({
         return response(outcome.statusCode, outcome.body);
       }
 
-      // Public Verification Pilot checkout doorway: a one-time
+      // Customer Verification Pilot checkout doorway: a one-time
       // $450 deposit on SolveLang's own page (see
-      // verification-pilot-checkout.js). Public like the other
-      // /public POSTs and guarded by the same botCheckPasses
-      // Turnstile helper with the pilot widget's "checkout" action;
-      // a failed bot check refuses the checkout
-      // and no Stripe session is created.
-      if (method === "POST" && path.endsWith("/public/verification-pilot/checkout")) {
+      // verification-pilot-checkout.js). Behind login like the other
+      // /customer routes: the session is checked FIRST (identity
+      // comes from the session, never the body), then the same
+      // botCheckPasses Turnstile helper runs with the pilot widget's
+      // "checkout" action; a failed bot check refuses the checkout
+      // and no Stripe PaymentIntent is created.
+      if (method === "POST" && path.endsWith("/customer/verification-pilot/checkout")) {
         if (!verificationPilotCheckout) throw new ApiAccessError(503, "verification_pilot_checkout_disabled", "Verification Pilot checkout is not enabled.");
+        const session = await customerSession(event, true);
         const body = parseJson(event);
         if (!(await botCheckPasses(event, body, "checkout"))) {
           throw new ApiAccessError(403, "bot_check_failed", "Bot check failed.");
         }
-        return response(201, await verificationPilotCheckout.createCheckout({ email: body.email, repo: body.repo }));
+        const account = await service.getSubscriptionAccount(session.accountId);
+        return response(201, await verificationPilotCheckout.createCheckout({ accountId: session.accountId, email: session.email, repo: body.repo, customerId: account?.stripeCustomerId, requestId: body.requestId }));
       }
 
       if (method === "POST" && path.endsWith("/stripe/subscriptions/webhook")) {
@@ -332,11 +335,17 @@ export function createApiAccessHandler({
         } catch {
           throw new ApiAccessError(400, "invalid_webhook_signature", "Invalid webhook.");
         }
-        // Verification Pilot sessions are one-time payments, not
+        // Verification Pilot payments are one-time payments, not
         // subscriptions: branch them to the pilot service BEFORE the
         // subscription lifecycle (which also skips them cleanly).
-        // The pilot write is idempotent on the session id, so Stripe
-        // redelivery is safe.
+        // The pilot write is idempotent on the payment/session id, so
+        // Stripe redelivery is safe.
+        if (stripeEvent?.type === "payment_intent.succeeded"
+          && stripeEvent?.data?.object?.metadata?.solvelang_product === "verification_pilot"
+          && verificationPilot) {
+          const pilotResult = await verificationPilot.processEvent(stripeEvent);
+          return response(200, { received: true, handled: pilotResult.handled, duplicate: pilotResult.duplicate });
+        }
         if (stripeEvent?.type === "checkout.session.completed"
           && stripeEvent?.data?.object?.metadata?.solvelang_product === "verification_pilot"
           && verificationPilot) {

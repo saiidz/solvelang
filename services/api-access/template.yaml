@@ -1024,7 +1024,7 @@ Resources:
           Type: HttpApi
           Properties:
             ApiId: !Ref ApiAccessHttpApi
-            Path: /public/verification-pilot/checkout
+            Path: /customer/verification-pilot/checkout
             Method: POST
         VerificationPilotsList:
           Type: HttpApi

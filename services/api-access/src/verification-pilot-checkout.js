@@ -28,7 +28,7 @@ function logPilotFailure(logger, error) {
   try {
     const record = {
       type: "stripe_checkout_error",
-      operation: "verification_pilot_checkout_session_create",
+      operation: "verification_pilot_payment_intent_create",
       stripeType: STRIPE_ERROR_TYPES.has(error?.type) ? error.type : "unknown",
     };
     if (STRIPE_ERROR_CODES.has(error?.code)) record.stripeCode = error.code;
@@ -70,10 +70,36 @@ function cleanRepo(value) {
   return repo;
 }
 
-function pilotMetadata({ email, repo }) {
+function cleanAccountId(value) {
+  const accountId = cleanText(value, "Pilot account ID", 200);
+  if (!/^[A-Za-z0-9_.:-]+$/.test(accountId)) {
+    throw new ApiAccessError(400, "invalid_verification_pilot_checkout", "Pilot account ID is invalid.");
+  }
+  return accountId;
+}
+
+function cleanRequestId(value) {
+  if (value === undefined || value === null || value === "") return undefined;
+  const requestId = cleanText(value, "Pilot checkout request ID", 200);
+  if (!/^[A-Za-z0-9_.:-]+$/.test(requestId)) {
+    throw new ApiAccessError(400, "invalid_verification_pilot_checkout", "Pilot checkout request ID is invalid.");
+  }
+  return requestId;
+}
+
+function cleanCustomerId(value) {
+  if (value === undefined || value === null || value === "") return undefined;
+  if (typeof value !== "string" || !/^cus_[A-Za-z0-9]+$/.test(value)) {
+    throw new ApiAccessError(400, "invalid_verification_pilot_checkout", "Pilot customer ID is invalid.");
+  }
+  return value;
+}
+
+function pilotMetadata({ email, repo, accountId }) {
   return {
     solvelang_product: VERIFICATION_PILOT_PRODUCT,
     pilot_email: email,
+    pilot_account_id: accountId,
     ...(repo ? { pilot_repo: repo } : {}),
     pilot_total_cents: String(VERIFICATION_PILOT_TOTAL_CENTS),
     pilot_deposit_cents: String(VERIFICATION_PILOT_DEPOSIT_CENTS),
@@ -82,15 +108,17 @@ function pilotMetadata({ email, repo }) {
   };
 }
 
-// The Stripe calls live in this service (prices.retrieve +
-// checkout.sessions.create) rather than in stripe-subscriptions.js:
-// that gateway is the subscription gateway, and a one-time pilot
-// payment is not a subscription shape.
-export function createVerificationPilotCheckoutService({ stripe, priceId, siteOrigin, logger = console }) {
-  if (!stripe?.prices?.retrieve || !stripe?.checkout?.sessions?.create) {
+// The Stripe call lives in this service (paymentIntents.create)
+// rather than in stripe-subscriptions.js: that gateway is the
+// subscription gateway, and a one-time pilot payment is not a
+// subscription shape. The pilot now follows the same Payment Element
+// pattern as every other SolveLang checkout: a session-gated route
+// creates a PaymentIntent for the $450 deposit and the site mounts
+// Stripe's Payment Element with its client secret.
+export function createVerificationPilotCheckoutService({ stripe, priceId, logger = console }) {
+  if (!stripe?.paymentIntents?.create) {
     throw new Error("Stripe client is required.");
   }
-  if (typeof siteOrigin !== "string" || !/^https:\/\//.test(siteOrigin)) throw new Error("HTTPS site origin is required.");
   // Optional-config discipline (see config.js): an absent or malformed
   // price pointer leaves only this checkout dark (503), never the API.
   const configuredPriceId = typeof priceId === "string" && /^price_[A-Za-z0-9]+$/.test(priceId) ? priceId : undefined;
@@ -100,54 +128,31 @@ export function createVerificationPilotCheckoutService({ stripe, priceId, siteOr
       if (!configuredPriceId) {
         throw new ApiAccessError(503, "verification_pilot_checkout_disabled", "Verification Pilot checkout is not enabled.");
       }
+      const accountId = cleanAccountId(input?.accountId);
       const email = cleanEmail(input?.email);
       const repo = cleanRepo(input?.repo);
-      const metadata = pilotMetadata({ email, repo });
+      const customerId = cleanCustomerId(input?.customerId);
+      const requestId = cleanRequestId(input?.requestId);
+      const metadata = pilotMetadata({ email, repo, accountId });
 
-      // The deposit line item is price_data against the product that
-      // owns the configured $900 pilot price: the configured price is
-      // the catalog anchor (its product carries the
-      // solvelang_product=verification_pilot marker), while the
-      // amount actually charged now is the $450 deposit.
-      let price;
+      let paymentIntent;
       try {
-        price = await stripe.prices.retrieve(configuredPriceId);
-      } catch (error) {
-        logPilotFailure(logger, error);
-        throw error;
-      }
-      const productId = typeof price?.product === "string" ? price.product : price?.product?.id;
-      if (typeof productId !== "string" || !/^prod_[A-Za-z0-9]+$/.test(productId)) {
-        throw new ApiAccessError(503, "verification_pilot_price_unavailable", "Verification Pilot pricing is not configured.");
-      }
-
-      let session;
-      try {
-        session = await stripe.checkout.sessions.create({
-          mode: "payment",
-          ui_mode: "embedded_page",
-          redirect_on_completion: "if_required",
-          customer_email: email,
-          line_items: [{
-            price_data: {
-              currency: "usd",
-              unit_amount: VERIFICATION_PILOT_DEPOSIT_CENTS,
-              product: productId,
-            },
-            quantity: 1,
-          }],
-          payment_intent_data: { metadata },
+        paymentIntent = await stripe.paymentIntents.create({
+          amount: VERIFICATION_PILOT_DEPOSIT_CENTS,
+          currency: "usd",
           metadata,
-          return_url: `${siteOrigin}/verification/pilot/?checkout=success&session_id={CHECKOUT_SESSION_ID}`,
-        });
+          receipt_email: email,
+          automatic_payment_methods: { enabled: true },
+          ...(customerId ? { customer: customerId } : {}),
+        }, requestId ? { idempotencyKey: `verification-pilot-${accountId}-${requestId}` } : undefined);
       } catch (error) {
         logPilotFailure(logger, error);
         throw error;
       }
-      if (!session?.id || typeof session.client_secret !== "string" || !session.client_secret) {
+      if (!paymentIntent?.id || typeof paymentIntent.client_secret !== "string" || !paymentIntent.client_secret) {
         throw new ApiAccessError(502, "stripe_checkout_unavailable", "Verification Pilot checkout is temporarily unavailable.");
       }
-      return { sessionId: session.id, clientSecret: session.client_secret };
+      return { paymentIntentId: paymentIntent.id, clientSecret: paymentIntent.client_secret };
     },
   };
 }
@@ -158,11 +163,11 @@ function objectId(value) {
   return null;
 }
 
-// Webhook + operator-read side of the pilot. The checkout.session
-// branch lives here (not in subscriptions.js) because a pilot is a
-// one-time payment, not a subscription: the subscription lifecycle
-// acknowledges and skips these events, and this service is the only
-// writer of pilot records.
+// Webhook + operator-read side of the pilot. The payment_intent and
+// checkout.session branches live here (not in subscriptions.js)
+// because a pilot is a one-time payment, not a subscription: the
+// subscription lifecycle acknowledges and skips these events, and
+// this service is the only writer of pilot records.
 export function createVerificationPilotService({ pilotStore, now = Date.now }) {
   if (!pilotStore
     || typeof pilotStore.putPilotIfAbsent !== "function"
@@ -172,8 +177,55 @@ export function createVerificationPilotService({ pilotStore, now = Date.now }) {
   }
   if (typeof now !== "function") throw new Error("Verification pilot clock is required.");
 
+  function buildPilotRecord({ pilotId, email, accountId, repo, stripeCustomerId, stripePaymentIntentId, stripeCheckoutSessionId }) {
+    const timestamp = new Date(now()).toISOString();
+    return {
+      pilotId,
+      email,
+      accountId: accountId ?? null,
+      repo: repo ?? null,
+      status: "deposit_paid",
+      depositPaidCents: VERIFICATION_PILOT_DEPOSIT_CENTS,
+      totalCents: VERIFICATION_PILOT_TOTAL_CENTS,
+      balanceDueCents: VERIFICATION_PILOT_BALANCE_DUE_CENTS,
+      creditOnConversionCents: VERIFICATION_PILOT_CREDIT_ON_CONVERSION_CENTS,
+      stripeCustomerId: stripeCustomerId ?? null,
+      stripePaymentIntentId: stripePaymentIntentId ?? null,
+      stripeCheckoutSessionId: stripeCheckoutSessionId ?? null,
+      balancePaidCents: 0,
+      converted: false,
+      createdAt: timestamp,
+      updatedAt: timestamp,
+    };
+  }
+
   return {
     async processEvent(event) {
+      if (event?.type === "payment_intent.succeeded") {
+        const paymentIntent = event?.data?.object;
+        const metadata = paymentIntent?.metadata ?? {};
+        if (metadata.solvelang_product !== VERIFICATION_PILOT_PRODUCT) return { handled: false, duplicate: false };
+        if (paymentIntent.status !== "succeeded" || paymentIntent.amount_received !== VERIFICATION_PILOT_DEPOSIT_CENTS) {
+          return { handled: false, duplicate: false, ignored: "verification-pilot-unpaid" };
+        }
+        const paymentIntentId = objectId(paymentIntent.id ?? paymentIntent);
+        if (!paymentIntentId) throw new ApiAccessError(400, "invalid_verification_pilot_event", "Verification Pilot event is invalid.");
+        const email = typeof metadata.pilot_email === "string" && metadata.pilot_email
+          ? metadata.pilot_email
+          : (typeof paymentIntent.receipt_email === "string" ? paymentIntent.receipt_email : null);
+        if (!email) throw new ApiAccessError(400, "invalid_verification_pilot_event", "Verification Pilot event is invalid.");
+        const record = buildPilotRecord({
+          pilotId: paymentIntentId,
+          email,
+          accountId: typeof metadata.pilot_account_id === "string" && metadata.pilot_account_id ? metadata.pilot_account_id : null,
+          repo: typeof metadata.pilot_repo === "string" && metadata.pilot_repo ? metadata.pilot_repo : null,
+          stripeCustomerId: objectId(paymentIntent.customer),
+          stripePaymentIntentId: paymentIntentId,
+          stripeCheckoutSessionId: null,
+        });
+        const outcome = await pilotStore.putPilotIfAbsent(record);
+        return { handled: true, duplicate: outcome === "duplicate" };
+      }
       if (event?.type !== "checkout.session.completed") return { handled: false, duplicate: false };
       const session = event?.data?.object;
       const metadata = session?.metadata ?? {};
@@ -185,24 +237,15 @@ export function createVerificationPilotService({ pilotStore, now = Date.now }) {
         ? metadata.pilot_email
         : (typeof session.customer_email === "string" ? session.customer_email : null);
       if (!email) throw new ApiAccessError(400, "invalid_verification_pilot_event", "Verification Pilot event is invalid.");
-      const timestamp = new Date(now()).toISOString();
-      const record = {
+      const record = buildPilotRecord({
         pilotId: sessionId,
         email,
+        accountId: typeof metadata.pilot_account_id === "string" && metadata.pilot_account_id ? metadata.pilot_account_id : null,
         repo: typeof metadata.pilot_repo === "string" && metadata.pilot_repo ? metadata.pilot_repo : null,
-        status: "deposit_paid",
-        depositPaidCents: VERIFICATION_PILOT_DEPOSIT_CENTS,
-        totalCents: VERIFICATION_PILOT_TOTAL_CENTS,
-        balanceDueCents: VERIFICATION_PILOT_BALANCE_DUE_CENTS,
-        creditOnConversionCents: VERIFICATION_PILOT_CREDIT_ON_CONVERSION_CENTS,
         stripeCustomerId: objectId(session.customer),
         stripePaymentIntentId: objectId(session.payment_intent),
         stripeCheckoutSessionId: sessionId,
-        balancePaidCents: 0,
-        converted: false,
-        createdAt: timestamp,
-        updatedAt: timestamp,
-      };
+      });
       const outcome = await pilotStore.putPilotIfAbsent(record);
       return { handled: true, duplicate: outcome === "duplicate" };
     },
