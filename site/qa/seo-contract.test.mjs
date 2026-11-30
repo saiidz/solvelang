@@ -557,3 +557,10 @@ test("github-ai-pr-verification page carries the GitHub install story (commercia
   assert.doesNotMatch(page, /\$100|\$200|\$400/);
   assert.doesNotMatch(page, /44%|25%/);
 });
+
+test("runner-pricing-compared closing block bridges to AI code verification (commercial batch)", () => {
+  const page = read("app/(english)/runner-pricing-compared/page.tsx");
+  assert.match(page, /The fleet whose rates are compared above is the same fleet that executes SolveLang Verification checks on combined trees/);
+  assert.match(page, /href="\/ai-code-verification\/\?utm_source=solve-lang\.com&utm_medium=seo&utm_campaign=pricing-compared"/);
+  assert.match(page, /read from the provider\u2019s own published pricing page on November 28, 2026/);
+});
