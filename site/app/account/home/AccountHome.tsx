@@ -281,6 +281,7 @@ export function AccountHome() {
             </Link>
           </section>
         </div>
+        <p className="mx-auto mt-6 max-w-5xl text-sm leading-6 text-slate-400">By creating an account you agree to the Terms of Use and the Privacy Policy. We will send you the service notifications described in the Terms, and — where the Terms allow it — marketing messages about SolveLang, which you can stop at any time with one click.</p>
         {error ? (
           <div className="mx-auto mt-6 max-w-5xl">
             <p className="rounded-xl bg-red-400/10 p-4 text-sm text-red-200">{error}</p>
