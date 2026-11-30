@@ -43,7 +43,7 @@ test("Romanian legal drafts live only in the canonical locale architecture", asy
   ]);
   assert.equal(existsSync(path.join(siteRoot, "app/ro")), true);
   assert.match(localizedPage, /RomanianLegalDraft/);
-  assert.match(romanianLegal, /2026-10-27-v4/);
+  assert.match(romanianLegal, /2026-11-30-v5/);
   assert.match(romanianLegal, /UPCOMINGSOUNDS S\.R\.L\./);
   assert.match(romanianLegal, /confirmată pe suport durabil/);
   assert.match(locales, /code: "ro"[^\n]*\.\.\.draft/);
