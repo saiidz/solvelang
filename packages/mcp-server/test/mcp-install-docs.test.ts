@@ -4,10 +4,10 @@ import { readFile } from "node:fs/promises";
 import test from "node:test";
 import { fileURLToPath } from "node:url";
 
-// Step 1 G1/G5 + G2 (QA), re-pinned for 0.4.0: pin the published-install
+// Step 1 G1/G5 + G2 (QA), re-pinned for 0.5.0: pin the published-install
 // wording in the package README (also the npm package page) and the
-// Codex/Claude integration doc. The 0.4.0 package ships a single executable,
-// so the bare `npx --yes @solvelang/mcp-server@0.4.0` form works; the stale
+// Codex/Claude integration doc. The 0.5.0 package ships a single executable,
+// so the bare `npx --yes @solvelang/mcp-server@0.5.0` form works; the stale
 // 0.3.0 --package form must not return, and the internal "#920" references
 // must stay out.
 
@@ -19,7 +19,7 @@ function resolveFromHere(...urls: string[]): URL {
   return new URL(urls[0], import.meta.url);
 }
 
-const WORKING = "npx --yes @solvelang/mcp-server@0.4.0";
+const WORKING = "npx --yes @solvelang/mcp-server@0.5.0";
 const STALE = "npx -y --package @solvelang/mcp-server@0.3.0 solvelang-mcp";
 
 test("package README carries the working install command and the single-executable note", async () => {
@@ -58,7 +58,7 @@ test("Codex/Claude integration doc carries the working forms and the cleaned sen
     "utf8",
   );
   assert.ok(
-    doc.includes('args = ["-y", "@solvelang/mcp-server@0.4.0"]'),
+    doc.includes('args = ["-y", "@solvelang/mcp-server@0.5.0"]'),
     "doc states the working Codex TOML args",
   );
   assert.ok(
