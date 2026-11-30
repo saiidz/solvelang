@@ -564,3 +564,23 @@ test("runner-pricing-compared closing block bridges to AI code verification (com
   assert.match(page, /href="\/ai-code-verification\/\?utm_source=solve-lang\.com&utm_medium=seo&utm_campaign=pricing-compared"/);
   assert.match(page, /read from the provider\u2019s own published pricing page on November 28, 2026/);
 });
+
+test("refunds page is a redirect to the canonical refund policy (commercial batch)", () => {
+  const page = read("app/(english)/refunds/page.tsx");
+  assert.match(page, /title: "SolveLang Refund Policy"/);
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/refund-policy\/"/);
+  assert.match(page, /httpEquiv="refresh" content="0; url=\/refund-policy\/"/);
+  assert.match(page, /Refund policy has moved/);
+  assert.match(page, /href="\/refund-policy\/"/);
+  const redirect = read("app/(english)/refunds/RedirectToRefundPolicy.tsx");
+  assert.match(redirect, /window\.location\.replace\("\/refund-policy\/"\)/);
+});
+
+test("llms.txt carries the commercial verification entries, public-only and truth-labeled (commercial batch)", () => {
+  assert.ok(llms.includes("- [AI code verification](https://www.solve-lang.com/ai-code-verification/): What verification means — combined-tree checks, findings graded verified, failed, or unverified, evidence in an auditable receipt"), "llms AI code verification entry");
+  assert.ok(llms.includes("- [GitHub AI PR verification](https://www.solve-lang.com/github-ai-pr-verification/): Install the GitHub App; every PR gets a check run and a graded receipt, report-only by default"), "llms GitHub AI PR verification entry");
+  assert.ok(llms.includes("- [Verify Claude Code changes](https://www.solve-lang.com/verify-claude-code-changes/): Verification for agent-authored pull requests, plus the published MCP server for agent context"), "llms Claude Code entry");
+  assert.ok(llms.includes("- [Verify Cursor-generated code](https://www.solve-lang.com/verify-cursor-generated-code/): Verification for Cursor-generated pull requests"), "llms Cursor entry");
+  assert.ok(llms.includes("- [SolveLang Verification vs CodeRabbit](https://www.solve-lang.com/vs/coderabbit/): Review vs verification, side by side from each product's own pages"), "llms CodeRabbit entry");
+  assert.ok(llms.includes("- [SolveLang Verification vs Qodo](https://www.solve-lang.com/vs/qodo/): Analysis vs execution, side by side from each product's own pages"), "llms Qodo entry");
+});
