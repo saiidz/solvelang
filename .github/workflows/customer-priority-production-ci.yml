@@ -16,8 +16,6 @@ on:
       - 'site/app/(english)/account/priority/**'
       - '.github/workflows/customer-priority-production-ci.yml'
       - '.github/workflows/preflight-production-customer-priority.yml'
-      - 'docs/product/customer-priority-production-foundation.md'
-      - 'docs/product/customer-priority-upload-and-ui.md'
   push:
     branches: [main]
     paths:
@@ -34,8 +32,6 @@ on:
       - 'site/app/(english)/account/priority/**'
       - '.github/workflows/customer-priority-production-ci.yml'
       - '.github/workflows/preflight-production-customer-priority.yml'
-      - 'docs/product/customer-priority-production-foundation.md'
-      - 'docs/product/customer-priority-upload-and-ui.md'
 
 permissions:
   contents: read
