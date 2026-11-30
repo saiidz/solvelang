@@ -1355,6 +1355,18 @@ test("runner minutes admin page exists, is noindexed, and carries the owner cont
   // status in plain words, with the account id labeled, never raw.
   assert.match(panel, /ADMIN_ACCOUNTS_PATH/);
   assert.match(panel, /Account ID:/);
+  // Every tenant is NAMED on the dash: the card heading is the
+  // account label and the raw tenant id sits beneath it, never the
+  // generic heading with the id as the only identifier.
+  const core = read("app/account/core/runner-minutes-admin.ts");
+  assert.match(core, /label: string;/);
+  assert.match(core, /label: asText\(account\.label\) \|\| tenantId/);
+  assert.match(panel, /<h2 className="text-2xl font-bold">\{account\.label\}<\/h2>/);
+  assert.doesNotMatch(panel, />Minutes account</);
+  assert.ok(
+    panel.indexOf("{account.label}") < panel.indexOf("Account ID:"),
+    "the label heading renders above the tenant id line",
+  );
   assert.match(panel, /Standard minutes/);
   assert.match(panel, /High-power minutes/);
   assert.match(panel, /Paused/);
