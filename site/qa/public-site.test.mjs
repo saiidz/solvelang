@@ -451,8 +451,8 @@ test("process solution and services carry the approved Live status line verbatim
   assert.doesNotMatch(sv, /Pilot status:|is in pilot/);
   assert.ok(sv.includes("Process Solution (merge governance)</td><td className=\"py-3 pr-4\">Live</td>"), "matrix row is Live");
   assert.ok(sv.includes("\u2014 (live)</td><td className=\"py-3\">November 25, 2026</td>"), "matrix row verified November 25, 2026");
-  assert.ok(sv.includes("Published \u2014 v0.4.0"), "matrix MCP row is v0.4.0");
-  assert.ok(sv.includes("npx --yes @solvelang/mcp-server@0.4.0"), "matrix MCP row carries the bare 0.4.0 command");
+  assert.ok(sv.includes("Published \u2014 v0.5.0"), "matrix MCP row is v0.5.0");
+  assert.ok(sv.includes("npx --yes @solvelang/mcp-server@0.5.0"), "matrix MCP row carries the bare 0.5.0 command");
   const data = read("app/(english)/process-solution/process-solution-data.ts");
   assert.ok(data.includes("Proven on the live queue"), "CI chips label the live queue");
 });
@@ -1605,9 +1605,9 @@ test("documentation hub documents each guide with problem-first titles and pinne
   );
   const local = guides.find((entry) => entry.slug === "mcp-server-local-setup");
   const localText = JSON.stringify(local);
-  assert.ok(localText.includes("npx --yes @solvelang/mcp-server@0.4.0"), "local setup guide states the published npx command");
+  assert.ok(localText.includes("npx --yes @solvelang/mcp-server@0.5.0"), "local setup guide states the published npx command");
   assert.ok(localText.includes("SOLVELANG_WORKSPACE_ROOT"), "local setup guide states the workspace root variable");
-  assert.ok(localText.includes("31 read-only tools"), "local setup guide states the published tool count");
+  assert.ok(localText.includes("32 read-only tools"), "local setup guide states the published tool count");
   assert.ok(localText.includes("Node.js 20 or newer"), "local setup guide states the Node requirement");
   const llms = read("public/llms.txt");
   assert.ok(llms.includes("https://www.solve-lang.com/docs/"), "llms.txt links the documentation hub");
@@ -1728,7 +1728,7 @@ test("premium pool is presented exactly: services shelf, FAQ, labels, checkout, 
 });
 
 test("Step 1: MCP install surfaces state the working bare npx command verbatim", () => {
-  const working = "npx --yes @solvelang/mcp-server@0.4.0";
+  const working = "npx --yes @solvelang/mcp-server@0.5.0";
   const landing = read("app/components/homepage/LandingPage.tsx");
   assert.ok(landing.includes(`<pre><code>${working}</code></pre>`), "homepage card states the working command");
   assert.doesNotMatch(landing, /@solvelang\/mcp-server@0\.3\.0/);
@@ -1736,7 +1736,7 @@ test("Step 1: MCP install surfaces state the working bare npx command verbatim",
   const local = guides.find((entry) => entry.slug === "mcp-server-local-setup");
   const localText = JSON.stringify(local);
   assert.ok(localText.includes(working), "local setup guide states the working command");
-  assert.ok(localText.includes("args = [\\\"--yes\\\", \\\"@solvelang/mcp-server@0.4.0\\\"]"), "local setup guide Codex form uses the bare npx args");
+  assert.ok(localText.includes("args = [\\\"--yes\\\", \\\"@solvelang/mcp-server@0.5.0\\\"]"), "local setup guide Codex form uses the bare npx args");
   assert.ok(
     localText.includes("the pinned package command above is the supported route today"),
     "local setup guide states the supported-route sentence",
@@ -1745,7 +1745,7 @@ test("Step 1: MCP install surfaces state the working bare npx command verbatim",
   assert.doesNotMatch(localText, /the npx path above is the supported route today/);
   const setup = read("app/(english)/mcp-setup/page.tsx");
   assert.ok(
-    setup.includes('args = ["--yes", "@solvelang/mcp-server@0.4.0"]'),
+    setup.includes('args = ["--yes", "@solvelang/mcp-server@0.5.0"]'),
     "mcp setup states the working Codex args",
   );
   assert.ok(setup.includes(`solvelang -- ${working}`), "mcp setup states the working Claude registration");
@@ -1799,9 +1799,9 @@ test("Step 1: /services/ carries the Live/Main/Pilot status matrix verbatim", ()
   assert.ok(matrix.includes("This table is the single reference for what each one is today"), "matrix intro");
   assert.ok(matrix.includes("Pre-1.0 — active development"), "CLI row status");
   assert.ok(matrix.includes("(build <code>565fbc1c</code>)"), "/run/ row names the pinned WASM build");
-  assert.ok(matrix.includes("31 tools in the published package"), "local MCP row tool count");
+  assert.ok(matrix.includes("32 tools in the published package"), "local MCP row tool count");
   assert.ok(
-    matrix.includes("npx --yes @solvelang/mcp-server@0.4.0"),
+    matrix.includes("npx --yes @solvelang/mcp-server@0.5.0"),
     "local MCP row carries the working install command",
   );
   assert.ok(matrix.includes("10 tools, no server-side workspace"), "hosted MCP row boundary");
@@ -1823,15 +1823,15 @@ test("Step 1 S8: the header loading state is a neutral Account label", () => {
   );
 });
 
-test("Sweep batch 2: MCP pages state the published v0.4.0 facts and no stale current version", () => {
+test("Sweep batch 2: MCP pages state the published v0.5.0 facts and no stale current version", () => {
   const setupPage = read("app/(english)/mcp-setup/page.tsx");
   const contextPage = read("app/(english)/solve-context/page.tsx");
   const docsData = read("app/(english)/docs/docs-data.ts");
-  assert.ok(setupPage.includes("Current verification \u2014 2026-11-24"), "setup page verification date is current");
-  assert.ok(setupPage.includes("Published v0.4.0 plugin path"), "setup page plugin path is v0.4.0");
+  assert.ok(setupPage.includes("Current verification \u2014 2026-11-30"), "setup page verification date is current");
+  assert.ok(setupPage.includes("Published v0.5.0 plugin path"), "setup page plugin path is v0.5.0");
   assert.ok(setupPage.includes("the published package distributes the tagged release source, and later main changes require separate distribution."), "setup page states the distribution truth");
-  assert.ok(contextPage.includes("distributed in the tagged MCP v0.4.0 package"), "solve-context states the v0.4.0 package");
-  assert.ok(docsData.includes("The published 0.4.0 package distributes the tagged release source."), "docs guide states the 0.4.0 distribution");
+  assert.ok(contextPage.includes("distributed in the tagged MCP v0.5.0 package"), "solve-context states the v0.5.0 package");
+  assert.ok(docsData.includes("The published 0.5.0 package distributes the tagged release source."), "docs guide states the 0.5.0 distribution");
   assert.doesNotMatch(setupPage, /v0\.3\.0 is published|Published v0\.3\.0|pinned v0\.3\.0/);
   assert.doesNotMatch(contextPage, /MCP v0\.3\.0/);
 });
