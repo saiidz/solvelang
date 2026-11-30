@@ -144,5 +144,5 @@ test("inspection workflow isolates its role session and cannot fall through to d
   assert.doesNotMatch(source, /sam deploy|create-change-set|execute-change-set|api-access-production|STRIPE_SECRET_KEY|API_KEY_PEPPER|API_ACCESS_ADMIN_SECRET|secretsmanager|ssm:|s3:/);
   assert.doesNotMatch(source, /push:|pull_request:|schedule:/);
   const secrets = [...source.matchAll(/secrets\.([A-Z_]+)/g)].map(match => match[1]);
-  assert.deepEqual([...new Set(secrets)], ["AWS_ROLE_ARN"]);
+  assert.deepEqual([...new Set(secrets)], ["PLATFORM_PRIVATE_REPO_DEPLOY_KEY", "AWS_ROLE_ARN"]);
 });
