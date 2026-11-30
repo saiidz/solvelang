@@ -17,6 +17,10 @@ Parameters:
     Type: String
     NoEcho: true
     MinLength: 32
+  # Retained because the production deploy workflow still passes
+  # this parameter. It is no longer wired to the function: named
+  # operator login delegates credential verification to api-access,
+  # and the gateway holds no password hash.
   AdminPasswordScrypt:
     Type: String
     NoEcho: true
@@ -58,7 +62,6 @@ Resources:
           SOLVELANG_ADMIN_UPSTREAM_API_BASE: !Ref UpstreamApiBase
           SOLVELANG_ADMIN_UPSTREAM_SECRET: !Ref UpstreamAdminSecret
           SOLVELANG_ADMIN_ORIGIN: !Ref AdminOrigin
-          SOLVELANG_ADMIN_PASSWORD_SCRYPT: !Ref AdminPasswordScrypt
           SOLVELANG_ADMIN_SESSION_SECRET: !Ref AdminSessionSecret
 
   AdminGatewayIntegration:

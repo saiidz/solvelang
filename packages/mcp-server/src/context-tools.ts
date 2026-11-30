@@ -46,12 +46,12 @@ const contextBuildInputSchema = z.object({
 });
 
 const contextReferenceSchema = z.object({
-  handle: z.string().regex(/^ctx_[a-f0-9]{32}$/),
-  path: z.string().min(1).max(4_096),
-  startLine: z.number().int().min(1),
-  endLine: z.number().int().min(1),
-  sourceSha256: z.string().regex(/^[a-f0-9]{64}$/),
-  excerptSha256: z.string().regex(/^[a-f0-9]{64}$/),
+  handle: z.string().regex(/^ctx_[a-f0-9]{32}$/).describe("Context reference handle returned by a context pack"),
+  path: z.string().min(1).max(4_096).describe("Workspace-relative path the excerpt came from"),
+  startLine: z.number().int().min(1).describe("First line of the excerpt (1-based)"),
+  endLine: z.number().int().min(1).describe("Last line of the excerpt (1-based)"),
+  sourceSha256: z.string().regex(/^[a-f0-9]{64}$/).describe("SHA-256 of the full source file the excerpt was taken from"),
+  excerptSha256: z.string().regex(/^[a-f0-9]{64}$/).describe("SHA-256 of the excerpt itself; retrieval fails if it does not match"),
 }).refine((value) => value.endLine >= value.startLine, {
   message: "endLine must be greater than or equal to startLine.",
   path: ["endLine"],
@@ -61,20 +61,20 @@ const contextRetrieveInputSchema = contextReferenceSchema;
 const handoffAgentSchema = z.enum(["claude", "codex", "other"]);
 const handoffTargetSchema = z.enum(["claude", "codex", "any", "other"]);
 const handoffTestSchema = z.object({
-  label: z.string().min(1).max(2_048),
-  status: z.enum(["passed", "failed", "not_run", "unknown"]),
-  evidence: z.string().min(1).max(4_096).optional(),
+  label: z.string().min(1).max(2_048).describe("Test name or command label"),
+  status: z.enum(["passed", "failed", "not_run", "unknown"]).describe("Recorded outcome of the test"),
+  evidence: z.string().min(1).max(4_096).optional().describe("Optional evidence: output excerpt, log reference, or link"),
 });
 
 const contextHandoffCreateInputSchema = z.object({
-  fromAgent: handoffAgentSchema,
-  toAgent: handoffTargetSchema.optional(),
-  goal: z.string().min(1).max(16_384),
-  decisions: z.array(z.string().min(1).max(4_096)).max(MAX_HANDOFF_DECISIONS).optional(),
-  unresolvedQuestions: z.array(z.string().min(1).max(4_096)).max(MAX_HANDOFF_QUESTIONS).optional(),
-  changedPaths: z.array(z.string().min(1).max(4_096)).max(MAX_HANDOFF_CHANGED_PATHS).optional(),
-  tests: z.array(handoffTestSchema).max(MAX_HANDOFF_TESTS).optional(),
-  context: z.array(contextReferenceSchema).max(MAX_HANDOFF_CONTEXT_REFERENCES).optional(),
+  fromAgent: handoffAgentSchema.describe("Agent handing off the task"),
+  toAgent: handoffTargetSchema.optional().describe("Intended receiving agent; omit to target any agent"),
+  goal: z.string().min(1).max(16_384).describe("The task goal the receiving agent should continue"),
+  decisions: z.array(z.string().min(1).max(4_096)).max(MAX_HANDOFF_DECISIONS).optional().describe("Decisions already made, so the receiver does not relitigate them"),
+  unresolvedQuestions: z.array(z.string().min(1).max(4_096)).max(MAX_HANDOFF_QUESTIONS).optional().describe("Open questions the receiver should resolve or flag"),
+  changedPaths: z.array(z.string().min(1).max(4_096)).max(MAX_HANDOFF_CHANGED_PATHS).optional().describe("Workspace paths changed so far; verified against the workspace"),
+  tests: z.array(handoffTestSchema).max(MAX_HANDOFF_TESTS).optional().describe("Tests run so far, with status and evidence"),
+  context: z.array(contextReferenceSchema).max(MAX_HANDOFF_CONTEXT_REFERENCES).optional().describe("Context references from a context pack that the receiver may retrieve"),
 });
 
 const contextHandoffDocumentSchema = z.object({
@@ -118,7 +118,7 @@ export function registerContextTools(server: McpServer): void {
     "solvelang_context_pack",
     {
       title: "Build coding-agent context pack",
-      description: "Build a deterministic content-addressed pack of exact task-relevant workspace excerpts for Claude Code or Codex. No hidden summarization, network calls, repository writes, or credential reads.",
+      description: "Build a deterministic content-addressed pack of exact task-relevant workspace excerpts for Claude Code or Codex. No hidden summarization, network calls, repository writes, or credential reads. Example: task fix the failing checkout test, with changedPaths [src/checkout.ts].",
       inputSchema: contextBuildInputSchema,
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
@@ -152,7 +152,7 @@ export function registerContextTools(server: McpServer): void {
     {
       title: "Validate Claude/Codex context handoff",
       description: "Validate handoff checksum integrity and re-check changed-file/context identities against the receiving workspace. The checksum detects handoff drift but is not an authentication signature.",
-      inputSchema: z.object({ handoff: contextHandoffDocumentSchema }),
+      inputSchema: z.object({ handoff: contextHandoffDocumentSchema.describe("A complete handoff document produced by solvelang_context_handoff") }),
       annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
     },
     async ({ handoff }) => textResult(await validateContextHandoff(handoff as ContextHandoff)),

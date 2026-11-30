@@ -23,7 +23,7 @@ jobs:
     environment: api-access-production
     defaults:
       run:
-        working-directory: services/api-access
+        working-directory: private-src/services/api-access
     env:
       API_ACCESS_MODE: live
       API_ACCESS_ENABLED: "true"
@@ -42,7 +42,38 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check out the private api-access source
+        uses: actions/checkout@v4
+        with:
+          repository: saiidz/solvelang-platform
+          ref: main
+          ssh-key: ${{ secrets.PLATFORM_PRIVATE_REPO_DEPLOY_KEY }}
+          path: private-src
+
+      - name: Assemble the monorepo layout around the private source
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The api-access suite reads a small set of files outside
+          # services/api-access (workflow contracts, ops policy
+          # contracts, Studio schema sources, the static admin console,
+          # the gateway template and amplify.yml). Copy the real files
+          # from this checkout into the private tree so the suite always
+          # pins the live files. cp -rn: the platform repo's own files
+          # (its CI workflows) win over the copies from here.
+          priv="$GITHUB_WORKSPACE/private-src"
+          mkdir -p "$priv/.github" "$priv/ops" "$priv/admin-console-static" "$priv/site/app/studio/core" "$priv/services/admin-console-gateway"
+          cp -rn "$GITHUB_WORKSPACE/.github/." "$priv/.github/"
+          cp -rn "$GITHUB_WORKSPACE/ops/." "$priv/ops/"
+          cp -rn "$GITHUB_WORKSPACE/admin-console-static/." "$priv/admin-console-static/"
+          cp -n "$GITHUB_WORKSPACE/amplify.yml" "$priv/amplify.yml"
+          cp -n "$GITHUB_WORKSPACE/site/app/studio/core/types.ts" "$GITHUB_WORKSPACE/site/app/studio/core/schema.ts" "$GITHUB_WORKSPACE/site/app/studio/core/workspace-schema.ts" "$priv/site/app/studio/core/"
+          cp -n "$GITHUB_WORKSPACE/services/admin-console-gateway/template.yaml" "$priv/services/admin-console-gateway/template.yaml"
+
+
       - name: Enforce validation-only production authenticator boundary
+        working-directory: ${{ github.workspace }}
         shell: bash
         run: |
           set -euo pipefail
@@ -182,8 +213,8 @@ jobs:
           KMS_KEY_ARN: ${{ steps.kms.outputs.key_arn }}
         run: |
           set -euo pipefail
-          deploy_workflow="../../.github/workflows/deploy-api-access-production-totp.yml"
-          customer_deploy="../../.github/workflows/deploy-api-access-production-customer-accounts.yml"
+          deploy_workflow="$GITHUB_WORKSPACE/.github/workflows/deploy-api-access-production-totp.yml"
+          customer_deploy="$GITHUB_WORKSPACE/.github/workflows/deploy-api-access-production-customer-accounts.yml"
           queue_script="scripts/wait-for-production-deployment-turn.mjs"
           rollback_script="scripts/rollback-production-customer-accounts.sh"
           grep -q 'CustomerTotpEnabled:' template.yaml

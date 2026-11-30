@@ -28,6 +28,7 @@ import {
   type LiveCenterBoardFilter,
   type LiveCenterTabId,
   filterLiveCenterPullRequests,
+  formatDataAsOf,
   formatRelativeTime,
   formatRelativeTimeWords,
   liveCenterTabFromHash,
@@ -391,7 +392,12 @@ function Overview({
               <dt className="text-muted">Board data from</dt>
               <dd className="text-body">
                 {board.generatedAt ? formatRelativeTime(board.generatedAt) || "just now" : "—"}
-                <span className="text-muted"> — the board re-reads GitHub every minute</span>
+                <span className="text-muted">
+                  {" "}
+                  — data as of {board.generatedAt ? formatDataAsOf(board.generatedAt) : "—"}; the
+                  board re-reads GitHub every minute
+                  {board.dataStale ? " — this snapshot is stale, see the notice above" : ""}
+                </span>
               </dd>
             </div>
           </dl>
@@ -926,7 +932,10 @@ export function LiveCenterBoard() {
                 {board.repoLabel || "your repository"}
               </a>{" "}
               — this page refreshes itself every minute
-              {board.generatedAt ? `; this board is from ${formatRelativeTime(board.generatedAt) || "just now"}` : ""}.
+              {board.generatedAt
+                ? `; data as of ${formatDataAsOf(board.generatedAt) || formatRelativeTime(board.generatedAt) || "just now"}`
+                : ""}
+              .
             </p>
           </div>
           <div className="flex flex-wrap gap-2">
@@ -960,6 +969,17 @@ export function LiveCenterBoard() {
           </div>
         </div>
 
+        {board.dataStale && !frozen ? (
+          <p className="mt-3 rounded-xl border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
+            This board is showing the last good snapshot
+            {board.generatedAt
+              ? ` — data as of ${formatDataAsOf(board.generatedAt) || formatRelativeTime(board.generatedAt)}`
+              : ""}{" "}
+            — GitHub could not be re-read just now, so runner, queue, and check states may have
+            changed since then. Nothing on this page is presented as current until a fresh read
+            succeeds.
+          </p>
+        ) : null}
         {frozen ? (
           <p className="mt-3 rounded-xl border border-accent bg-accent-soft px-3 py-2 text-sm text-accent">
             This page is frozen on the snapshot from{" "}

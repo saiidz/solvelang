@@ -21,6 +21,8 @@ import {
   RUNNER_MINUTES_TERMS,
   resolveRunnerMinutesPack,
 } from "@/app/account/core/runner-minutes-checkout";
+import { RUNNER_MINUTES_AUTO_RELOAD_BODY } from "@/app/account/core/runner-minutes-auto-reload";
+import { firstTouchWire, readFirstTouch } from "@/app/attribution/first-touch";
 import {
   RUNNER_MINUTES_PAUSED_LINE,
   runnerMinutesStatus,
@@ -75,6 +77,21 @@ function isVerificationCheckoutResponse(result: CheckoutResponse): result is Ver
 // through those helpers, so the two surfaces cannot drift.
 type RunnerMinutesAccount = {
   status?: RunnerMinutesStatus;
+  balances?: RunnerMinutesAccountBalances;
+};
+
+// The balances slice of the same account view, in the shape the
+// account home's Runner minutes card renders: the service sends
+// per-pool minutes and the cache size, and the checkout's account
+// panel shows them so the customer sees the balance they already
+// have before buying more (owner decision, Nov 29, 2026: customer
+// balances are shown). An older service may not send the slice at
+// all - absence renders no balance lines, never an invented number.
+type RunnerMinutesAccountBalances = {
+  standard: { minutes: number };
+  highPower: { minutes: number };
+  premium?: { minutes: number };
+  cache: { gbMonths: number };
 };
 
 type Phase = "preparing" | "select" | "creating" | "pay" | "confirming" | "success-done" | "verified-done";
@@ -120,11 +137,15 @@ export function EmbeddedRunnerMinutesCheckout() {
   const [verificationCode, setVerificationCode] = useState("");
   const [verified, setVerified] = useState<VerificationCheckoutResponse | null>(null);
   const [minutesStatus, setMinutesStatus] = useState<RunnerMinutesStatus>("active");
+  const [minutesBalances, setMinutesBalances] = useState<RunnerMinutesAccountBalances | null>(null);
   const [minutesBusy, setMinutesBusy] = useState(false);
   const [minutesError, setMinutesError] = useState("");
 
   async function loadRunnerMinutesStatus(): Promise<RunnerMinutesStatus> {
     const minutesAccount = await customerApi<RunnerMinutesAccount>(RUNNERS_API_BASE, "/customer/runner-minutes/account", { method: "GET" });
+    // The same payload carries the balances; keep them for the
+    // account panel so the balance is visible on this page too.
+    setMinutesBalances(minutesAccount.balances ?? null);
     return runnerMinutesStatus(minutesAccount);
   }
 
@@ -207,6 +228,16 @@ export function EmbeddedRunnerMinutesCheckout() {
       // The verification code rides along only when one was actually
       // entered; with no code the request body is exactly today's.
       const trimmedCode = verificationCode.trim();
+      const firstTouch = readFirstTouch();
+      // The base body keeps its exact historic shape; the persisted
+      // first-touch attribution is merged in only when this visit
+      // carries one, so the runners service can copy it into the
+      // Stripe session metadata and the sale keeps its source
+      // campaign (SEO -> Sales map, section 3, item 2). With no
+      // first touch the body is exactly today's.
+      const baseBody = trimmedCode
+        ? { pack: pack.key, requestId, verificationCode: trimmedCode }
+        : { pack: pack.key, requestId };
       const result = await customerApi<CheckoutResponse>(
         RUNNERS_API_BASE,
         "/customer/runner-minutes/elements-checkout",
@@ -214,9 +245,9 @@ export function EmbeddedRunnerMinutesCheckout() {
           method: "POST",
           csrfToken: account.csrfToken,
           body: JSON.stringify(
-            trimmedCode
-              ? { pack: pack.key, requestId, verificationCode: trimmedCode }
-              : { pack: pack.key, requestId },
+            firstTouch
+              ? { ...baseBody, attribution: firstTouchWire(firstTouch) }
+              : baseBody,
           ),
         },
       );
@@ -346,6 +377,22 @@ export function EmbeddedRunnerMinutesCheckout() {
                     {runnerMinutesToggleLabel(minutesStatus)}
                   </button>
                 </div>
+                {minutesBalances ? (
+                  <div className="mt-3 border-t border-slate-200 pt-3">
+                    <p className="font-semibold text-slate-900">
+                      {(minutesBalances.standard.minutes + minutesBalances.highPower.minutes + (minutesBalances.premium?.minutes ?? 0)).toLocaleString("en-US")} minutes left
+                    </p>
+                    <p className="mt-1">
+                      Standard: {minutesBalances.standard.minutes.toLocaleString("en-US")} minutes · High-power: {minutesBalances.highPower.minutes.toLocaleString("en-US")} minutes
+                    </p>
+                    {minutesBalances.premium && minutesBalances.premium.minutes > 0 ? (
+                      <p className="mt-1">Premium: {minutesBalances.premium.minutes.toLocaleString("en-US")} minutes</p>
+                    ) : null}
+                    {minutesBalances.cache.gbMonths > 0 ? (
+                      <p className="mt-1">Speed lane cache: {minutesBalances.cache.gbMonths} GB-months</p>
+                    ) : null}
+                  </div>
+                ) : null}
                 {minutesStatus === "paused" ? (
                   <p className="mt-2">{RUNNER_MINUTES_PAUSED_LINE}</p>
                 ) : null}
@@ -395,6 +442,8 @@ export function EmbeddedRunnerMinutesCheckout() {
                   </div>
                   <p className="mt-2 text-sm leading-6 text-muted">The Speed lane runs your jobs on high-power machines with a guaranteed start — no waiting for spare capacity — and keeps this cache beside them, so dependency and build caches load at local speed.</p>
                 </fieldset>
+
+                <p className="mt-6 text-sm leading-6 text-muted">{RUNNER_MINUTES_AUTO_RELOAD_BODY}</p>
 
                 {!CHECKOUT_CONFIGURED ? (
                   <>

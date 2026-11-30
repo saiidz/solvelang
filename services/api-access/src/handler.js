@@ -14,11 +14,16 @@ import { createDynamoAccountAccessStore } from "./account-access-store.js";
 import { createAccountIdentityResolver } from "./account-identity-resolver.js";
 import { createAdminCustomerHandler } from "./admin-customer-handler.js";
 import { createAdminCustomerService } from "./admin-customer-service.js";
+import { createAdminOperatorService } from "./admin-operator-service.js";
+import { createStripeAccountingReader } from "./admin-accounting.js";
 import { createDynamoAdminCrmStore } from "./admin-crm-store.js";
 import { createApiAccessHandler } from "./api-handler.js";
 import { createDynamoPublicStatusStore } from "./public-status-store.js";
 import { createDynamoRunTelemetryStore } from "./run-telemetry-store.js";
 import { createAgentTalkback } from "./agent-talkback.js";
+import { createCiBillCheck } from "./ci-bill-check.js";
+import { normalizeAttribution, parseAttributionJson, serializeAttribution } from "./attribution.js";
+import { createRepoSecurityScan } from "./repo-security-scan.js";
 import { createDynamoAgentActionsStore } from "./agent-actions-store.js";
 import { createAgentActionsService } from "./agent-actions-service.js";
 import { createAgentActionsHandler } from "./agent-actions-handler.js";
@@ -32,12 +37,22 @@ import { createCustomerEmailGateway } from "./customer-email.js";
 import { createDynamoCustomerUsageReader } from "./customer-usage.js";
 import { createDynamoApiAccessStore } from "./dynamo-store.js";
 import { createEmbeddedSubscriptionCheckoutService } from "./embedded-subscription-checkout.js";
+import { createVerificationPilotCheckoutService, createVerificationPilotService } from "./verification-pilot-checkout.js";
+import { createDynamoVerificationPilotStore } from "./verification-pilot-store.js";
+import { createRepoFixAuditCheckoutService, createRepoFixAuditService } from "./repo-fix-audit-checkout.js";
+import { createDynamoRepoFixAuditStore } from "./repo-fix-audit-store.js";
 import { createElementsSubscriptionCheckoutService } from "./elements-subscription-checkout.js";
 import { createMergeGovernanceCheckoutService } from "./merge-governance-checkout.js";
+import { createTeamContextCheckoutService } from "./team-context-checkout.js";
+import { createTeamContextBillingService } from "./team-context-billing.js";
+import { createDynamoTeamContextStore } from "./team-context-store.js";
 import { createMergeGovernanceConnectService } from "./merge-governance-connect.js";
 import { createProductConnectLinkService } from "./product-connect-link.js";
 import { createLiveCenterService } from "./live-center.js";
 import { createGitHubBindingsService } from "./github-bindings.js";
+import { createPlatformConnectionsService } from "./platform-connections.js";
+import { createDynamoPlatformConnectionsStore } from "./platform-connections-store.js";
+import { createPlatformTokenProtector } from "./platform-token-protector.js";
 import { applyInstallationWebhook, buildAuthorizeUrl, buildInstallUrl, exchangeOAuthCode, fetchGitHubUser, linkInstallationFromGitHub, verifyWebhookSignature } from "./github-app.js";
 import { createDynamoGitHubStore } from "./github-store.js";
 import { runRepositoryAuditRead } from "./github-repo-reader.js";
@@ -97,9 +112,12 @@ function githubTotpState(account) {
 
 function createGitHubAppService({ config, store, authStore, identityResolver, pepper }) {
   return {
-    async beginAuthorize() {
+    async beginAuthorize(attribution) {
       const nonce = Buffer.from(nodeRandomBytes(24)).toString("hex");
-      await store.putOAuthState({ nonce });
+      // The first-touch triple (from the sl_first_touch cookie the
+      // site set) rides the single-use state record to the callback.
+      const serialized = serializeAttribution(normalizeAttribution(attribution));
+      await store.putOAuthState({ nonce, ...(serialized ? { attribution: serialized } : {}) });
       return { location: buildAuthorizeUrl({ clientId: config.clientId, state: nonce }) };
     },
 
@@ -120,7 +138,9 @@ function createGitHubAppService({ config, store, authStore, identityResolver, pe
 
     async completeSignIn({ code, state }) {
       if (typeof code !== "string" || !code || typeof state !== "string" || !state) throw new Error("GitHub sign-in callback is incomplete.");
-      if (!(await store.consumeOAuthState(state))) throw new Error("GitHub sign-in state is invalid or expired.");
+      const consumedState = await store.consumeOAuthStateRecord(state);
+      if (!consumedState || consumedState.purpose !== undefined) throw new Error("GitHub sign-in state is invalid or expired.");
+      const attribution = parseAttributionJson(consumedState.attribution);
       const { accessToken } = await exchangeOAuthCode({ clientId: config.clientId, clientSecret: config.clientSecret, code });
       const user = await fetchGitHubUser({ token: accessToken });
       // Account resolution binds ONLY to a GitHub-verified email — the
@@ -138,7 +158,7 @@ function createGitHubAppService({ config, store, authStore, identityResolver, pe
       // TOTP. (The auth store itself throws on an invalid TOTP state.)
       if (githubTotpState(account) !== "disabled") throw new Error("GitHub sign-in is unavailable for this account.");
       if (!account) {
-        account = await authStore.ensureAccount({ accountId, email, createdAt: new Date(timestamp).toISOString() });
+        account = await authStore.ensureAccount({ accountId, email, createdAt: new Date(timestamp).toISOString(), ...(attribution ? { attribution } : {}) });
       }
       const sessionId = Buffer.from(nodeRandomBytes(12)).toString("hex");
       const secret = Buffer.from(nodeRandomBytes(32)).toString("base64url");
@@ -191,17 +211,38 @@ const usageReader = createDynamoCustomerUsageReader(documentClient, environment.
 const service = createApiAccessService({ store, pepper: environment.pepper, previousPepper: environment.previousPepper, mode: environment.mode });
 
 let accountAccess;
+let totpProtector;
 let accountIdentityResolver;
 let customerAuth;
 let githubApp;
 let customerAuthStoreForAdmin;
+let platformConnections;
 if (environment.customerAccountsEnabled) {
   const accountAccessStore = createDynamoAccountAccessStore(documentClient, { tableName: environment.customerAuthTable });
   const accountAccessReader = createDynamoAccountAccessReader(documentClient, { tableName: environment.customerAuthTable });
   accountAccess = createAccountAccessService({ store: accountAccessStore });
-  const totpProtector = environment.customerTotpEnabled ? createTotpSecretProtector(new KMSClient({}), environment.customerTotpKmsKeyArn) : undefined;
+  totpProtector = environment.customerTotpEnabled ? createTotpSecretProtector(new KMSClient({}), environment.customerTotpKmsKeyArn) : undefined;
   const customerAuthStore = createDynamoCustomerAuthStore(documentClient, environment.customerAuthTable);
   customerAuthStoreForAdmin = customerAuthStore;
+  // Repository-audit platform doors: the connections service is
+  // constructed wherever customer accounts exist, storing into
+  // the same auth table. The token protector exists only when a
+  // well-formed KMS key ARN is configured for the platform
+  // purpose (API_PLATFORM_TOKENS_KMS_KEY_ARN — the customer
+  // secrets key, separately conditioned in the template); a
+  // missing or malformed pointer leaves the protector undefined
+  // rather than crashing the handler, and the service then
+  // refuses token-bearing registrations with a 503 while
+  // tokenless registrations keep working.
+  const platformTokensKmsKeyArn = process.env.API_PLATFORM_TOKENS_KMS_KEY_ARN;
+  const platformTokenProtector = typeof platformTokensKmsKeyArn === "string"
+    && /^arn:[^:]+:kms:[^:]+:\d{12}:key\/.+/.test(platformTokensKmsKeyArn)
+    ? createPlatformTokenProtector(new KMSClient({}), platformTokensKmsKeyArn)
+    : undefined;
+  platformConnections = createPlatformConnectionsService({
+    store: createDynamoPlatformConnectionsStore(documentClient, environment.customerAuthTable),
+    protector: platformTokenProtector,
+  });
   accountIdentityResolver = createAccountIdentityResolver({ store: customerAuthStore, pepper: environment.customerAuthPepper, previousPepper: environment.customerAuthPreviousPepper });
   const guardedAuthStore = createAccessGuardedCustomerAuthStore(
     customerAuthStore,
@@ -233,6 +274,9 @@ if (environment.customerAccountsEnabled) {
 const guardedService = accountAccess ? createAccessGuardedApiAccessService(service, accountAccess) : service;
 const customerAccount = createCustomerAccountService({ store, apiAccessService: guardedService, usageReader });
 const accountAccessAdminApplication = accountAccess ? createAccountAccessAdminHandler({ accountAccess, identityResolver: accountIdentityResolver, adminSecret: environment.adminSecret, siteOrigin: environment.siteOrigin }) : undefined;
+// One Live Center service instance serves both the customer
+// application (below) and the admin console's Balances module.
+const liveCenterService = createLiveCenterService({ config: environment.liveCenter });
 const adminCustomerApplication = environment.adminCrmEnabled && accountAccess && accountIdentityResolver && customerAuthStoreForAdmin
   ? createAdminCustomerHandler({
       customers: createAdminCustomerService({
@@ -242,6 +286,20 @@ const adminCustomerApplication = environment.adminCrmEnabled && accountAccess &&
         authStore: customerAuthStoreForAdmin,
         usageReader,
         crmStore: createDynamoAdminCrmStore(documentClient, { tableName: environment.adminCrmTable, profileIndex: environment.adminCrmProfileIndex }),
+        minutesTenantsProvider: () => liveCenterService.getMinutesTenants(),
+        // Read-only admin accounting: a dedicated Stripe client
+        // over the same secret, used only by the accounting
+        // reader (list calls only - it has no write path).
+        accountingReader: environment.stripeSecretKey
+          ? createStripeAccountingReader({ stripe: new Stripe(environment.stripeSecretKey, { apiVersion: "2026-06-24.dahlia" }) })
+          : undefined,
+      }),
+      operators: createAdminOperatorService({
+        identityResolver: accountIdentityResolver,
+        authStore: customerAuthStoreForAdmin,
+        accountAccess,
+        allowlist: environment.adminOperatorEmails,
+        totpProtector,
       }),
       adminSecret: environment.adminSecret,
       siteOrigin: environment.siteOrigin,
@@ -269,18 +327,53 @@ let stripeGateway;
 let subscriptionCheckout;
 let elementsCheckout;
 let mergeGovernanceCheckout;
+let teamContextCheckout;
+let teamContextBilling;
 let subscriptionPortal;
 let subscriptionLifecycle;
 let subscriptionManagementApplication;
 let subscriptionManagementService;
+let verificationPilotCheckout;
+let verificationPilot;
+let repoFixAuditCheckout;
+let repoFixAudit;
 if (environment.subscriptionBillingEnabled) {
   const stripe = new Stripe(environment.stripeSecretKey, { apiVersion: "2026-06-24.dahlia" });
   stripeGateway = createStripeSubscriptionGateway(stripe, environment.stripeWebhookSecret);
   subscriptionCheckout = createEmbeddedSubscriptionCheckoutService({ gateway: stripeGateway, apiAccessService: guardedService, priceIds: environment.priceIds, siteOrigin: environment.siteOrigin, enabled: true });
   elementsCheckout = createElementsSubscriptionCheckoutService({ gateway: stripeGateway, apiAccessService: guardedService, priceIds: environment.priceIds, enabled: true });
   mergeGovernanceCheckout = createMergeGovernanceCheckoutService({ gateway: stripeGateway, apiAccessService: guardedService, priceIds: environment.mergeGovernancePriceIds, enabled: true });
+  // Team Context Index billing rides the same billing block: the
+  // checkout needs only the seat price pointer, while the seat-read /
+  // seat-sync bridge additionally needs the MCP billing pair (base
+  // URL + token). Each pointer group fails closed on its own surface,
+  // exactly like the Merge Governance pilot pointers.
+  if (environment.customerAuthTable) {
+    const teamContextStore = createDynamoTeamContextStore(documentClient, environment.customerAuthTable);
+    teamContextCheckout = createTeamContextCheckoutService({ gateway: stripeGateway, apiAccessService: guardedService, priceId: environment.teamContext.priceId, teamContextStore, enabled: true });
+    if (environment.teamContext.mcpBaseUrl && environment.teamContext.mcpBillingToken) {
+      teamContextBilling = createTeamContextBillingService({ mcpBaseUrl: environment.teamContext.mcpBaseUrl, mcpBillingToken: environment.teamContext.mcpBillingToken, gateway: stripeGateway, teamContextStore });
+    }
+  }
   subscriptionPortal = createSubscriptionPortalService({ apiAccessService: guardedService, siteOrigin: environment.siteOrigin, enabled: true });
   subscriptionLifecycle = createSubscriptionLifecycleService({ apiAccessService: service, eventStore: createDynamoSubscriptionEventStore(documentClient, environment.subscriptionEventsTable), gateway: stripeGateway, priceIds: environment.priceIds });
+  // Verification Pilot: the checkout service is constructed whenever
+  // billing is on and fails closed (503) on its own when the pilot
+  // price pointer is absent; the record service exists only when the
+  // pilot table pointer is present (see config.js).
+  verificationPilotCheckout = createVerificationPilotCheckoutService({ stripe, priceId: environment.verificationPilotPriceId });
+  if (environment.verificationPilotTable) {
+    verificationPilot = createVerificationPilotService({ pilotStore: createDynamoVerificationPilotStore(documentClient, environment.verificationPilotTable) });
+  }
+  // Repo Fix Audit: same construction discipline as the pilot -
+  // the checkout service exists whenever billing is on and fails
+  // closed (503) on its own when the price pointer is absent; the
+  // record service exists only when the audit table pointer is
+  // present.
+  repoFixAuditCheckout = createRepoFixAuditCheckoutService({ stripe, priceId: environment.repoFixAuditPriceId });
+  if (environment.repoFixAuditTable) {
+    repoFixAudit = createRepoFixAuditService({ auditStore: createDynamoRepoFixAuditStore(documentClient, environment.repoFixAuditTable) });
+  }
   statusProbes.billing = async () => { await stripe.balance.retrieve(); return true; };
   subscriptionManagementService = createSubscriptionManagementService({ gateway: stripeGateway, apiAccessService: guardedService, priceIds: environment.priceIds, enabled: true });
   subscriptionManagementApplication = createSubscriptionManagementHandler({
@@ -311,11 +404,17 @@ const mergeGovernanceConnect = environment.mergeGovernanceService.enabled
 // Zero-step onboarding (S2): the product connect link exists only
 // when the binding secret is configured (see config.js). Unset ->
 // undefined -> the connect-link route answers 503
-// connect_not_configured, never a half-wired minter.
+// connect_not_configured, never a half-wired minter. The minter
+// also receives the Merge Governance pilot pointers: every minted
+// state is anchored upstream as a pending-install intent before
+// the link is issued, and an unconfigured pair fails the mint
+// closed (see product-connect-link.js).
 const productConnectLink = environment.productConnect.enabled
   ? createProductConnectLinkService({
       bindingSecret: environment.productConnect.bindingSecret,
       slug: environment.productConnect.slug,
+      mgovBaseUrl: environment.mergeGovernanceService.baseUrl,
+      mgovAdminToken: environment.mergeGovernanceService.adminToken,
     })
   : undefined;
 
@@ -336,6 +435,18 @@ if (environment.customerAccountsEnabled && environment.customerAuthTable) {
 // doorway, never a half-wired one.
 const agentTalkback = createAgentTalkback({ enabled: environment.agentTalkbackEnabled });
 
+// Public CI bill check: constructed unconditionally - the
+// module itself answers 503 ci_bill_check_disabled unless the
+// flag parsed in config.js is exactly "true", so a dark doorway
+// is a refused doorway, never a half-wired one.
+const ciBillCheck = createCiBillCheck({ enabled: environment.ciBillCheckEnabled });
+
+// Public repo security scan: constructed unconditionally - the
+// module itself answers 503 security_scan_disabled unless the
+// flag parsed in config.js is exactly "true", so a dark doorway
+// is a refused doorway, never a half-wired one.
+const repoSecurityScan = createRepoSecurityScan({ enabled: environment.securityScanEnabled });
+
 const application = createApiAccessHandler({
   service: guardedService,
   enabled: environment.enabled,
@@ -350,19 +461,29 @@ const application = createApiAccessHandler({
   subscriptionCheckout,
   elementsCheckout,
   mergeGovernanceCheckout,
+  teamContextCheckout,
+  teamContextBilling,
+  teamContextSyncSecret: environment.teamContext.syncSecret,
   mergeGovernanceConnect,
   productConnectLink,
-  liveCenter: createLiveCenterService({ config: environment.liveCenter }),
+  liveCenter: liveCenterService,
   agUiPilotEnabled: environment.agUiPilotEnabled,
   githubBindings,
+  platformConnections,
   subscriptionPortal,
   subscriptionLifecycle,
   stripeGateway,
+  verificationPilotCheckout,
+  verificationPilot,
+  repoFixAuditCheckout,
+  repoFixAudit,
   botProtection,
   githubApp,
   publicStatusReader: () => publicStatusStore.readSnapshot(),
   runTelemetry,
   agentTalkback,
+  ciBillCheck,
+  repoSecurityScan,
   statusProbes,
 });
 
@@ -406,7 +527,7 @@ export async function handler(event) {
   if (path === "/customer/studio/workspace") return studioWorkspaceApplication(event);
   if (path.includes("/customer/support-automation")) return supportAutomationApplication(event);
   if (path.endsWith("/internal/accounts/access") && accountAccessAdminApplication) return accountAccessAdminApplication(event);
-  if (path.includes("/internal/admin/customers") && adminCustomerApplication) return adminCustomerApplication(event);
+  if ((path.includes("/internal/admin/customers") || path.includes("/internal/admin/accounts") || path.includes("/internal/admin/balances") || path.includes("/internal/admin/accounting") || path.includes("/internal/admin/session")) && adminCustomerApplication) return adminCustomerApplication(event);
   if (path.endsWith("/customer/subscriptions/portal") && event?.body && subscriptionManagementApplication) return subscriptionManagementApplication(event);
   if (path === "/agent/actions" || path.startsWith("/customer/agent-tokens") || path.startsWith("/customer/agent-plan-purchases")) return agentActionsApplication(event);
   return application(event);
