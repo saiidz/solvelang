@@ -409,8 +409,6 @@ Start here:
 - [Language reference](docs/language-reference.md)
 - [Runtime safety](docs/runtime-safety.md)
 - [Release contract](docs/release-contract.md)
-- [Solve Context v0](docs/product/solve-context-v0.md)
-- [Solve Context evals](docs/product/solve-context-evals-v0.md)
 - [Codex/Claude MCP integration](docs/integrations/mcp-codex-claude.md)
 
 Live project resources:
