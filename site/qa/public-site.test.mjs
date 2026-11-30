@@ -1916,7 +1916,7 @@ test("services page publishes the free tools, verification, team context and dig
   assert.ok(page.includes("November 28, 2026"), "the verification row carries the November 28, 2026 verified date");
 });
 
-test("verification pilot page: fixed terms, embedded checkout contract, and success gate", () => {
+test("verification pilot page: fixed terms, Payment Element embedded contract, and success gate", () => {
   // The fixed owner-approved pilot terms (Nov 29, 2026).
   assert.equal(PILOT_TERMS.totalDollars, 900);
   assert.equal(PILOT_TERMS.depositDollars, 450);
@@ -1926,17 +1926,21 @@ test("verification pilot page: fixed terms, embedded checkout contract, and succ
   assert.equal(PILOT_TERMS.maxPrChecks, 200);
   assert.equal(PILOT_TERMS.creditWindowDaysAfterPilotEnd, 14);
   assert.deepEqual(PILOT_POST_PILOT_PLANS.map((plan) => [plan.name, plan.monthlyDollars]), [["Starter", 100], ["Team", 200], ["Scale", 400]]);
-  assert.equal(PILOT_CHECKOUT_PATH, "/public/verification-pilot/checkout");
+  assert.equal(PILOT_CHECKOUT_PATH, "/customer/verification-pilot/checkout");
 
-  // Request building: email required, repo optional and normalized, turnstile passed only when present.
-  assert.deepEqual(buildPilotCheckoutRequest({ email: " a@b.co ", repo: "" }), { email: "a@b.co" });
-  assert.deepEqual(buildPilotCheckoutRequest({ email: "a@b.co", repo: "https://github.com/acme/widgets/", turnstileToken: "tok" }), { email: "a@b.co", repo: "acme/widgets", turnstileToken: "tok" });
-  assert.equal(buildPilotCheckoutRequest({ email: "not-an-email", repo: "" }), null);
-  assert.equal(buildPilotCheckoutRequest({ email: "a@b.co", repo: "no-slash" }), null);
+  // Request building: no email anywhere (identity comes from the
+  // session), repo optional and normalized, turnstile passed only
+  // when present, requestId always carried.
+  assert.deepEqual(buildPilotCheckoutRequest({ repo: "", requestId: "checkout_x" }), { requestId: "checkout_x" });
+  assert.deepEqual(buildPilotCheckoutRequest({ repo: "https://github.com/acme/widgets/", turnstileToken: "tok", requestId: "checkout_x" }), { repo: "acme/widgets", turnstileToken: "tok", requestId: "checkout_x" });
+  assert.equal(buildPilotCheckoutRequest({ repo: "no-slash", requestId: "checkout_x" }), null);
   assert.equal(normalizePilotRepo("acme/widgets.git"), "acme/widgets");
   assert.equal(normalizePilotRepo("  "), undefined);
 
-  // The success claim exists only on Stripe's return URL with a session id.
+  // The success claim exists only on the payment return URL with a
+  // payment_intent id (the legacy Checkout Session shape used
+  // session_id and is still accepted).
+  assert.equal(isPilotCheckoutSuccess("?checkout=success&payment_intent=pi_123"), true);
   assert.equal(isPilotCheckoutSuccess("?checkout=success&session_id=cs_test_123"), true);
   assert.equal(isPilotCheckoutSuccess("?checkout=success"), false);
   assert.equal(isPilotCheckoutSuccess("?session_id=cs_test_123"), false);
@@ -1954,16 +1958,28 @@ test("verification pilot page: fixed terms, embedded checkout contract, and succ
   assert.ok(page.includes("verified report-only, up to"), "pilot page states report-only scope");
   assert.ok(page.includes("combinedTotals()") && page.includes("liveTotals()"), "proof numbers come from the recorded demo-data, not new copy");
 
-  // The checkout component follows the fixed backend contract.
+  // The checkout component follows the fixed backend contract: the
+  // Payment Element pattern behind the customer session gate.
   const checkout = read("app/verification/pilot/PilotCheckout.tsx");
-  assert.ok(checkout.includes("createEmbeddedCheckoutPage"), "embedded Checkout Session mount (ui_mode embedded_page)");
-  assert.ok(checkout.includes("clientSecret: result.clientSecret"), "mount uses the returned clientSecret");
+  assert.ok(checkout.includes("stripe.elements("), "Payment Element created from the returned clientSecret");
+  assert.ok(checkout.includes('elements.create("payment"'), "payment element mount");
+  assert.ok(checkout.includes("confirmPayment"), "payment confirmed in place");
+  assert.ok(checkout.includes("clientSecret: result.clientSecret"), "elements use the returned clientSecret");
+  assert.ok(checkout.includes('"/customer/account"'), "session gate loads the signed-in account");
+  assert.ok(checkout.includes('"/account/"'), "signed-out panel links the account sign-in");
+  assert.ok(checkout.includes("Sign in to start the pilot"), "signed-out panel sign-in label");
+  assert.ok(checkout.includes("persistApiCheckoutRequestId"), "checkout request id persisted for idempotent retries");
+  assert.ok(checkout.includes("csrfToken: account.csrfToken"), "checkout POST carries the session CSRF token");
   assert.ok(checkout.includes("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"), "publishable key from the public env");
   assert.ok(checkout.includes("normalizeApiBase(process.env.NEXT_PUBLIC_API_ACCESS_BASE_URL)"), "API base via normalizeApiBase");
   assert.ok(checkout.includes("turnstileToken"), "turnstile token is obtained and passed");
+  assert.ok(checkout.includes("Continue to payment — pay $450 deposit"), "deposit presentation preserved");
+  assert.ok(checkout.includes("Start the pilot — $450 deposit today"), "deposit header preserved");
   assert.ok(checkout.includes("https://verify.solve-lang.com/install"), "success panel links the existing install path");
   assert.ok(checkout.includes("within one business day"), "success panel states the kickoff email timing");
   assert.ok(checkout.includes("isPilotCheckoutSuccess(window.location.search)"), "no success claim without the return parameters");
+  assert.doesNotMatch(checkout, /createEmbeddedCheckoutPage/, "no embedded Checkout Session mount remains");
+  assert.doesNotMatch(checkout, /checkout\.stripe\.com/, "no hosted Checkout redirect remains");
 
   // Standing claims rule: no benchmark percentage figures anywhere on the pilot surface.
   for (const source of [page, checkout]) {

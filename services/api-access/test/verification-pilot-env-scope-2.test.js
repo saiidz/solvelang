@@ -30,7 +30,7 @@ test("ApiAccessFunction serves the Stripe webhook and holds the pilot table poin
     "the webhook writer must hold the pilot table pointer",
   );
   assert.ok(
-    !block.includes("Path: /public/verification-pilot/checkout"),
+    !block.includes("Path: /customer/verification-pilot/checkout"),
     "ApiAccessFunction must not serve the pilot checkout route (that doorway is VerificationPilotFunction's)",
   );
 });
@@ -38,7 +38,7 @@ test("ApiAccessFunction serves the Stripe webhook and holds the pilot table poin
 test("VerificationPilotFunction serves the checkout doorway and the operator reads", async () => {
   const source = await readFile(templateUrl, "utf8");
   const block = resourceBlock(source, "VerificationPilotFunction");
-  assert.ok(block.includes("Path: /public/verification-pilot/checkout"), "VerificationPilotFunction serves the checkout doorway");
+  assert.ok(block.includes("Path: /customer/verification-pilot/checkout"), "VerificationPilotFunction serves the checkout doorway");
   assert.ok(block.includes("Path: /internal/verification-pilots"), "VerificationPilotFunction serves the operator list read");
   assert.ok(block.includes("Path: /internal/verification-pilots/{pilotId}"), "VerificationPilotFunction serves the operator single read");
   assert.ok(
