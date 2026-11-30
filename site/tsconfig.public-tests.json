@@ -21,6 +21,7 @@
     "app/(english)/solutions/solutions-data.ts",
     "app/(english)/docs/docs-data.ts",
     "app/verification/demo-data.ts",
-    "app/verification/pilot/pilot.ts"
+    "app/verification/pilot/pilot.ts",
+    "app/repo-fix-audit/audit.ts"
   ]
 }
