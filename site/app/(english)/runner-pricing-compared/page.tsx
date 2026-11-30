@@ -25,7 +25,7 @@ export default function RunnerPricingComparedPage() {
         <p className="text-sm font-semibold uppercase tracking-[0.24em] text-accent">SolveLang Runner Pricing Compared</p>
         <h1 className="mt-5 max-w-5xl text-balance text-4xl font-semibold tracking-tight sm:text-6xl">Runner pricing, compared honestly.</h1>
         <p className="mt-6 max-w-3xl text-lg leading-8 text-muted sm:text-xl">SolveLang is not the cheapest headline rate in this table. It is the only one that meters per second.</p>
-        <p className="mt-4 max-w-3xl leading-7 text-muted">Every rate below was read from the provider’s own published pricing page on November 28, 2026. GitHub’s rate is its January 2026 rate card. Rates change; we re-read this table monthly and date every read. This page was published November 28, 2026.</p>
+        <p className="mt-4 max-w-3xl leading-7 text-muted">Every rate below was read from the provider’s own published pricing page on November 28, 2026. GitHub’s rate is its <a href="/minutes-cost/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=pricing-compared" className="font-semibold text-accent">January 2026 rate card</a>. Rates change; we re-read this table monthly and date every read. This page was published November 28, 2026.</p>
         <div className="mt-10 max-w-4xl overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm leading-6">
             <caption className="pb-3 text-left font-semibold text-ink">Hosted GitHub Actions runners — published rates, 2 vCPU Linux</caption>

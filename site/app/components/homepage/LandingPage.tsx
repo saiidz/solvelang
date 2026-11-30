@@ -147,7 +147,7 @@ export default function LandingPage() {
               <p className="mt-3 text-sm leading-6 text-body">GitHub rate from GitHub’s rate card, January 2026.</p>
             </div>
             <p className="mt-6 max-w-2xl leading-8 text-body" data-reveal style={{ "--i": 4 } as React.CSSProperties}>Every minute carries Job Protection — billed only for jobs a SolveLang machine actually ran, exactly once.</p>
-            <div className="flex flex-wrap gap-x-10" data-reveal style={{ "--i": 5 } as React.CSSProperties}><Link href="/services/" className={styles.darkInlineLink}>How it works <span aria-hidden="true">↗</span></Link><Link href="/solutions/job-protection/" className={styles.darkInlineLink}>The guarantees <span aria-hidden="true">↗</span></Link></div>
+            <div className="flex flex-wrap gap-x-10" data-reveal style={{ "--i": 5 } as React.CSSProperties}><Link href="/services/" className={styles.darkInlineLink}>How it works <span aria-hidden="true">↗</span></Link><Link href="/solutions/job-protection/" className={styles.darkInlineLink}>The guarantees <span aria-hidden="true">↗</span></Link><Link href="/minutes-cost/" className={styles.darkInlineLink}>The full rate card <span aria-hidden="true">↗</span></Link></div>
           </div>
         </section>
 
