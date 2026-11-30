@@ -2038,3 +2038,17 @@ test("verification proof dataset: the published numbers are the recorded numbers
   assert.ok(methodology.includes("missing evidence is not evidence"), "methodology states the backtest evidence rule");
   assert.ok(methodology.includes("are excluded"), "methodology states the proof-set exclusions");
 });
+
+test("MCP server card is published under .well-known in both standard locations", () => {
+  const cardPaths = ["public/.well-known/mcp.json", "public/.well-known/mcp/server-card.json"];
+  const cards = cardPaths.map((path) => JSON.parse(read(path)));
+  assert.deepEqual(cards[1], cards[0]);
+  const card = cards[0];
+  assert.equal(card.serverInfo.name, "solvelang");
+  assert.equal(card.serverInfo.version, "0.5.0");
+  assert.equal(card.protocolVersion, "2025-06-18");
+  assert.equal(card.transport.type, "streamable-http");
+  assert.equal(card.transport.endpoint, "https://mcp.solve-lang.com/mcp");
+  assert.equal(card.capabilities.tools.listChanged, true);
+  assert.equal(card.authentication.required, true);
+});
