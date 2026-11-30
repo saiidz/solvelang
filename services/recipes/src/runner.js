@@ -24,6 +24,7 @@
 import { randomUUID } from "node:crypto";
 
 import { RECIPES_CONFIG_PATH, parseRecipesConfig, recipeEntry } from "./config.js";
+import { AUDIT_PROFILE_NOTE, buildAuditProfileConfig } from "./audit-profile.js";
 import { buildRunRecord } from "./receipt.js";
 
 export function createRecipesRunner(deps) {
@@ -47,6 +48,7 @@ export function createRecipesRunner(deps) {
     installationId = null,
     tenantId = null,
     options = undefined,
+    profile = "repo",
   }) {
     const startedAt = now();
     const id = createId();
@@ -100,15 +102,31 @@ export function createRecipesRunner(deps) {
       });
     }
 
-    const notes = parsed.note ? [parsed.note] : [];
-    const entry = recipeEntry(parsed.config, recipeId);
+    // B3 (config-free audit profile): an explicitly audit-marked
+    // dispatch on a repo with NO config file at the base SHA runs
+    // the built-in default audit profile instead of skipping every
+    // recipe. A present config governs unchanged, and an invalid
+    // config keeps safe defaults — the profile fills an absence,
+    // it never overrides and never rescues.
+    let effective = parsed;
+    if (profile === "audit" && !parsed.present && !parsed.invalid) {
+      effective = {
+        config: buildAuditProfileConfig(registry),
+        invalid: false,
+        present: false,
+        note: AUDIT_PROFILE_NOTE,
+      };
+    }
+
+    const notes = effective.note ? [effective.note] : [];
+    const entry = recipeEntry(effective.config, recipeId);
     if (!entry || entry.enabled !== true) {
       return finish({
         conclusion: "skipped",
         findings: [
           {
             label: "unverified",
-            text: parsed.invalid
+            text: effective.invalid
               ? "Recipe not run: the repo's recipe config is invalid, so all recipes are off (safe defaults)."
               : "Recipe not run: it is not enabled in the repo's .github/solvelang-recipes.json at the base SHA.",
           },
