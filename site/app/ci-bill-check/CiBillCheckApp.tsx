@@ -38,7 +38,7 @@ function TypedMinutesEstimator() {
   return (
     <div className="mb-8 rounded-3xl border border-line bg-panel p-6">
       <h2 className="text-xl font-semibold text-ink">Estimate from your bill&apos;s minutes</h2>
-      <p className="mt-2 text-sm leading-6 text-muted">Type the minutes from your own GitHub bill - the whole minutes GitHub billed you for, by operating system. The GitHub figure prices those minutes on GitHub&apos;s January 2026 rate card (Linux bash.006/min, Windows bash.010/min, macOS bash.062/min). The SolveLang figure is those same minutes at SolveLang Standard&apos;s bash.004/min, metered per second. This is an estimate from your invoice numbers, computed here in your browser - nothing is sent anywhere. Typed minutes are already whole billed minutes, so this mode measures no rounding: for your measured rounding number, run the real-runs check below, which prices your repository&apos;s actual job seconds.</p>
+      <p className="mt-2 text-sm leading-6 text-muted">Type the minutes from your own GitHub bill - the whole minutes GitHub billed you for, by operating system. The GitHub figure prices those minutes on GitHub&apos;s <a href="/minutes-cost/" className="font-semibold text-accent">January 2026 rate card</a> (Linux bash.006/min, Windows bash.010/min, macOS bash.062/min). The SolveLang figure is those same minutes at SolveLang Standard&apos;s bash.004/min, metered per second. This is an estimate from your invoice numbers, computed here in your browser - nothing is sent anywhere. Typed minutes are already whole billed minutes, so this mode measures no rounding: for your measured rounding number, run the real-runs check below, which prices your repository&apos;s actual job seconds.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         <div>
           <label className="block text-sm font-medium text-ink" htmlFor="typed-linux">Linux minutes</label>
@@ -150,6 +150,7 @@ export function CiBillCheckApp() {
                 ))}
               </div>
               <pre className="mt-4 max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-2xl border border-line bg-canvas p-4 text-xs leading-5 text-ink">{markdown}</pre>
+              <p className="mt-4 text-sm leading-6 text-muted">That rounding number is the first lever: <a href="/reduce-bill/" className="font-semibold text-accent">how to reduce your GitHub Actions bill</a> works the levers in order, starting with deleting it.</p>
             </>
           ) : (
             <p className="mt-2 text-sm text-muted">No check yet. One honesty note up front: GitHub does not charge for standard runners on public repositories, so this is a comparison of the two billing models over real measured work - it is what the same work would cost under each model, and on private repositories the per-minute model is the one that bills.</p>
