@@ -82,3 +82,24 @@ test("homepage trial line is reconciled with claim activation (SS7.6)", async ()
   );
   assert.ok(!landing.includes("added automatically when you connect GitHub"), "old automatic wording gone");
 });
+
+test("cookie policy describes Google Analytics truthfully (GTM wording update)", async () => {
+  const [privacy, cookie] = await Promise.all([
+    source("app/(english)/privacy-policy/page.tsx"),
+    source("app/(english)/cookie-policy/page.tsx"),
+  ]);
+  for (const phrase of [
+    "This website uses Google Tag Manager and Google Analytics (GA4), a web analytics service provided by Google",
+    "Google Analytics sets cookies (for example _ga and _ga_HQ727J1C5B)",
+    "This website does not load advertising pixels, and analytics information is not used for advertising.",
+    "the analytics cookies described above",
+  ]) {
+    assert.ok(cookie.includes(phrase), `cookie policy phrase: ${phrase}`);
+  }
+  assert.ok(
+    !cookie.includes("does not load advertising pixels or third-party web analytics"),
+    "false no-analytics claim removed from cookie policy",
+  );
+  assert.ok(!cookie.includes("does not enable optional tracking"), "false no-tracking claim removed from cookie policy");
+  assert.ok(!privacy.includes("we do not use analytics or marketing cookies"), "false no-analytics claim removed from privacy policy");
+});
