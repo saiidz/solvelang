@@ -5,10 +5,10 @@ import test from "node:test";
 import { fileURLToPath } from "node:url";
 
 // README top block (QA for the browser-run capture PR), re-pinned for the
-// 0.4.0 release: pin the badge block, the capture line, the tagline lift,
+// 0.5.0 release: pin the badge block, the capture line, the tagline lift,
 // the verification note, and the working MCP one-liner at the top of the
-// ROOT README. The 0.4.0 package ships a single executable, so the bare
-// `npx --yes @solvelang/mcp-server@0.4.0` form is the working one-liner.
+// ROOT README. The 0.5.0 package ships a single executable, so the bare
+// `npx --yes @solvelang/mcp-server@0.5.0` form is the working one-liner.
 
 function resolveFromHere(...urls: string[]): URL {
   for (const url of urls) {
@@ -24,7 +24,7 @@ const CAPTURE_LINE =
   "![SolveLang running in the browser: a two-file workspace executes locally and prints its deterministic output](docs/demo/solvelang-run.gif)";
 const TAGLINE =
   "> **A readable, explainable workflow language and local-first analysis toolkit for AI-assisted business and coding workflows.**";
-const WORKING = "npx --yes @solvelang/mcp-server@0.4.0";
+const WORKING = "npx --yes @solvelang/mcp-server@0.5.0";
 const FAILING = "npx --yes @solvelang/mcp-server@0.3.0";
 
 async function rootReadme(): Promise<string> {
@@ -41,11 +41,11 @@ test("root README opens with title, badge block, then the capture", async () => 
 test("tagline leads; the dated verification note follows it unchanged", async () => {
   const readme = await rootReadme();
   const taglineAt = readme.indexOf(TAGLINE);
-  const noteAt = readme.indexOf("## Current verification \u2014 2026-11-26");
+  const noteAt = readme.indexOf("## Current verification \u2014 2026-11-30");
   assert.ok(taglineAt >= 0, "tagline present");
   assert.ok(noteAt > taglineAt, "verification note moved below the tagline");
   assert.ok(
-    readme.includes("MCP v0.4.0 is published on npm and GitHub; main protection is enforced."),
+    readme.includes("MCP v0.5.0 is published on npm and GitHub; main protection is enforced."),
     "verification note line 1 tracks the current release",
   );
   assert.ok(readme.includes("Older checkpoints below are historical."), "verification note line 2 unchanged");
@@ -54,7 +54,7 @@ test("tagline leads; the dated verification note follows it unchanged", async ()
 test("working MCP one-liner sits near the top; the failing bare form is absent", async () => {
   const readme = await rootReadme();
   const cmdAt = readme.indexOf(WORKING);
-  const noteAt = readme.indexOf("## Current verification \u2014 2026-11-26");
+  const noteAt = readme.indexOf("## Current verification \u2014 2026-11-30");
   assert.ok(cmdAt >= 0, "working bare npx command present");
   assert.ok(cmdAt < noteAt, "one-liner sits above the verification note, near the top");
   assert.ok(!readme.includes(FAILING), "the stale 0.3.0 bare npx form must not appear");
