@@ -366,6 +366,14 @@ export function createRecipesService(overrides = {}) {
             baseSha: body.baseSha ?? null,
             installationId: body.installationId ?? null,
             tenantId: body.tenantId ?? config.tenantId ?? null,
+            // B3: an operator may mark a manual dispatch as an audit
+            // run (profile "audit" — the config-free default profile
+            // for repos with no config file) and may pass explicit
+            // per-dispatch recipe options (the concierge fix flow:
+            // mode "fix" plus the recipe's own options, chosen by
+            // the operator, never by the profile).
+            profile: body.profile === "audit" ? "audit" : "repo",
+            options: body.options ?? undefined,
           });
           json(res, 200, { record, receipt });
           return;
