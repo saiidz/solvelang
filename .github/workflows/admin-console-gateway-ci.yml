@@ -30,6 +30,36 @@ jobs:
         working-directory: services/admin-console-gateway
     steps:
       - uses: actions/checkout@v4
+
+      - name: Check out the private api-access source
+        uses: actions/checkout@v4
+        with:
+          repository: saiidz/solvelang-platform
+          ref: main
+          ssh-key: ${{ secrets.PLATFORM_PRIVATE_REPO_DEPLOY_KEY }}
+          path: private-src
+
+      - name: Assemble the monorepo layout around the private source
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The api-access suite reads a small set of files outside
+          # services/api-access (workflow contracts, ops policy
+          # contracts, Studio schema sources, the static admin console,
+          # the gateway template and amplify.yml). Copy the real files
+          # from this checkout into the private tree so the suite always
+          # pins the live files. cp -rn: the platform repo's own files
+          # (its CI workflows) win over the copies from here.
+          priv="$GITHUB_WORKSPACE/private-src"
+          mkdir -p "$priv/.github" "$priv/ops" "$priv/admin-console-static" "$priv/site/app/studio/core" "$priv/services/admin-console-gateway"
+          cp -rn "$GITHUB_WORKSPACE/.github/." "$priv/.github/"
+          cp -rn "$GITHUB_WORKSPACE/ops/." "$priv/ops/"
+          cp -rn "$GITHUB_WORKSPACE/admin-console-static/." "$priv/admin-console-static/"
+          cp -n "$GITHUB_WORKSPACE/amplify.yml" "$priv/amplify.yml"
+          cp -n "$GITHUB_WORKSPACE/site/app/studio/core/types.ts" "$GITHUB_WORKSPACE/site/app/studio/core/schema.ts" "$GITHUB_WORKSPACE/site/app/studio/core/workspace-schema.ts" "$priv/site/app/studio/core/"
+          cp -n "$GITHUB_WORKSPACE/services/admin-console-gateway/template.yaml" "$priv/services/admin-console-gateway/template.yaml"
+
       - uses: actions/setup-node@v4
         with:
           node-version: 22
@@ -37,10 +67,10 @@ jobs:
         run: npm test
       - name: Run production preflight contract tests
         working-directory: .
-        run: node --test services/api-access/test/production-admin-console-gateway-preflight.test.js
+        run: node --test private-src/services/api-access/test/production-admin-console-gateway-preflight.test.js
       - name: Run static publication contract tests
         working-directory: .
-        run: node --test services/api-access/test/admin-console-static-publication.test.js
+        run: node --test private-src/services/api-access/test/admin-console-static-publication.test.js
       - name: Build deterministic static Admin release artifact
         working-directory: .
         run: node admin-console-static/build-release.mjs "$RUNNER_TEMP/admin-console-static-release"
