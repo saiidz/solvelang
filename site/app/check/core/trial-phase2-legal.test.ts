@@ -52,14 +52,14 @@ test("privacy policy carries the Phase 2 trial section, retention row and cookie
   assert.ok(!privacy.includes("SolveLang currently uses only the cookies"), "old cookie wording replaced");
 });
 
-test("terms carry the Phase 2 claim sentence and the v5 version in both legal copies", async () => {
+test("terms carry the Phase 2 claim sentence and the v6 version in both legal copies", async () => {
   const [siteCopy, canonicalCopy] = await Promise.all([
     source("app/legal-content.json"),
     readFile(path.join(siteRoot, "../services/entitlements/src/legal-content.json"), "utf8"),
   ]);
   assert.equal(siteCopy, canonicalCopy, "legal copies stay byte-identical");
   const parsed = JSON.parse(siteCopy) as { termsVersion: string; terms: [string, string[]][] };
-  assert.equal(parsed.termsVersion, "2026-11-22-v5");
+  assert.equal(parsed.termsVersion, "2026-11-30-v6");
   const tokens = parsed.terms.find(([heading]) => heading === "Tokens, credits, entitlements, and requests");
   assert.ok(tokens, "tokens section present");
   const trialParagraph = tokens[1].find((p) => p.includes("One trial per person/legal entity"));
