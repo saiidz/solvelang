@@ -26,6 +26,8 @@ import { createServer } from "node:http";
 import { readFileSync } from "node:fs";
 
 import { createRecipesAuditClient } from "./audit.js";
+import { createAppAuth } from "./app-auth.js";
+import { createBindingResolver } from "./bindings.js";
 import { createFixDispatchClient, fixViaMgovEnabled } from "./fix-dispatch.js";
 import { enabledRecipes, parseRecipesConfig } from "./config.js";
 import { createRecipesGitHubClient, splitRepo } from "./github.js";
@@ -63,6 +65,18 @@ const config = {
     (process.env.RECIPES_GITHUB_TOKEN_FILE
       ? readFileSync(process.env.RECIPES_GITHUB_TOKEN_FILE, "utf8").trim()
       : ""),
+  // B2 identity: the Process Solution App credentials used to mint
+  // per-run installation tokens (see createRecipesService). The key
+  // is accepted raw, base64-encoded (the transport-safe form), or
+  // from a file; normalization happens in app-auth.js. When these
+  // are configured, bound runs ride per-customer installation
+  // tokens and the static githubToken above is only the fallback
+  // for runs with no resolver — production wiring sets the App
+  // credentials and NO static token.
+  githubAppId: process.env.RECIPES_GITHUB_APP_ID || "",
+  githubAppPrivateKey: process.env.RECIPES_GITHUB_APP_PRIVATE_KEY || "",
+  githubAppPrivateKeyB64: process.env.RECIPES_GITHUB_APP_PRIVATE_KEY_B64 || "",
+  githubAppPrivateKeyFile: process.env.RECIPES_GITHUB_APP_PRIVATE_KEY_FILE || "",
 };
 
 export function createRecipesService(overrides = {}) {
@@ -75,9 +89,48 @@ export function createRecipesService(overrides = {}) {
       adminToken: config.mgovAdminToken,
       log: (event, detail) => console.error(event, detail),
     });
+  const appPrivateKey =
+    config.githubAppPrivateKey ||
+    (config.githubAppPrivateKeyB64
+      ? Buffer.from(config.githubAppPrivateKeyB64, "base64").toString("utf8")
+      : "") ||
+    (config.githubAppPrivateKeyFile
+      ? readFileSync(config.githubAppPrivateKeyFile, "utf8").trim()
+      : "");
+  const appAuth =
+    overrides.appAuth ??
+    (config.githubAppId && appPrivateKey
+      ? createAppAuth({ appId: config.githubAppId, privateKeyPem: appPrivateKey })
+      : null);
+  const bindingResolver =
+    overrides.bindingResolver ??
+    (appAuth
+      ? createBindingResolver({
+          mgovBase: config.mgovBase,
+          adminToken: config.mgovAdminToken,
+          log: (event, detail) => console.error(event, detail),
+        })
+      : null);
+  // B2: resolve a run's GitHub identity — the repo's governing
+  // installation (from MGOV's binding records) and a freshly minted
+  // installation token for it. Null when App credentials are not
+  // configured (the legacy single-token wiring then applies).
+  const resolveRunIdentity =
+    overrides.resolveRunIdentity ??
+    (appAuth && bindingResolver
+      ? async ({ repo, tenantId }) => {
+          const installationId = await bindingResolver.resolveInstallationId({
+            tenantId: tenantId ?? config.tenantId,
+            repo,
+          });
+          if (!installationId) return null;
+          const token = await appAuth.getInstallationToken(installationId);
+          return { token, installationId };
+        }
+      : null);
   const githubSource =
     overrides.githubSource ??
-    (config.githubToken
+    (config.githubToken || appAuth
       ? createRecipesGitHubClient({ token: config.githubToken })
       : null);
   const fixViaMgov = overrides.fixViaMgov ?? config.fixViaMgov;
@@ -114,6 +167,7 @@ export function createRecipesService(overrides = {}) {
     : null;
   const runner = createRecipesRunner({
     registry,
+    resolveRunIdentity,
     readConfigTextAtRef:
       overrides.readConfigTextAtRef ??
       (async ({ repo, path, ref }) => {
@@ -131,7 +185,7 @@ export function createRecipesService(overrides = {}) {
               findings: [
                 {
                   label: "unverified",
-                  text: "license-headers: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                  text: "license-headers: no GitHub identity available for this run (no governing installation token and no service token configured), so the executor could not run.",
                 },
               ],
             };
@@ -145,7 +199,7 @@ export function createRecipesService(overrides = {}) {
               findings: [
                 {
                   label: "unverified",
-                  text: "import-organization: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                  text: "import-organization: no GitHub identity available for this run (no governing installation token and no service token configured), so the executor could not run.",
                 },
               ],
             };
@@ -159,7 +213,7 @@ export function createRecipesService(overrides = {}) {
               findings: [
                 {
                   label: "unverified",
-                  text: "lint-autofix: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                  text: "lint-autofix: no GitHub identity available for this run (no governing installation token and no service token configured), so the executor could not run.",
                 },
               ],
             };
@@ -173,7 +227,7 @@ export function createRecipesService(overrides = {}) {
               findings: [
                 {
                   label: "unverified",
-                  text: "error-message-refactors: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                  text: "error-message-refactors: no GitHub identity available for this run (no governing installation token and no service token configured), so the executor could not run.",
                 },
               ],
             };
@@ -187,7 +241,7 @@ export function createRecipesService(overrides = {}) {
               findings: [
                 {
                   label: "unverified",
-                  text: "matrix-monorepo-analysis: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                  text: "matrix-monorepo-analysis: no GitHub identity available for this run (no governing installation token and no service token configured), so the executor could not run.",
                 },
               ],
             };
@@ -201,7 +255,7 @@ export function createRecipesService(overrides = {}) {
               findings: [
                 {
                   label: "unverified",
-                  text: "dependency-secret-scanner: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                  text: "dependency-secret-scanner: no GitHub identity available for this run (no governing installation token and no service token configured), so the executor could not run.",
                 },
               ],
             };
@@ -215,7 +269,7 @@ export function createRecipesService(overrides = {}) {
               findings: [
                 {
                   label: "unverified",
-                  text: "code-review: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                  text: "code-review: no GitHub identity available for this run (no governing installation token and no service token configured), so the executor could not run.",
                 },
               ],
             };
@@ -229,7 +283,7 @@ export function createRecipesService(overrides = {}) {
               findings: [
                 {
                   label: "unverified",
-                  text: "security-review: no GitHub token configured for this service (RECIPES_GITHUB_TOKEN / RECIPES_GITHUB_TOKEN_FILE), so the executor could not run. In production the token is a SolveLang Process Solution App installation token.",
+                  text: "security-review: no GitHub identity available for this run (no governing installation token and no service token configured), so the executor could not run.",
                 },
               ],
             };
