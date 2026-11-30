@@ -118,8 +118,19 @@ function response(origin, statusCode, body, cookies = []) {
   };
 }
 
-function assertOrigin(event, adminOrigin) {
-  if (header(event, "origin") !== adminOrigin) {
+function parseAdminOrigins(adminOrigin) {
+  const origins = String(adminOrigin ?? "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
+  if (!origins.length || origins.some((value) => !value.startsWith("https://") || /\s/.test(value))) {
+    throw new Error("Admin origin must use HTTPS.");
+  }
+  return origins;
+}
+
+function assertOrigin(event, adminOrigins) {
+  if (!adminOrigins.includes(header(event, "origin"))) {
     const error = new Error("origin_denied");
     error.statusCode = 403;
     throw error;
@@ -176,17 +187,24 @@ export function createAdminConsoleGateway({
   const upstream = new URL(upstreamBase);
   if (upstream.protocol !== "https:") throw new Error("Admin upstream API must use HTTPS.");
   if (typeof upstreamSecret !== "string" || upstreamSecret.length < 32) throw new Error("Admin upstream secret is required.");
-  if (!/^https:\/\//.test(adminOrigin ?? "")) throw new Error("Admin origin must use HTTPS.");
+  const adminOrigins = parseAdminOrigins(adminOrigin);
+  // Responses carry the requesting console origin when it is on the
+  // allowlist, so CORS matches the page the operator actually opened;
+  // anything else falls back to the primary (first) configured origin.
+  const responseOrigin = (event) => {
+    const presented = header(event, "origin");
+    return adminOrigins.includes(presented) ? presented : adminOrigins[0];
+  };
   const sessions = createSessionCodec(sessionSecret, { now, random });
   const limiter = createLoginLimiter({ now });
 
   async function proxy(event, method, path, mutation) {
     const token = cookieValue(event, ADMIN_COOKIE);
     const session = sessions.read(token);
-    if (!session) return response(adminOrigin, 401, { error: "Authentication required.", code: "admin_session_required" });
-    assertOrigin(event, adminOrigin);
+    if (!session) return response(responseOrigin(event), 401, { error: "Authentication required.", code: "admin_session_required" });
+    assertOrigin(event, adminOrigins);
     if (mutation && !secureEqual(header(event, "x-solvelang-csrf"), session.csrf)) {
-      return response(adminOrigin, 403, { error: "Request verification failed.", code: "csrf_denied" });
+      return response(responseOrigin(event), 403, { error: "Request verification failed.", code: "csrf_denied" });
     }
 
     const target = new URL(path, `${upstream.origin}/`);
@@ -203,19 +221,19 @@ export function createAdminConsoleGateway({
     const text = await upstreamResponse.text();
     let payload;
     try { payload = text ? JSON.parse(text) : {}; } catch { payload = { error: "Upstream response was invalid.", code: "upstream_invalid" }; }
-    return response(adminOrigin, upstreamResponse.status, payload);
+    return response(responseOrigin(event), upstreamResponse.status, payload);
   }
 
   return async function handle(event) {
     try {
       const method = event?.requestContext?.http?.method ?? "GET";
       const path = route(event);
-      if (method === "OPTIONS") return response(adminOrigin, 204, {});
+      if (method === "OPTIONS") return response(responseOrigin(event), 204, {});
 
       if (method === "POST" && path === "/session/login") {
-        assertOrigin(event, adminOrigin);
+        assertOrigin(event, adminOrigins);
         const source = event?.requestContext?.http?.sourceIp ?? "unknown";
-        if (!limiter.allow(source)) return response(adminOrigin, 429, { error: "Sign-in is temporarily unavailable.", code: "login_throttled" });
+        if (!limiter.allow(source)) return response(responseOrigin(event), 429, { error: "Sign-in is temporarily unavailable.", code: "login_throttled" });
         const body = jsonBody(event);
         // Named operator accounts: credential verification is
         // delegated to api-access over the admin-secret channel
@@ -238,24 +256,24 @@ export function createAdminConsoleGateway({
             }),
           });
         } catch {
-          return response(adminOrigin, 502, { error: "Upstream response was invalid.", code: "upstream_invalid" });
+          return response(responseOrigin(event), 502, { error: "Upstream response was invalid.", code: "upstream_invalid" });
         }
         const text = await upstreamResponse.text();
         let payload;
         try { payload = text ? JSON.parse(text) : {}; } catch { payload = { error: "Upstream response was invalid.", code: "upstream_invalid" }; }
         if (!upstreamResponse.ok) {
           logger.warn({ type: "admin_login_rejected" });
-          return response(adminOrigin, upstreamResponse.status, payload);
+          return response(responseOrigin(event), upstreamResponse.status, payload);
         }
         const operator = payload?.operator;
         if (!operator || typeof operator.accountId !== "string" || !operator.accountId
           || typeof operator.email !== "string" || !operator.email) {
-          return response(adminOrigin, 502, { error: "Upstream response was invalid.", code: "upstream_invalid" });
+          return response(responseOrigin(event), 502, { error: "Upstream response was invalid.", code: "upstream_invalid" });
         }
         limiter.clear(source);
         const token = sessions.issue({ accountId: operator.accountId, email: operator.email });
         const session = sessions.read(token);
-        return response(adminOrigin, 200, {
+        return response(responseOrigin(event), 200, {
           authenticated: true,
           csrfToken: session.csrf,
           expiresAt: session.exp,
@@ -264,10 +282,10 @@ export function createAdminConsoleGateway({
       }
 
       if (method === "GET" && path === "/session") {
-        assertOrigin(event, adminOrigin);
+        assertOrigin(event, adminOrigins);
         const session = sessions.read(cookieValue(event, ADMIN_COOKIE));
-        if (!session) return response(adminOrigin, 401, { authenticated: false });
-        return response(adminOrigin, 200, {
+        if (!session) return response(responseOrigin(event), 401, { authenticated: false });
+        return response(responseOrigin(event), 200, {
           authenticated: true,
           csrfToken: session.csrf,
           expiresAt: session.exp,
@@ -279,11 +297,11 @@ export function createAdminConsoleGateway({
 
       if (method === "POST" && path === "/session/logout") {
         const session = sessions.read(cookieValue(event, ADMIN_COOKIE));
-        assertOrigin(event, adminOrigin);
+        assertOrigin(event, adminOrigins);
         if (!session || !secureEqual(header(event, "x-solvelang-csrf"), session.csrf)) {
-          return response(adminOrigin, 403, { error: "Request verification failed.", code: "csrf_denied" });
+          return response(responseOrigin(event), 403, { error: "Request verification failed.", code: "csrf_denied" });
         }
-        return response(adminOrigin, 200, { signedOut: true }, [clearCookie()]);
+        return response(responseOrigin(event), 200, { signedOut: true }, [clearCookie()]);
       }
 
       if (method === "GET" && path === "/customers") {
@@ -307,15 +325,15 @@ export function createAdminConsoleGateway({
       if (method === "POST" && path === "/crm/tasks") return await proxy(event, "POST", "/internal/admin/customers/tasks", true);
       if (method === "POST" && path === "/crm/tasks/update") return await proxy(event, "POST", "/internal/admin/customers/tasks/update", true);
 
-      return response(adminOrigin, 404, { error: "Not found.", code: "not_found" });
+      return response(responseOrigin(event), 404, { error: "Not found.", code: "not_found" });
     } catch (error) {
-      if (error instanceof SyntaxError) return response(adminOrigin, 400, { error: "Invalid request.", code: "invalid_request" });
-      if (error?.message === "origin_denied") return response(adminOrigin, 403, { error: "Origin denied.", code: "origin_denied" });
+      if (error instanceof SyntaxError) return response(responseOrigin(event), 400, { error: "Invalid request.", code: "invalid_request" });
+      if (error?.message === "origin_denied") return response(responseOrigin(event), 403, { error: "Origin denied.", code: "origin_denied" });
       if (error?.message === "termination_confirmation_required") {
-        return response(adminOrigin, 400, { error: "Exact termination confirmation is required.", code: "termination_confirmation_required" });
+        return response(responseOrigin(event), 400, { error: "Exact termination confirmation is required.", code: "termination_confirmation_required" });
       }
       logger.error({ type: "admin_gateway_error", code: "request_failed" });
-      return response(adminOrigin, error?.statusCode ?? 500, { error: "Request failed.", code: "request_failed" });
+      return response(responseOrigin(event), error?.statusCode ?? 500, { error: "Request failed.", code: "request_failed" });
     }
   };
 }
