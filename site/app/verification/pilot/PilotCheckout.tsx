@@ -138,6 +138,7 @@ export function PilotCheckout() {
   const startedRef = useRef(false);
   const accountRef = useRef<CustomerDashboard | null>(null);
   const [email, setEmail] = useState("");
+  const [accountReady, setAccountReady] = useState(false);
   const [repo, setRepo] = useState("");
   const [turnstileToken, setTurnstileToken] = useState("");
   const [turnstileReset, setTurnstileReset] = useState(0);
@@ -162,6 +163,7 @@ export function PilotCheckout() {
         if (!active) return;
         accountRef.current = account;
         setEmail(account.email);
+        setAccountReady(true);
         setPhase("form");
       } catch (caught) {
         if (!active) return;
@@ -184,7 +186,6 @@ export function PilotCheckout() {
   const repoValid = isValidPilotRepo(repo);
   const turnstilePending = TURNSTILE_SITE_KEY.length > 0 && !turnstileToken;
   const busy = phase === "creating";
-  const hasAccount = accountRef.current !== null;
 
   async function startPayment() {
     const account = accountRef.current;
@@ -374,7 +375,7 @@ export function PilotCheckout() {
           </p>
           <button
             type="button"
-            disabled={busy || !hasAccount || !repoValid || turnstilePending}
+            disabled={busy || !accountReady || !repoValid || turnstilePending}
             onClick={() => void startPayment()}
             className="mt-5 w-full rounded-xl bg-canvas px-4 py-3 text-sm font-semibold text-ink hover:bg-panel-alt disabled:opacity-60"
           >
