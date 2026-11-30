@@ -25,6 +25,7 @@ import { randomUUID } from "node:crypto";
 
 import { RECIPES_CONFIG_PATH, parseRecipesConfig, recipeEntry } from "./config.js";
 import { AUDIT_PROFILE_NOTE, buildAuditProfileConfig } from "./audit-profile.js";
+import { withRunGitHubIdentity } from "./run-context.js";
 import { buildRunRecord } from "./receipt.js";
 
 export function createRecipesRunner(deps) {
@@ -33,6 +34,7 @@ export function createRecipesRunner(deps) {
     readConfigTextAtRef,
     executeRecipe,
     postAudit,
+    resolveRunIdentity = null,
     now = () => Date.now(),
     createId = () => randomUUID(),
     log = () => {},
@@ -53,6 +55,7 @@ export function createRecipesRunner(deps) {
     const startedAt = now();
     const id = createId();
     const definition = registry.get(recipeId);
+    let effectiveInstallationId = installationId;
     const finish = async ({ conclusion, findings, notes, executor }) => {
       const { record, receipt } = buildRunRecord({
         id,
@@ -65,7 +68,7 @@ export function createRecipesRunner(deps) {
         baseSha,
         headSha,
         prNumber,
-        installationId,
+        installationId: effectiveInstallationId,
         startedAt,
         finishedAt: now(),
         executor,
@@ -84,10 +87,42 @@ export function createRecipesRunner(deps) {
       });
     }
 
+    // B2 (per-customer installation tokens): when the wiring
+    // provides an identity resolver, the run MUST ride the
+    // governing installation's token — resolved before any GitHub
+    // read, and failing closed (an honest error record) when no
+    // identity can be resolved. There is no fallback to a
+    // service-wide token on this path.
+    let identity = null;
+    if (resolveRunIdentity) {
+      try {
+        identity = await resolveRunIdentity({ repo, tenantId, installationId });
+      } catch (err) {
+        log("recipes_identity_resolution_failed", `${repo} ${err?.name || "Error"}`);
+        identity = null;
+      }
+      if (!identity) {
+        return finish({
+          conclusion: "error",
+          findings: [
+            {
+              label: "unverified",
+              text: "Recipe not run: no governing SolveLang installation could be resolved for this repo (the repo is not bound to the run's tenant, or its installation token could not be minted). No other identity was used.",
+            },
+          ],
+          notes: [],
+          executor: definition.identityClass,
+        });
+      }
+      effectiveInstallationId = identity.installationId ?? effectiveInstallationId;
+    }
+
     let parsed;
     try {
       const configText = baseSha
-        ? await readConfigTextAtRef({ repo, path: RECIPES_CONFIG_PATH, ref: baseSha })
+        ? await withRunGitHubIdentity(identity, () =>
+            readConfigTextAtRef({ repo, path: RECIPES_CONFIG_PATH, ref: baseSha })
+          )
         : null;
       parsed = parseRecipesConfig(configText, registry);
     } catch (err) {
@@ -137,19 +172,21 @@ export function createRecipesRunner(deps) {
     }
 
     try {
-      const outcome = await executeRecipe({
-        definition,
-        repo,
-        trigger,
-        runId: id,
-        tenantId,
-        baseSha,
-        headSha,
-        prNumber,
-        installationId,
-        options: options ?? entry.options ?? {},
-        configEntry: entry,
-      });
+      const outcome = await withRunGitHubIdentity(identity, () =>
+        executeRecipe({
+          definition,
+          repo,
+          trigger,
+          runId: id,
+          tenantId,
+          baseSha,
+          headSha,
+          prNumber,
+          installationId: effectiveInstallationId,
+          options: options ?? entry.options ?? {},
+          configEntry: entry,
+        })
+      );
       return finish({
         conclusion: outcome?.conclusion ?? "success",
         findings: outcome?.findings ?? [],

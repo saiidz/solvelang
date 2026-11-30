@@ -1,10 +1,15 @@
 // GitHub REST client for the recipes service — only the surface the
-// license-headers executor needs, all of it under ONE injected token
-// (in production: a SolveLang Process Solution App installation
-// token, the identity class the license-headers recipe runs under).
+// license-headers executor needs. Identity (B2): every request rides
+// the ACTIVE run's token — the governing SolveLang Process Solution
+// App installation token the runner resolved for the repo being read
+// (src/run-context.js) — falling back to the token this client was
+// constructed with only when no run identity is active (the legacy
+// single-token wiring, kept for unbound/dev use).
 // Mirrors services/verification/src/github.js discipline: errors
 // surface as GitHubClientError with the HTTP status only — GitHub
 // error bodies are never propagated into logs, records or receipts.
+
+import { currentRunGitHubIdentity } from "./run-context.js";
 
 const GITHUB_API_BASE = "https://api.github.com";
 const GITHUB_API_VERSION = "2022-11-28";
@@ -24,19 +29,23 @@ export function splitRepo(repo) {
   return { owner, name };
 }
 
-export function createRecipesGitHubClient({ token, fetchImpl = fetch } = {}) {
-  if (typeof token !== "string" || !token) {
-    throw new Error("GitHub token is required.");
-  }
+export function createRecipesGitHubClient({ token = "", fetchImpl = fetch } = {}) {
 
   async function request(method, route, body) {
+    // B2: the active run's installation token wins over the
+    // constructed fallback token; with neither, the request fails
+    // closed instead of riding an anonymous or wrong identity.
+    const activeToken = currentRunGitHubIdentity()?.token || token;
+    if (!activeToken) {
+      throw new RecipesGitHubError(0, "github_token_unavailable");
+    }
     let response;
     try {
       response = await fetchImpl(`${GITHUB_API_BASE}${route}`, {
         method,
         headers: {
           accept: "application/vnd.github+json",
-          authorization: `Bearer ${token}`,
+          authorization: `Bearer ${activeToken}`,
           "x-github-api-version": GITHUB_API_VERSION,
           "user-agent": USER_AGENT,
           ...(body !== undefined ? { "content-type": "application/json" } : {}),
