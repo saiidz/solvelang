@@ -6,6 +6,7 @@ import { createApiAccessHandler } from "../src/api-handler.js";
 import { parseApiAccessEnvironment } from "../src/config.js";
 import {
   PRODUCT_CONNECT_STATE_TTL_MS,
+  PRODUCT_CONNECT_STATE_TTL_SECONDS,
   createProductConnectLinkService,
   mintProductConnectState,
 } from "../src/product-connect-link.js";
@@ -48,6 +49,9 @@ function configuredLink() {
     bindingSecret: BINDING_SECRET,
     slug: "solvelang-process-solution",
     now: () => NOW,
+    mgovBaseUrl: "https://mgov.example.test",
+    mgovAdminToken: "mgov-admin-token",
+    fetchImpl: async () => ({ ok: true, status: 201 }),
   });
 }
 
@@ -85,30 +89,33 @@ test("signed-in customer gets a connect link whose state verifies", async () => 
   // The tenant is the session's own account id, and the expiry is
   // ~10 minutes out (exactly the TTL from the minting instant).
   assert.equal(payload.tenantId, ACCOUNT_ID);
-  assert.equal(payload.exp, NOW + PRODUCT_CONNECT_STATE_TTL_MS);
-  assert.ok(Math.abs(payload.exp - 600_000 - Date.now()) < 60_000, "exp is roughly ten minutes from now");
+  assert.equal(payload.exp, Math.floor(NOW / 1_000) + PRODUCT_CONNECT_STATE_TTL_SECONDS);
+  assert.ok(
+    Math.abs(payload.exp - PRODUCT_CONNECT_STATE_TTL_SECONDS - Math.floor(Date.now() / 1_000)) < 60,
+    "exp is roughly ten minutes from now, in epoch seconds",
+  );
 });
 
-test("state is minted server-side only: callers cannot set tenant or expiry", () => {
+test("state is minted server-side only: callers cannot set tenant or expiry", async () => {
   // Extra caller-supplied fields are ignored by both the service and
   // the minter: the tenant comes from the caller's session argument
   // and the expiry is always the server-side TTL.
   const link = configuredLink();
-  const { installUrl } = link.createConnectLink(ACCOUNT_ID, { tenantId: "acct_someone_else", exp: 0 });
+  const { installUrl } = await link.createConnectLink(ACCOUNT_ID, { tenantId: "acct_someone_else", exp: 0 });
   const forged = decodeState(new URL(installUrl).searchParams.get("state"));
   assert.equal(forged.payload.tenantId, ACCOUNT_ID);
-  assert.equal(forged.payload.exp, NOW + PRODUCT_CONNECT_STATE_TTL_MS);
+  assert.equal(forged.payload.exp, Math.floor(NOW / 1_000) + PRODUCT_CONNECT_STATE_TTL_SECONDS);
   const minted = decodeState(
     mintProductConnectState({ tenantId: ACCOUNT_ID, bindingSecret: BINDING_SECRET, now: () => NOW, exp: 0, state: "preset" }),
   );
-  assert.equal(minted.payload.exp, NOW + PRODUCT_CONNECT_STATE_TTL_MS);
+  assert.equal(minted.payload.exp, Math.floor(NOW / 1_000) + PRODUCT_CONNECT_STATE_TTL_SECONDS);
 });
 
 test("tampered or expired states do not verify", () => {
   const fresh = mintProductConnectState({ tenantId: ACCOUNT_ID, bindingSecret: BINDING_SECRET, now: () => NOW });
   const { payloadPart, signature, payload } = decodeState(fresh);
   assert.equal(signature, expectedSignature(payloadPart));
-  assert.ok(payload.exp > Date.now(), "a freshly minted state is unexpired");
+  assert.ok(payload.exp > Math.floor(Date.now() / 1_000), "a freshly minted state is unexpired");
   // Tampering with the payload (a different tenant, a later expiry)
   // breaks the signature, so the receiving side rejects it.
   const tamperedPart = Buffer.from(
@@ -127,7 +134,7 @@ test("tampered or expired states do not verify", () => {
       now: () => NOW - PRODUCT_CONNECT_STATE_TTL_MS - 1_000,
     }),
   );
-  assert.ok(stale.payload.exp < Date.now(), "a state minted over ten minutes ago is expired");
+  assert.ok(stale.payload.exp < Math.floor(Date.now() / 1_000), "a state minted over ten minutes ago is expired");
   assert.equal(stale.signature, expectedSignature(stale.payloadPart), "expiry is checked on a verified payload");
 });
 

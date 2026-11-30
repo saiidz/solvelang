@@ -9,7 +9,6 @@ on:
       - 'services/api-access/test/customer-priority-api-runtime.test.js'
       - 'services/api-access/customer-priority-api-template.yaml'
       - '.github/workflows/customer-priority-api-ci.yml'
-      - 'docs/product/customer-priority-api-wiring.md'
   push:
     branches: [main]
     paths:

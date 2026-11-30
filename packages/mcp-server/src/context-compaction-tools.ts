@@ -13,7 +13,7 @@ function textResult(value: unknown) {
 }
 
 const compactStructuredInputSchema = z.object({
-  kind: z.enum(["json", "log", "diff"]),
+  kind: z.enum(["json", "log", "diff"]).describe("Input kind to compact: json, log, or diff"),
   path: z.string().min(1).max(4_096).optional()
     .describe("Optional workspace-relative structured text path. Preferred when the source already exists on disk."),
   rawText: z.string().min(1).max(MAX_STRUCTURED_COMPACTION_INPUT_BYTES).optional()
@@ -25,15 +25,15 @@ const compactStructuredInputSchema = z.object({
 });
 
 const lineRleExpansionInputSchema = z.object({
-  kind: z.enum(["log", "diff"]),
-  sourceSha256: z.string().regex(/^[a-f0-9]{64}$/),
-  sourceBytes: z.number().int().min(1).max(MAX_STRUCTURED_COMPACTION_INPUT_BYTES),
-  candidateSha256: z.string().regex(/^[a-f0-9]{64}$/),
-  candidateBytes: z.number().int().min(1).max(MAX_STRUCTURED_COMPACTION_INPUT_BYTES),
+  kind: z.enum(["log", "diff"]).describe("RLE payload kind: log or diff"),
+  sourceSha256: z.string().regex(/^[a-f0-9]{64}$/).describe("SHA-256 of the original source; expansion fails if the reconstruction differs"),
+  sourceBytes: z.number().int().min(1).max(MAX_STRUCTURED_COMPACTION_INPUT_BYTES).describe("Byte length of the original source"),
+  candidateSha256: z.string().regex(/^[a-f0-9]{64}$/).describe("SHA-256 of the compacted candidate payload"),
+  candidateBytes: z.number().int().min(1).max(MAX_STRUCTURED_COMPACTION_INPUT_BYTES).describe("Byte length of the compacted candidate payload"),
   records: z.array(z.object({
-    segment: z.string().min(1).max(MAX_STRUCTURED_COMPACTION_INPUT_BYTES),
-    count: z.number().int().min(1).max(MAX_LINE_RLE_REPEAT),
-  })).min(1).max(MAX_LINE_RLE_RECORDS),
+    segment: z.string().min(1).max(MAX_STRUCTURED_COMPACTION_INPUT_BYTES).describe("Literal text segment of the compacted payload"),
+    count: z.number().int().min(1).max(MAX_LINE_RLE_REPEAT).describe("Consecutive repetitions of the segment in the source"),
+  })).min(1).max(MAX_LINE_RLE_RECORDS).describe("Line-RLE records that reconstruct the source in order"),
 });
 
 export function registerContextCompactionTools(server: McpServer): void {

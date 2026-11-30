@@ -1,6 +1,7 @@
 import {
   GetCommand,
   PutCommand,
+  ScanCommand,
   TransactWriteCommand,
   UpdateCommand,
 } from "@aws-sdk/lib-dynamodb";
@@ -230,7 +231,7 @@ export function createDynamoCustomerAuthStore(documentClient, tableName) {
       return { accountId: magic.accountId, email: magic.email, authVersion: currentAuthVersion, mfaRequired };
     },
 
-    async ensureAccount({ accountId, email, createdAt }) {
+    async ensureAccount({ accountId, email, createdAt, attribution }) {
       try {
         await documentClient.send(new PutCommand({
           TableName: tableName,
@@ -242,6 +243,14 @@ export function createDynamoCustomerAuthStore(documentClient, tableName) {
             authVersion: 1,
             createdAt,
             updatedAt: createdAt,
+            // First-touch attribution (attribution.js field mapping,
+            // inlined to keep this store dependency-free): present
+            // only when the creating flow carried a tag, and only
+            // ever written by this conditional create - an existing
+            // account's first touch is never overwritten.
+            ...(attribution?.utmSource ? { firstTouchSource: attribution.utmSource } : {}),
+            ...(attribution?.utmMedium ? { firstTouchMedium: attribution.utmMedium } : {}),
+            ...(attribution?.utmCampaign ? { firstTouchCampaign: attribution.utmCampaign } : {}),
           },
           ConditionExpression: "attribute_not_exists(authKey)",
         }));
@@ -256,6 +265,27 @@ export function createDynamoCustomerAuthStore(documentClient, tableName) {
 
     async getAccount(accountId) {
       return account(accountId);
+    },
+
+    // Admin all-accounts list: one bounded scan page over the
+    // account records only (kind = "account"); sessions, magic
+    // links, MFA challenges and throttle records share this table
+    // and are filtered out by DynamoDB. Callers page with the
+    // returned lastEvaluatedKey. Items are FULL account records -
+    // the caller must project to safe fields before returning any
+    // of this to a client (the admin service does).
+    async listAccounts({ limit = 100, exclusiveStartKey } = {}) {
+      const response = await documentClient.send(new ScanCommand({
+        TableName: tableName,
+        FilterExpression: "kind = :account",
+        ExpressionAttributeValues: { ":account": "account" },
+        Limit: limit,
+        ExclusiveStartKey: exclusiveStartKey,
+      }));
+      return {
+        items: response.Items ?? [],
+        lastEvaluatedKey: response.LastEvaluatedKey,
+      };
     },
 
     async getUsername(username) {

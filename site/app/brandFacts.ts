@@ -32,7 +32,7 @@ export const brandFacts = {
   ],
   pricingSummary: billingAvailability,
   contactInformation: { email: "hello@solve-lang.com" },
-  officialSocialProfiles: ["https://github.com/saiidz/solvelang"], parentOrganization: null, subBrands: [],
+  officialSocialProfiles: ["https://github.com/saiidz/solvelang", "https://x.com/solve_lang"], parentOrganization: null, subBrands: [],
   verifiedClaims: ["The canonical SolveLang runtime is implemented in Rust.", "The CLI supports run, validate, tokens, AST, and help commands.", "The repository includes hardened execution modes and source-located diagnostics.", "Workflow Intelligence Studio performs deterministic local-first analysis.", "The public browser preview is intentionally smaller than the Rust runtime.", accountAvailability, billingAvailability],
   claimEvidence: [
     { claim: "positioning", source: "README.md" }, { claim: "runtime and CLI", source: "solvec/src/main.rs" },

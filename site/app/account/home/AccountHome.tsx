@@ -26,6 +26,7 @@ import {
   type RunnerMinutesStartMode,
   type RunnerMinutesStatus,
 } from "@/app/account/core/runner-minutes-account";
+import { AutoReloadCard } from "@/app/account/home/AutoReloadCard";
 import {
   TRIAL_CLAIM_ACTION_LABEL,
   TRIAL_CLAIM_ALTERNATIVES,
@@ -55,6 +56,7 @@ const ACCOUNT_API_BASE = normalizeApiBase(process.env.NEXT_PUBLIC_API_ACCESS_BAS
 const RUNNERS_API_BASE = normalizeApiBase(process.env.NEXT_PUBLIC_RUNNER_MINUTES_BASE_URL || "https://runners.solve-lang.com");
 
 type RunnerMinutesAccountView = {
+  tenantId?: string;
   status?: RunnerMinutesStatus;
   startMode?: RunnerMinutesStartMode;
   pendingApprovals?: RunnerMinutesPendingApproval[];
@@ -80,6 +82,7 @@ export function AccountHome() {
   const [error, setError] = useState("");
   const [balanceState, setBalanceState] = useState<BalanceState>("loading");
   const [minutes, setMinutes] = useState<RunnerMinutesAccountView["balances"] | null>(null);
+  const [minutesTenantId, setMinutesTenantId] = useState("");
   const [minutesStatus, setMinutesStatus] = useState<RunnerMinutesStatus>("active");
   const [minutesStartMode, setMinutesStartMode] = useState<RunnerMinutesStartMode>("auto");
   const [pendingApprovals, setPendingApprovals] = useState<RunnerMinutesPendingApproval[]>([]);
@@ -92,6 +95,7 @@ export function AccountHome() {
 
   function applyMinutesView(view: RunnerMinutesAccountView) {
     setMinutes(view.balances);
+    setMinutesTenantId(typeof view.tenantId === "string" ? view.tenantId : "");
     setMinutesStatus(runnerMinutesStatus(view));
     setMinutesStartMode(runnerMinutesStartMode(view));
     setPendingApprovals(runnerMinutesPendingApprovals(view));
@@ -277,6 +281,7 @@ export function AccountHome() {
             </Link>
           </section>
         </div>
+        <p className="mx-auto mt-6 max-w-5xl text-sm leading-6 text-slate-400">By creating an account you agree to the Terms of Use and the Privacy Policy. We will send you the service notifications described in the Terms, and — where the Terms allow it — marketing messages about SolveLang, which you can stop at any time with one click.</p>
         {error ? (
           <div className="mx-auto mt-6 max-w-5xl">
             <p className="rounded-xl bg-red-400/10 p-4 text-sm text-red-200">{error}</p>
@@ -375,6 +380,11 @@ export function AccountHome() {
                 ) : null}
                 {minutes.cache.gbMonths > 0 ? (
                   <p className="mt-1 text-sm text-slate-400">Speed lane cache: {minutes.cache.gbMonths} GB-months</p>
+                ) : null}
+                {minutesTenantId ? (
+                  <p className="mt-2 text-xs text-slate-500">
+                    Account {minutesTenantId} — this balance belongs to this account only.
+                  </p>
                 ) : null}
               </>
             ) : balanceState === "unavailable" ? (
@@ -482,6 +492,17 @@ export function AccountHome() {
             </div>
             <Link href="/account/runner-minutes-checkout/" className={cardLinkClass}>
               Buy a minutes pack
+            </Link>
+          </section>
+
+          {dashboard ? <AutoReloadCard csrfToken={dashboard.csrfToken} /> : null}
+
+          <section className={cardClass}>
+            <p className={cardEyebrowClass}>Team Context Index</p>
+            <h2 className="mt-3 text-2xl font-bold">Team seats</h2>
+            <p className="mt-4 text-slate-300">Your teams on the hosted MCP service share one context index, billed per seat at  per seat per month — active members only, and the seat count follows your membership automatically.</p>
+            <Link href="/account/team-context/" className={cardLinkClass}>
+              Manage team billing
             </Link>
           </section>
 

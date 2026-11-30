@@ -8,6 +8,9 @@ const { statusPage } = require("../.studio-test-dist/public-site/(english)/statu
 const { observedState, overallState, isCurrentIncident, MAX_HEALTH_AGE_MS } = require("../.studio-test-dist/public-site/(english)/status/status-health.js");
 const { parseStatusObservations, fetchStatusObservations } = require("../.studio-test-dist/public-site/(english)/status/status-live.js");
 const { capabilityGroups, billingAvailability } = require("../.studio-test-dist/public-site/product-capabilities.js");
+const { LIVE_RUNS, RECEIPT_AUDITS, liveTotals, receiptTotals, combinedTotals } = require("../.studio-test-dist/public-site/verification/demo-data.js");
+const { PILOT_TERMS, PILOT_POST_PILOT_PLANS, PILOT_CHECKOUT_PATH, normalizePilotRepo, buildPilotCheckoutRequest, isPilotCheckoutSuccess } = require("../.studio-test-dist/public-site/verification/pilot/pilot.js");
+const { AUDIT_TERMS, AUDIT_FIX_CLASSES, AUDIT_FINDINGS_ONLY, AUDIT_CHECKOUT_PATH, normalizeAuditRepo, buildAuditCheckoutRequest, isAuditCheckoutSuccess } = require("../.studio-test-dist/public-site/repo-fix-audit/audit.js");
 const read = (path) => readFileSync(new URL(`../${path}`, import.meta.url), "utf8");
 const now = Date.parse("2026-09-13T21:00:00Z");
 const healthy = { name: "Test", description: "Test fixture, not live evidence", state: "operational", checkedAt: new Date(now - 1000).toISOString(), validForMs: 60_000 };
@@ -235,7 +238,7 @@ test("homepage carries the Runner Minutes section and the fifth chooser card", (
   assert.ok(sectionStart < landing.indexOf('id="quickstart"'), "runner minutes section precedes the chooser");
   const section = landing.slice(sectionStart, landing.indexOf("styles.builtBand"));
   assert.ok(section.includes("06 / RUNNER MINUTES"), "section eyebrow");
-  assert.ok(section.includes("Your GitHub Actions, on fresh machines, metered per second."), "section heading");
+  assert.ok(section.includes("How much do GitHub Actions minutes cost \u2014 and what does SolveLang charge?"), "section heading");
   assert.ok(section.includes("Runner Minutes are prepaid GitHub Actions runner minutes. Buy a pack once \u2014 minutes never auto-renew \u2014 connect GitHub a single time, and point your workflows at the SolveLang labels. Every job runs on a fresh machine created for that job alone and destroyed when the job ends. Minutes meter per second with a 10-second minimum, and your balance and its expiry are always visible in your account."), "section body");
   assert.ok(section.includes("Start with 300 free Standard minutes: they are added when you connect GitHub and claim them in your account \u2014 no card required \u2014 and stay valid for 30 days."), "trial line");
   assert.ok(section.includes("Standard minutes: 5,000 for $20 \u00b7 25,000 for $100 \u00b7 100,000 for $400. High-Power minutes for heavy jobs are a separate pool at their own prices. Faster is never free: guaranteed on-demand starts draw at 2\u00d7, always shown as their own line."), "price line");
@@ -244,12 +247,12 @@ test("homepage carries the Runner Minutes section and the fifth chooser card", (
   assert.ok(section.includes('href="/solutions/job-protection/"'), "section links to job protection");
   assert.ok(section.includes("How it works"), "services link label");
   assert.ok(section.includes("The guarantees"), "job protection link label");
-  /* the chooser: renumbered eyebrow and five cards, the fifth is Runner Minutes */
+  /* the chooser: renumbered eyebrow and seven cards, the fifth is Runner Minutes */
   assert.ok(landing.includes("07 / START WITH SOLVE"), "chooser eyebrow renumbered");
   assert.ok(!landing.includes("06 / START WITH SOLVE"), "old chooser eyebrow is gone");
   const chooser = landing.slice(landing.indexOf('id="quickstart"'), landing.indexOf("styles.finalSection"));
   const cards = chooser.match(/<article data-reveal/g) ?? [];
-  assert.equal(cards.length, 5, "chooser has five cards");
+  assert.equal(cards.length, 7, "chooser has seven cards");
   assert.ok(chooser.includes("<span>05 / PREPAID RUNNER MINUTES</span>"), "fifth card title line");
   assert.ok(chooser.includes("<h3>Runner Minutes</h3>"), "fifth card heading");
   assert.ok(chooser.includes("Run your GitHub Actions on SolveLang machines. Prepaid minutes, metered per second, on fresh machines created per job."), "fifth card body");
@@ -366,7 +369,7 @@ test("process solution hero pairs the headline with the queue animation", () => 
   assert.match(page, /Become a design partner/);
   assert.match(page, /hello@solve-lang\.com/);
 });
-test("services page publishes the full service list with live and pilot labels", () => {
+test("services page publishes the full service list with live labels", () => {
   const page = read("app/(english)/services/page.tsx");
   assert.match(page, /Runner Minutes/);
   assert.match(page, /How onboarding works/);
@@ -387,7 +390,7 @@ test("services page publishes the full service list with live and pilot labels",
   assert.ok(page.includes("$49") && page.includes("$199") && page.includes("$699"));
   assert.match(page, /\/api-pricing\//);
   assert.match(page, /Merge governance/);
-  assert.match(page, /Pilot status:/);
+  assert.match(page, /Live status:/);
   assert.match(page, /no public price and no self-serve signup/);
   assert.match(page, /\/process-solution\//);
 });
@@ -432,11 +435,27 @@ test("services route is registered for the sitemap and linked in primary navigat
   assert.ok(primaryLinks.some((link) => link.href === "/services/"), "primary navigation links to /services/");
 });
 
-test("process solution page is labeled a pilot with no public price", () => {
+test("process solution page is labeled live with no public price", () => {
   const page = read("app/(english)/process-solution/page.tsx");
-  assert.match(page, />Pilot</);
-  assert.match(page, /Pilot status:/);
+  assert.match(page, />Live</);
+  assert.match(page, /Live status:/);
   assert.match(page, /no public price and no self-serve signup yet/);
+});
+
+test("process solution and services carry the approved Live status line verbatim", () => {
+  const approved = "Live status:</strong> Process Solution is live. The full governed cycle \u2014 plan, combined tree, battery, land \u2014 is proven end-to-end in production, with the landed tree verified identical to the tested tree and every decision written to the audit log. There is no public price and no self-serve signup yet.";
+  const ps = read("app/(english)/process-solution/page.tsx");
+  const sv = read("app/(english)/services/page.tsx");
+  assert.ok(ps.includes(approved), "process solution page carries the approved Live line");
+  assert.ok(sv.includes(approved), "services page carries the approved Live line");
+  assert.doesNotMatch(ps, /Pilot status:|is in pilot/);
+  assert.doesNotMatch(sv, /Pilot status:|is in pilot/);
+  assert.ok(sv.includes("Process Solution (merge governance)</td><td className=\"py-3 pr-4\">Live</td>"), "matrix row is Live");
+  assert.ok(sv.includes("\u2014 (live)</td><td className=\"py-3\">November 25, 2026</td>"), "matrix row verified November 25, 2026");
+  assert.ok(sv.includes("Published \u2014 v0.5.0"), "matrix MCP row is v0.5.0");
+  assert.ok(sv.includes("npx --yes @solvelang/mcp-server@0.5.0"), "matrix MCP row carries the bare 0.5.0 command");
+  const data = read("app/(english)/process-solution/process-solution-data.ts");
+  assert.ok(data.includes("Proven on the live queue"), "CI chips label the live queue");
 });
 
 test("api pricing page carries the runner minutes shelf summary", () => {
@@ -465,6 +484,26 @@ test("api pricing page publishes API plan and runner-minutes schema", () => {
 test("runner minutes checkout points at the live service by default", () => {
   const component = read("app/account/runner-minutes-checkout/EmbeddedRunnerMinutesCheckout.tsx");
   assert.match(component, /NEXT_PUBLIC_RUNNER_MINUTES_BASE_URL \|\| "https:\/\/runners\.solve-lang\.com"/);
+});
+
+test("runner minutes checkout shows the customer balance in its account panel", () => {
+  const component = read("app/account/runner-minutes-checkout/EmbeddedRunnerMinutesCheckout.tsx");
+  // Owner decision (Nov 29, 2026): customer balances are shown. The
+  // checkout reads the same account view as the account home; the
+  // balances slice of that payload is typed, stored from the read,
+  // and rendered - the page may not silently discard it again.
+  assert.match(component, /balances\?: RunnerMinutesAccountBalances/);
+  assert.match(component, /setMinutesBalances\(minutesAccount\.balances \?\? null\)/);
+  assert.match(component, /minutesBalances\.standard\.minutes/);
+  assert.match(component, /minutesBalances\.highPower\.minutes/);
+  assert.match(component, /minutes left/);
+  // The balance block lives inside the account panel: after the
+  // panel's status row and before the paused line that follows it.
+  const panelAt = component.indexOf('Runner minutes: {minutesStatus === "paused" ? "Paused" : "Active"}');
+  const balanceAt = component.indexOf("{minutesBalances ? (");
+  const pausedLineAt = component.indexOf("{RUNNER_MINUTES_PAUSED_LINE}", panelAt);
+  assert.ok(panelAt !== -1 && balanceAt > panelAt, "balance block sits inside the account panel, after the status row");
+  assert.ok(pausedLineAt !== -1 && balanceAt < pausedLineAt, "balance block precedes the paused line in the panel");
 });
 
 test("runner minutes checkout terms state the GitHub fee is absorbed, never passed through", () => {
@@ -1295,6 +1334,16 @@ test("legal footer stays compact on phones: wrapped link flow, never the tall co
   assert.doesNotMatch(footer, /<footer[^>]*bg-white/);
 });
 
+test("legal footer and 404 footer carry the official social profiles: GitHub and X", () => {
+  const footer = read("app/components/LegalFooter.tsx");
+  assert.match(footer, /<nav aria-label="Social profiles"/);
+  assert.match(footer, /href="https:\/\/github\.com\/saiidz\/solvelang" target="_blank" rel="noreferrer">GitHub<\/a>/);
+  assert.match(footer, /href="https:\/\/x\.com\/solve_lang" target="_blank" rel="noreferrer">X \(@solve_lang\)<\/a>/);
+  const notFound = read("app/not-found.tsx");
+  assert.match(notFound, /<nav aria-label="Social profiles"/);
+  assert.match(notFound, /href="https:\/\/x\.com\/solve_lang" target="_blank" rel="noreferrer">X \(@solve_lang\)<\/a>/);
+});
+
 
 test("runner minutes admin page exists, is noindexed, and carries the owner controls", () => {
   const page = read("app/(english)/account/runner-minutes-admin/page.tsx");
@@ -1307,6 +1356,18 @@ test("runner minutes admin page exists, is noindexed, and carries the owner cont
   // status in plain words, with the account id labeled, never raw.
   assert.match(panel, /ADMIN_ACCOUNTS_PATH/);
   assert.match(panel, /Account ID:/);
+  // Every tenant is NAMED on the dash: the card heading is the
+  // account label and the raw tenant id sits beneath it, never the
+  // generic heading with the id as the only identifier.
+  const core = read("app/account/core/runner-minutes-admin.ts");
+  assert.match(core, /label: string;/);
+  assert.match(core, /label: asText\(account\.label\) \|\| tenantId/);
+  assert.match(panel, /<h2 className="text-2xl font-bold">\{account\.label\}<\/h2>/);
+  assert.doesNotMatch(panel, />Minutes account</);
+  assert.ok(
+    panel.indexOf("{account.label}") < panel.indexOf("Account ID:"),
+    "the label heading renders above the tenant id line",
+  );
   assert.match(panel, /Standard minutes/);
   assert.match(panel, /High-power minutes/);
   assert.match(panel, /Paused/);
@@ -1545,9 +1606,9 @@ test("documentation hub documents each guide with problem-first titles and pinne
   );
   const local = guides.find((entry) => entry.slug === "mcp-server-local-setup");
   const localText = JSON.stringify(local);
-  assert.ok(localText.includes("npx -y --package @solvelang/mcp-server@0.3.0 solvelang-mcp"), "local setup guide states the published npx command");
+  assert.ok(localText.includes("npx --yes @solvelang/mcp-server@0.5.0"), "local setup guide states the published npx command");
   assert.ok(localText.includes("SOLVELANG_WORKSPACE_ROOT"), "local setup guide states the workspace root variable");
-  assert.ok(localText.includes("29 read-only tools"), "local setup guide states the published tool count");
+  assert.ok(localText.includes("32 read-only tools"), "local setup guide states the published tool count");
   assert.ok(localText.includes("Node.js 20 or newer"), "local setup guide states the Node requirement");
   const llms = read("public/llms.txt");
   assert.ok(llms.includes("https://www.solve-lang.com/docs/"), "llms.txt links the documentation hub");
@@ -1667,16 +1728,16 @@ test("premium pool is presented exactly: services shelf, FAQ, labels, checkout, 
   assert.ok(llms.includes("solvelang-runners-premium runs the pull request's jobs on the Premium pool, drawing from the Premium balance"), "llms names the premium PR label");
 });
 
-test("Step 1: MCP install surfaces state the working --package command verbatim", () => {
-  const working = "npx -y --package @solvelang/mcp-server@0.3.0 solvelang-mcp";
+test("Step 1: MCP install surfaces state the working bare npx command verbatim", () => {
+  const working = "npx --yes @solvelang/mcp-server@0.5.0";
   const landing = read("app/components/homepage/LandingPage.tsx");
   assert.ok(landing.includes(`<pre><code>${working}</code></pre>`), "homepage card states the working command");
-  assert.doesNotMatch(landing, /npx --yes @solvelang\/mcp-server/);
+  assert.doesNotMatch(landing, /@solvelang\/mcp-server@0\.3\.0/);
   const { guides } = require("../.studio-test-dist/public-site/(english)/docs/docs-data.js");
   const local = guides.find((entry) => entry.slug === "mcp-server-local-setup");
   const localText = JSON.stringify(local);
   assert.ok(localText.includes(working), "local setup guide states the working command");
-  assert.ok(localText.includes("--package"), "local setup guide Codex form uses the --package args");
+  assert.ok(localText.includes("args = [\\\"--yes\\\", \\\"@solvelang/mcp-server@0.5.0\\\"]"), "local setup guide Codex form uses the bare npx args");
   assert.ok(
     localText.includes("the pinned package command above is the supported route today"),
     "local setup guide states the supported-route sentence",
@@ -1685,7 +1746,7 @@ test("Step 1: MCP install surfaces state the working --package command verbatim"
   assert.doesNotMatch(localText, /the npx path above is the supported route today/);
   const setup = read("app/(english)/mcp-setup/page.tsx");
   assert.ok(
-    setup.includes('args = ["-y", "--package", "@solvelang/mcp-server@0.3.0", "solvelang-mcp"]'),
+    setup.includes('args = ["--yes", "@solvelang/mcp-server@0.5.0"]'),
     "mcp setup states the working Codex args",
   );
   assert.ok(setup.includes(`solvelang -- ${working}`), "mcp setup states the working Claude registration");
@@ -1739,16 +1800,16 @@ test("Step 1: /services/ carries the Live/Main/Pilot status matrix verbatim", ()
   assert.ok(matrix.includes("This table is the single reference for what each one is today"), "matrix intro");
   assert.ok(matrix.includes("Pre-1.0 — active development"), "CLI row status");
   assert.ok(matrix.includes("(build <code>565fbc1c</code>)"), "/run/ row names the pinned WASM build");
-  assert.ok(matrix.includes("29 tools in the published package"), "local MCP row tool count");
+  assert.ok(matrix.includes("32 tools in the published package"), "local MCP row tool count");
   assert.ok(
-    matrix.includes("npx -y --package @solvelang/mcp-server@0.3.0 solvelang-mcp"),
+    matrix.includes("npx --yes @solvelang/mcp-server@0.5.0"),
     "local MCP row carries the working install command",
   );
   assert.ok(matrix.includes("10 tools, no server-side workspace"), "hosted MCP row boundary");
   assert.ok(matrix.includes("Start with 300 free Standard minutes when you connect GitHub"), "runner minutes row trial line");
   assert.ok(matrix.includes("faster is never free"), "runner minutes row speed line");
   assert.ok(matrix.includes("Developer $49/month (1,000 credits)"), "API plans row");
-  assert.ok(matrix.includes("There is no public price and no self-serve signup yet."), "pilot row boundary");
+  assert.ok(matrix.includes("There is no public price and no self-serve signup yet."), "process solution row boundary");
   assert.ok(matrix.includes("November 22, 2026"), "matrix verification date");
   assert.doesNotMatch(matrix, /Premium/);
   assert.doesNotMatch(matrix, /44%|24\.8%|token comparison/i);
@@ -1761,4 +1822,316 @@ test("Step 1 S8: the header loading state is a neutral Account label", () => {
     header.includes('sessionState === "loading" ? (\n                <p className="px-4 py-3 text-sm font-semibold text-chrome-muted">Account</p>'),
     "the loading branch renders the neutral Account label",
   );
+});
+
+test("Sweep batch 2: MCP pages state the published v0.5.0 facts and no stale current version", () => {
+  const setupPage = read("app/(english)/mcp-setup/page.tsx");
+  const contextPage = read("app/(english)/solve-context/page.tsx");
+  const docsData = read("app/(english)/docs/docs-data.ts");
+  assert.ok(setupPage.includes("Current verification \u2014 2026-11-30"), "setup page verification date is current");
+  assert.ok(setupPage.includes("Published v0.5.0 plugin path"), "setup page plugin path is v0.5.0");
+  assert.ok(setupPage.includes("the published package distributes the tagged release source, and later main changes require separate distribution."), "setup page states the distribution truth");
+  assert.ok(contextPage.includes("distributed in the tagged MCP v0.5.0 package"), "solve-context states the v0.5.0 package");
+  assert.ok(docsData.includes("The published 0.5.0 package distributes the tagged release source."), "docs guide states the 0.5.0 distribution");
+  assert.doesNotMatch(setupPage, /v0\.3\.0 is published|Published v0\.3\.0|pinned v0\.3\.0/);
+  assert.doesNotMatch(contextPage, /MCP v0\.3\.0/);
+});
+
+test("Status page: runner-minutes note carries no stale pre-deployment clause", () => {
+  const statusData = read("app/(english)/status/status-data.ts");
+  assert.ok(statusData.includes("Live probe: the runner-minutes service answers its public health check. The probe does not run a job or verify balances."), "runner-minutes note states the live probe truth");
+  assert.doesNotMatch(statusData, /until that service is deployed/);
+});
+
+
+test("MCP page: Serverdex badge present with the exact href, src, and alt", () => {
+  const mcpPage = read("app/(english)/mcp/page.tsx");
+  assert.ok(mcpPage.includes('href="https://serverdex.io/server/io-github-saiidz-solvelang?utm_source=badge"'), "mcp page links to the Serverdex listing with the badge source parameter");
+  assert.ok(mcpPage.includes('src="https://serverdex.io/brand/badge.svg"'), "mcp page carries the Serverdex badge image");
+  assert.ok(mcpPage.includes('alt="SolveLang — listed on Serverdex"'), "mcp page badge carries the Serverdex alt text");
+  assert.ok(mcpPage.includes('width="123"'), "mcp page badge carries the specified width");
+  assert.ok(mcpPage.includes('height="40"'), "mcp page badge carries the specified height");
+});
+
+test("the 404 page is the branded route receipt with verified exits", () => {
+  const notFound = read("app/not-found.tsx");
+  assert.match(notFound, /Route check/);
+  assert.match(notFound, /This page doesn&rsquo;t exist\./);
+  assert.match(notFound, /Route receipt/);
+  assert.match(notFound, /HTTP 404/);
+  // The receipt grades the dead route honestly: two failed rows, one verified.
+  assert.equal((notFound.match(/status: "failed"/g) || []).length, 2);
+  assert.equal((notFound.match(/status: "verified"/g) || []).length, 1);
+  // The frozen brand assets, never the logo as text.
+  assert.match(notFound, /\/solvelang-mark\.svg/);
+  assert.match(notFound, /\/solvelang-logo\.svg/);
+  // Every exit is a real route on the site.
+  for (const href of ["/security-scan/", "/ci-bill-check/", "/status/", "/docs/"]) {
+    assert.ok(notFound.includes(`href: "${href}"`) || notFound.includes(`href="${href}"`), `404 page links ${href}`);
+  }
+  assert.match(notFound, /href="\/"/);
+  // Claims discipline: no percentages, no benchmark figures on an error page.
+  assert.doesNotMatch(notFound, /\d+%/);
+  // Operator identity comes from the legal record, never retyped.
+  assert.match(notFound, /legal-content\.json/);
+  assert.match(notFound, /legalContent\.operator/);
+});
+
+test("homepage chooser carries the free tools and verification cards", () => {
+  const landing = read("app/components/homepage/LandingPage.tsx");
+  const chooser = landing.slice(landing.indexOf('id="quickstart"'), landing.indexOf("styles.finalSection"));
+  /* sixth card: the free tools, one line each with its page link */
+  assert.ok(chooser.includes("<span>06 / FREE TOOLS — NO SIGNUP</span>"), "sixth card title line");
+  assert.ok(chooser.includes("<h3>Free tools for any public repo</h3>"), "sixth card heading");
+  assert.ok(chooser.includes("Three checks that run on any public repository today — no account, no install:"), "sixth card lead");
+  assert.ok(chooser.includes('href="/security-scan/"'), "sixth card links the security scan");
+  assert.ok(chooser.includes("Repo Security Scan"), "sixth card names the security scan");
+  assert.ok(chooser.includes('href="/ci-bill-check/"'), "sixth card links the CI bill check");
+  assert.ok(chooser.includes("CI Bill Check"), "sixth card names the CI bill check");
+  assert.ok(chooser.includes("Change Impact Receipts"), "sixth card names the receipts");
+  /* seventh card: Verification with the honest status wording only */
+  assert.ok(chooser.includes("<span>07 / VERIFICATION — LIVE, FREE FOR PUBLIC REPOS</span>"), "seventh card title line");
+  assert.ok(chooser.includes("<h3>SolveLang Verification</h3>"), "seventh card heading");
+  assert.ok(chooser.includes("Proven end-to-end on our own repositories: a deliberately defective pull request was caught in enforce mode, and clean pull requests passed. Now live for any repository — free for public repositories, no card, report-only by default."), "seventh card honest status wording");
+  assert.ok(chooser.includes("every run written to an audit log"), "seventh card audit line");
+  assert.ok(chooser.includes('href="/verification/proof/"'), "seventh card links the public proof");
+  assert.ok(!chooser.includes('href="/install"'), "no card links a site-relative install path");
+});
+
+test("services page publishes the free tools, verification, team context and digest entries", () => {
+  const page = read("app/(english)/services/page.tsx");
+  /* free tools section */
+  assert.ok(page.includes('id="free-tools-heading"'), "free tools section exists");
+  assert.ok(page.includes("Three checks that run on any public repository today — no signup, no install."), "free tools lead line");
+  assert.ok(page.includes('href="/security-scan/"'), "free tools link the security scan");
+  assert.ok(page.includes('href="/ci-bill-check/"'), "free tools link the CI bill check");
+  assert.ok(page.includes('href="/change-impact-receipt/"'), "free tools link the receipts page");
+  /* verification section: live wording, no price, install + proof + backtest links */
+  assert.ok(page.includes('id="verification-heading"'), "verification section exists");
+  assert.ok(page.includes("Live — free for public repositories"), "verification status chip");
+  assert.ok(page.includes("live. Install the app on any repository today — free for public repositories, no card required, report-only by default."), "verification honest status wording");
+  assert.ok(page.includes("13 real pull requests graded with the unverified share published"), "verification status names the public proof");
+  assert.ok(page.includes("There is no public price yet."), "verification status keeps the no-price fact");
+  const vsection = page.slice(page.indexOf('id="verification-heading"'), page.indexOf('id="status-matrix-heading"'));
+  assert.ok(!vsection.includes("$"), "verification section carries no price");
+  assert.ok(vsection.includes('href="https://verify.solve-lang.com/install"'), "verification section links the install URL");
+  assert.ok(vsection.includes('href="/verification/proof/"'), "verification section links the proof page");
+  assert.ok(vsection.includes('href="/verification/backtest/"'), "verification section links the backtest page");
+  assert.ok(vsection.includes('href="/change-impact-receipt/"'), "verification section links the receipts explainer");
+  /* status table rows, all verified November 26, 2026 */
+  assert.ok(page.includes("Free tools (Repo Security Scan, CI Bill Check, Change Impact Receipts)"), "table lists the free tools");
+  assert.ok(page.includes("Team Context Index"), "table lists Team Context Index");
+  assert.ok(page.includes("$8 per seat per month — billing counts active members only, and the owner counts as a seat."), "team context price rule");
+  assert.ok(page.includes("Weekly CI Health Digest"), "table lists the CI digest");
+  assert.ok(page.includes("published Mondays 06:00 EST"), "digest schedule");
+  assert.ok(page.includes("SolveLang Verification</td>"), "table lists Verification");
+  assert.ok(page.includes("November 26, 2026"), "new rows carry the November 26, 2026 verified date");
+  assert.ok(page.includes("November 28, 2026"), "the verification row carries the November 28, 2026 verified date");
+});
+
+test("verification pilot page: fixed terms, Payment Element embedded contract, and success gate", () => {
+  // The fixed owner-approved pilot terms (Nov 29, 2026).
+  assert.equal(PILOT_TERMS.totalDollars, 900);
+  assert.equal(PILOT_TERMS.depositDollars, 450);
+  assert.equal(PILOT_TERMS.balanceDollars, 450);
+  assert.equal(PILOT_TERMS.depositDollars + PILOT_TERMS.balanceDollars, PILOT_TERMS.totalDollars);
+  assert.equal(PILOT_TERMS.durationDays, 14);
+  assert.equal(PILOT_TERMS.maxPrChecks, 200);
+  assert.equal(PILOT_TERMS.creditWindowDaysAfterPilotEnd, 14);
+  assert.deepEqual(PILOT_POST_PILOT_PLANS.map((plan) => [plan.name, plan.monthlyDollars]), [["Starter", 100], ["Team", 200], ["Scale", 400]]);
+  assert.equal(PILOT_CHECKOUT_PATH, "/customer/verification-pilot/checkout");
+
+  // Request building: no email anywhere (identity comes from the
+  // session), repo optional and normalized, turnstile passed only
+  // when present, requestId always carried.
+  assert.deepEqual(buildPilotCheckoutRequest({ repo: "", requestId: "checkout_x" }), { requestId: "checkout_x" });
+  assert.deepEqual(buildPilotCheckoutRequest({ repo: "https://github.com/acme/widgets/", turnstileToken: "tok", requestId: "checkout_x" }), { repo: "acme/widgets", turnstileToken: "tok", requestId: "checkout_x" });
+  assert.equal(buildPilotCheckoutRequest({ repo: "no-slash", requestId: "checkout_x" }), null);
+  assert.equal(normalizePilotRepo("acme/widgets.git"), "acme/widgets");
+  assert.equal(normalizePilotRepo("  "), undefined);
+
+  // The success claim exists only on the payment return URL with a
+  // payment_intent id (the legacy Checkout Session shape used
+  // session_id and is still accepted).
+  assert.equal(isPilotCheckoutSuccess("?checkout=success&payment_intent=pi_123"), true);
+  assert.equal(isPilotCheckoutSuccess("?checkout=success&session_id=cs_test_123"), true);
+  assert.equal(isPilotCheckoutSuccess("?checkout=success"), false);
+  assert.equal(isPilotCheckoutSuccess("?session_id=cs_test_123"), false);
+  assert.equal(isPilotCheckoutSuccess(""), false);
+
+  // Route + sitemap registration, proof-page link, and page copy.
+  const routes = read("app/i18n/routes.ts");
+  assert.ok(routes.includes('segment: "verification/pilot"'), "pilot route registered for the sitemap");
+  const proof = read("app/verification/proof/ProofApp.tsx");
+  assert.ok(proof.includes('href="/verification/pilot/"'), "proof page links the pilot page");
+  const page = read("app/(english)/verification/pilot/page.tsx");
+  assert.ok(page.includes("https://www.solve-lang.com/verification/pilot/"), "pilot canonical URL");
+  assert.ok(page.includes("credited against subscription fees"), "pilot page states the subscription credit");
+  assert.ok(page.includes("Written summaries on day 7 and day 14"), "pilot page states the summaries");
+  assert.ok(page.includes("verified report-only, up to"), "pilot page states report-only scope");
+  assert.ok(page.includes("combinedTotals()") && page.includes("liveTotals()"), "proof numbers come from the recorded demo-data, not new copy");
+
+  // The checkout component follows the fixed backend contract: the
+  // Payment Element pattern behind the customer session gate.
+  const checkout = read("app/verification/pilot/PilotCheckout.tsx");
+  assert.ok(checkout.includes("stripe.elements("), "Payment Element created from the returned clientSecret");
+  assert.ok(checkout.includes('elements.create("payment"'), "payment element mount");
+  assert.ok(checkout.includes("confirmPayment"), "payment confirmed in place");
+  assert.ok(checkout.includes("clientSecret: result.clientSecret"), "elements use the returned clientSecret");
+  assert.ok(checkout.includes('"/customer/account"'), "session gate loads the signed-in account");
+  assert.ok(checkout.includes('"/account/"'), "signed-out panel links the account sign-in");
+  assert.ok(checkout.includes("Sign in to start the pilot"), "signed-out panel sign-in label");
+  assert.ok(checkout.includes("persistApiCheckoutRequestId"), "checkout request id persisted for idempotent retries");
+  assert.ok(checkout.includes("csrfToken: account.csrfToken"), "checkout POST carries the session CSRF token");
+  assert.ok(checkout.includes("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"), "publishable key from the public env");
+  assert.ok(checkout.includes("normalizeApiBase(process.env.NEXT_PUBLIC_API_ACCESS_BASE_URL)"), "API base via normalizeApiBase");
+  assert.ok(checkout.includes("turnstileToken"), "turnstile token is obtained and passed");
+  assert.ok(checkout.includes("Continue to payment — pay $450 deposit"), "deposit presentation preserved");
+  assert.ok(checkout.includes("Start the pilot — $450 deposit today"), "deposit header preserved");
+  assert.ok(checkout.includes("https://verify.solve-lang.com/install"), "success panel links the existing install path");
+  assert.ok(checkout.includes("within one business day"), "success panel states the kickoff email timing");
+  assert.ok(checkout.includes("isPilotCheckoutSuccess(window.location.search)"), "no success claim without the return parameters");
+  assert.doesNotMatch(checkout, /createEmbeddedCheckoutPage/, "no embedded Checkout Session mount remains");
+  assert.doesNotMatch(checkout, /checkout\.stripe\.com/, "no hosted Checkout redirect remains");
+
+  // Standing claims rule: no benchmark percentage figures anywhere on the pilot surface.
+  for (const source of [page, checkout]) {
+    assert.ok(!source.includes("44%"), "no 44% benchmark figure");
+    assert.ok(!source.includes("25%"), "no 25% benchmark figure");
+  }
+});
+
+
+test("repo fix audit page: fixed terms, scope-honest copy, Payment Element embedded contract, and success gate", () => {
+  // The fixed owner-approved audit terms (Nov 30, 2026).
+  assert.equal(AUDIT_TERMS.priceDollars, 399);
+  assert.equal(AUDIT_TERMS.name, "SolveLang Repo Fix Audit");
+  assert.deepEqual([...AUDIT_FIX_CLASSES], ["License headers", "Import organization", "Lint formatting", "Error-message wording"]);
+  assert.deepEqual([...AUDIT_FINDINGS_ONLY], ["Security review", "Dependency and secret scanning", "Code review"]);
+  assert.equal(AUDIT_CHECKOUT_PATH, "/customer/repo-fix-audit/checkout");
+
+  // Request building: the repository is the deliverable, so it is
+  // required and normalized; no email anywhere (identity comes
+  // from the session); turnstile passed only when present;
+  // requestId always carried.
+  assert.deepEqual(buildAuditCheckoutRequest({ repo: "https://github.com/acme/widgets/", turnstileToken: "tok", requestId: "checkout_x" }), { repo: "acme/widgets", turnstileToken: "tok", requestId: "checkout_x" });
+  assert.deepEqual(buildAuditCheckoutRequest({ repo: "acme/widgets", requestId: "checkout_x" }), { repo: "acme/widgets", requestId: "checkout_x" });
+  assert.equal(buildAuditCheckoutRequest({ repo: "", requestId: "checkout_x" }), null);
+  assert.equal(buildAuditCheckoutRequest({ repo: "no-slash", requestId: "checkout_x" }), null);
+  assert.equal(normalizeAuditRepo("acme/widgets.git"), "acme/widgets");
+  assert.equal(normalizeAuditRepo("  "), undefined);
+
+  // The success claim exists only on the payment return URL with a
+  // payment_intent id; this product never had a Checkout Session
+  // shape, so a session_id parameter proves nothing here.
+  assert.equal(isAuditCheckoutSuccess("?checkout=success&payment_intent=pi_123"), true);
+  assert.equal(isAuditCheckoutSuccess("?checkout=success"), false);
+  assert.equal(isAuditCheckoutSuccess("?checkout=success&session_id=cs_test_123"), false);
+  assert.equal(isAuditCheckoutSuccess(""), false);
+
+  // Route + sitemap registration and page copy.
+  const routes = read("app/i18n/routes.ts");
+  assert.ok(routes.includes('segment: "repo-fix-audit"'), "audit route registered for the sitemap");
+  const page = read("app/(english)/repo-fix-audit/page.tsx");
+  assert.ok(page.includes("https://www.solve-lang.com/repo-fix-audit/"), "audit canonical URL");
+  assert.ok(page.includes("What the audit does — and does not do"), "page states the scope section");
+  assert.ok(page.includes("never auto-fixed"), "page states findings-only honesty");
+  assert.ok(page.includes("AUDIT_FIX_CLASSES") && page.includes("AUDIT_FINDINGS_ONLY"), "scope lists render from the constants");
+
+  // The checkout component follows the fixed backend contract: the
+  // Payment Element pattern behind the customer session gate.
+  const checkout = read("app/repo-fix-audit/AuditCheckout.tsx");
+  assert.ok(checkout.includes("stripe.elements("), "Payment Element created from the returned clientSecret");
+  assert.ok(checkout.includes('elements.create("payment"'), "payment element mount");
+  assert.ok(checkout.includes("confirmPayment"), "payment confirmed in place");
+  assert.ok(checkout.includes("clientSecret: result.clientSecret"), "elements use the returned clientSecret");
+  assert.ok(checkout.includes('"/customer/account"'), "session gate loads the signed-in account");
+  assert.ok(checkout.includes('"/account/"'), "signed-out panel links the account sign-in");
+  assert.ok(checkout.includes("Sign in to buy the audit"), "signed-out panel sign-in label");
+  assert.ok(checkout.includes("persistApiCheckoutRequestId"), "checkout request id persisted for idempotent retries");
+  assert.ok(checkout.includes("csrfToken: account.csrfToken"), "checkout POST carries the session CSRF token");
+  assert.ok(checkout.includes("NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY"), "publishable key from the public env");
+  assert.ok(checkout.includes("normalizeApiBase(process.env.NEXT_PUBLIC_API_ACCESS_BASE_URL)"), "API base via normalizeApiBase");
+  assert.ok(checkout.includes("turnstileToken"), "turnstile token is obtained and passed");
+  assert.ok(checkout.includes("Continue to payment — pay $399"), "full-price presentation preserved");
+  assert.ok(checkout.includes("Buy the audit — $399 today"), "full-price header preserved");
+  assert.ok(checkout.includes("within one business day"), "success panel states the kickoff email timing");
+  assert.ok(checkout.includes("isAuditCheckoutSuccess(window.location.search)"), "no success claim without the return parameters");
+  assert.ok(checkout.includes("reported, never auto-fixed"), "checkout restates the findings-only scope");
+  assert.doesNotMatch(checkout, /createEmbeddedCheckoutPage/, "no embedded Checkout Session mount");
+  assert.doesNotMatch(checkout, /checkout\.stripe\.com/, "no hosted Checkout redirect");
+
+  // Standing claims rule: no benchmark percentage figures anywhere
+  // on the audit surface.
+  for (const source of [page, checkout]) {
+    assert.ok(!source.includes("44%"), "no 44% benchmark figure");
+    assert.ok(!source.includes("25%"), "no 25% benchmark figure");
+  }
+});
+
+test("verification proof dataset: the published numbers are the recorded numbers", () => {
+  const live = liveTotals();
+  assert.equal(LIVE_RUNS.length, 8);
+  assert.equal(live.verified, 44);
+  assert.equal(live.failed, 11);
+  assert.equal(live.unverified, 9);
+  assert.equal(live.gradedItems, 64);
+  assert.equal(live.defectiveCaught, 3);
+  assert.equal(live.defectiveTotal, 3);
+  assert.equal(live.cleanFalseBlocks, 0);
+  assert.equal(live.cleanTotal, 5);
+  assert.equal(live.falseVerifiedLabels, 0);
+  assert.ok(LIVE_RUNS.every((run) => run.auditWritten), "every live run wrote its audit record");
+  assert.ok(LIVE_RUNS.every((run) => Number.isSafeInteger(run.checkRunId) && run.checkRunId > 0), "every live run names its check run");
+  const receipts = receiptTotals();
+  assert.equal(RECEIPT_AUDITS.length, 5);
+  assert.equal(receipts.catches, 28);
+  assert.equal(receipts.toolFalsePositives, 5);
+  assert.equal(receipts.unverified, 14);
+  assert.equal(receipts.gradedItems, 53);
+  assert.equal(receipts.falseVerifiedLabels, 0);
+  const combined = combinedTotals();
+  assert.equal(combined.prs, 13);
+  assert.equal(combined.gradedItems, 117);
+  assert.equal(combined.unverified, 23);
+  assert.equal(combined.falseVerifiedLabels, 0);
+  assert.ok(Math.abs(combined.unverifiedShare - 23 / 117) < 1e-12, "combined unverified share is 23 of 117");
+  const routes = read("app/i18n/routes.ts");
+  for (const segment of ["verification/proof", "verification/methodology", "verification/backtest"]) {
+    assert.ok(routes.includes(`segment: "${segment}"`), `route registered: ${segment}`);
+  }
+  const proofPage = read("app/(english)/verification/proof/page.tsx");
+  assert.ok(proofPage.includes("Graded in the open, unverified share and all."), "proof page headline");
+  const methodology = read("app/verification/methodology/MethodologyApp.tsx");
+  assert.ok(methodology.includes("Missing evidence is never guessed into a verdict."), "methodology states the unverified rule");
+  assert.ok(methodology.includes("missing evidence is not evidence"), "methodology states the backtest evidence rule");
+  assert.ok(methodology.includes("are excluded"), "methodology states the proof-set exclusions");
+});
+
+test("MCP server card is published under .well-known in both standard locations", () => {
+  const cardPaths = ["public/.well-known/mcp.json", "public/.well-known/mcp/server-card.json"];
+  const cards = cardPaths.map((path) => JSON.parse(read(path)));
+  assert.deepEqual(cards[1], cards[0]);
+  const card = cards[0];
+  assert.equal(card.serverInfo.name, "solvelang");
+  assert.equal(card.serverInfo.version, "0.5.0");
+  assert.equal(card.protocolVersion, "2025-06-18");
+  assert.equal(card.transport.type, "streamable-http");
+  assert.equal(card.transport.endpoint, "https://mcp.solve-lang.com/mcp");
+  assert.equal(card.capabilities.tools.listChanged, true);
+  assert.equal(card.authentication.required, true);
+});
+
+test("commercial batch: proof hero, homepage verification CTA (public-site)", () => {
+  const proofPage = read("app/(english)/verification/proof/page.tsx");
+  assert.ok(proofPage.includes("Don’t merge AI-generated code on trust."), "proof page H1 carries the trust headline");
+  assert.ok(proofPage.includes("Graded in the open, unverified share and all."), "proof page standfirst keeps the graded-in-the-open line");
+  assert.ok(proofPage.includes('href="https://verify.solve-lang.com/install"'), "proof page CTA links the install");
+  assert.ok(proofPage.includes("Verify your repository free"), "proof page CTA label");
+  assert.ok(proofPage.includes('href="/vs/coderabbit/"'), "proof page links the CodeRabbit comparison");
+  assert.ok(proofPage.includes('href="/vs/qodo/"'), "proof page links the Qodo comparison");
+  const landing = read("app/components/homepage/LandingPage.tsx");
+  assert.ok(landing.includes('href="https://verify.solve-lang.com/install"'), "homepage card 07 links the install with the absolute URL");
+  assert.ok(landing.includes("Verify your repository free"), "homepage card 07 audit CTA label");
+  assert.ok(!landing.includes('href="/install"'), "no site-relative install path anywhere on the homepage");
 });
