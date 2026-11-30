@@ -529,3 +529,31 @@ test("verify-cursor-generated-code page carries the generated-code verification 
   assert.doesNotMatch(page, /\$100|\$200|\$400/);
   assert.doesNotMatch(page, /44%|25%/);
 });
+
+test("ai-code-verification page carries the canonical definition and published evidence (commercial batch)", () => {
+  const page = read("app/(english)/ai-code-verification/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/ai-code-verification\/"/);
+  assert.match(page, /Don\u2019t merge AI-generated code on trust\./);
+  assert.match(page, /SolveLang verifies AI-generated code changes against the combined repository tree before merging\./);
+  assert.match(page, /SolveLang independently runs checks and classifies findings as verified, failed, or unverified\./);
+  assert.match(page, /SolveLang records verification evidence in an auditable receipt\./);
+  assert.match(page, /117 graded findings; unverified share 19\.7%; false \u201cverified\u201d labels 0; defective PRs caught 3 of 3; clean PRs falsely blocked 0 of 5/);
+  assert.match(page, /href="\/vs\/coderabbit\/"/);
+  assert.match(page, /href="\/vs\/qodo\/"/);
+  assert.match(page, /utm_campaign=ai-code-verification/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("github-ai-pr-verification page carries the GitHub install story (commercial batch)", () => {
+  const page = read("app/(english)/github-ai-pr-verification/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/github-ai-pr-verification\/"/);
+  assert.match(page, /Every GitHub PR, verified against the tree it lands as\./);
+  assert.match(page, /recorded in an auditable receipt on the PR itself/);
+  assert.match(page, /Dismissals are recorded, and later runs show dismissed findings with their grades unchanged\./);
+  assert.match(page, /href="\/verify-claude-code-changes\/"/);
+  assert.match(page, /href="\/verify-cursor-generated-code\/"/);
+  assert.match(page, /utm_campaign=github-ai-pr-verification/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
