@@ -502,3 +502,30 @@ test("vs/qodo page carries the dated analysis-vs-execution comparison (commercia
   assert.doesNotMatch(page, /\$100|\$200|\$400/);
   assert.doesNotMatch(page, /44%|25%/);
 });
+
+test("verify-claude-code-changes page carries the agent-PR verification story (commercial batch)", () => {
+  const page = read("app/(english)/verify-claude-code-changes/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/verify-claude-code-changes\/"/);
+  assert.match(page, /Claude Code writes the pull request\. Verify it before it lands\./);
+  assert.match(page, /npx -y --package @solvelang\/mcp-server@0\.5\.0 solvelang-mcp/);
+  assert.match(page, /solvelang_verify_change/);
+  assert.match(page, /13 PRs, 117 findings, 19\.7% unverified, zero false \u201cverified\u201d labels/);
+  assert.match(page, /Can it tell agent PRs from human PRs\?/);
+  assert.match(page, /It verifies every PR the same way; the receipt records the run regardless of author\./);
+  assert.match(page, /utm_campaign=verify-claude-code-changes/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
+
+test("verify-cursor-generated-code page carries the generated-code verification story (commercial batch)", () => {
+  const page = read("app/(english)/verify-cursor-generated-code/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/verify-cursor-generated-code\/"/);
+  assert.match(page, /Cursor generates the code\. Verify the change, not the confidence\./);
+  assert.match(page, /npx -y --package @solvelang\/mcp-server@0\.5\.0 solvelang-mcp/);
+  assert.match(page, /defective PRs caught 3 of 3, and clean PRs falsely blocked 0 of 5/);
+  assert.match(page, /What if the evidence can\u2019t settle a finding\?/);
+  assert.match(page, /in the public backtest that share was 19\.7%, published rather than hidden/);
+  assert.match(page, /utm_campaign=verify-cursor-generated-code/);
+  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.doesNotMatch(page, /44%|25%/);
+});
