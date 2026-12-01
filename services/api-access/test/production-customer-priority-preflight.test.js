@@ -51,3 +51,15 @@ test("customer priority CI is site-only since the API tree moved to the platform
   assert.doesNotMatch(ci, /services\/api-access/);
   assert.doesNotMatch(ci, /preflight-production-customer-priority\.yml/);
 });
+
+test("customer priority CI keeps the site steps and none of the moved API steps", async () => {
+  const ci = await readFile(ciUrl, "utf8");
+  assert.match(ci, /Install site dependencies/);
+  assert.match(ci, /Lint customer priority site surface/);
+  assert.match(ci, /Build customer priority site surface with release flag OFF/);
+  assert.match(ci, /Prove customer priority site release defaults OFF/);
+  assert.doesNotMatch(ci, /setup-sam/);
+  assert.doesNotMatch(ci, /Run API and priority tests/);
+  assert.doesNotMatch(ci, /sam build/);
+  assert.doesNotMatch(ci, /working-directory: services\/api-access/);
+});
