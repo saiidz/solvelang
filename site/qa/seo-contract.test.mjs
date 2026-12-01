@@ -331,10 +331,6 @@ test("the bill check sends the persisted campaign and the API logs it additively
   const app = read("app/ci-bill-check/CiBillCheckApp.tsx");
   assert.match(app, /readFirstTouchCampaign\(\)/);
   assert.match(app, /\.\.\.\(campaign \? \{ campaign \} : \{\}\)/);
-  const service = fs.readFileSync(path.resolve(here, "../../services/api-access/src/ci-bill-check.js"), "utf8");
-  assert.match(service, /export function normalizeCampaignTag/);
-  assert.match(service, /\.\.\.\(campaign \? \{ campaign \} : \{\}\)/);
-  assert.match(service, /log\("served", slug, campaign\)/);
 });
 test("runson-alternative page carries RunsOn own dated figures (SEO Phase 1 #7c)", () => {
   const routes = read("app/i18n/routes.ts");
@@ -602,4 +598,10 @@ test("llms.txt carries the commercial verification entries, public-only and trut
   assert.ok(llms.includes("- [Verify Cursor-generated code](https://www.solve-lang.com/verify-cursor-generated-code/): Verification for Cursor-generated pull requests"), "llms Cursor entry");
   assert.ok(llms.includes("- [SolveLang Verification vs CodeRabbit](https://www.solve-lang.com/vs/coderabbit/): Review vs verification, side by side from each product's own pages"), "llms CodeRabbit entry");
   assert.ok(llms.includes("- [SolveLang Verification vs Qodo](https://www.solve-lang.com/vs/qodo/): Analysis vs execution, side by side from each product's own pages"), "llms Qodo entry");
+});
+
+test("seo contract stays inside the site tree (api-access service lives in the platform repo)", () => {
+  const contract = fs.readFileSync(path.resolve(here, "seo-contract.test.mjs"), "utf8");
+  const movedTree = "services/" + "api-access";
+  assert.equal(contract.includes(movedTree), false);
 });
