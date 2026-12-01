@@ -144,3 +144,61 @@ test("privacy and cookie policies describe Microsoft Clarity truthfully (legal-w
   }
   assert.ok(cookie.includes("no accept-all tracking banner is used"), "cookie policy still states no consent banner is used");
 });
+
+test("subprocessors list names Google and Microsoft in both legal copies (QA)", async () => {
+  const [siteCopy, canonicalCopy, subprocessorsPage] = await Promise.all([
+    source("app/legal-content.json"),
+    readFile(path.join(siteRoot, "../services/entitlements/src/legal-content.json"), "utf8"),
+    source("app/(english)/subprocessors/page.tsx"),
+  ]);
+  assert.equal(siteCopy, canonicalCopy, "legal copies stay byte-identical");
+  assert.ok(!siteCopy.includes("2026-11-30-v6"), "old legal version fully replaced");
+  const parsed = JSON.parse(siteCopy) as {
+    termsVersion: string;
+    subprocessors: [string, string, string][];
+  };
+  const canonical = JSON.parse(canonicalCopy) as { termsVersion: string };
+  assert.equal(parsed.termsVersion, "2026-12-01-v7");
+  assert.equal(canonical.termsVersion, "2026-12-01-v7");
+  assert.deepEqual(
+    parsed.subprocessors.map(([name]) => name),
+    [
+      "Amazon Web Services, Inc. (AWS)",
+      "Stripe, Inc. and Stripe Payments Europe, Limited",
+      "Cloudflare, Inc.",
+      "Google LLC and Google Ireland Limited",
+      "Microsoft Corporation",
+    ],
+    "subprocessors list carries exactly the five processors in order",
+  );
+  const google = parsed.subprocessors.find(([name]) => name.includes("Google"));
+  assert.ok(google, "Google entry present");
+  assert.ok(google[1].includes("Google Tag Manager and Google Analytics"), "Google purpose names both services");
+  assert.equal(google[2], "Ireland and the United States", "Google processing location");
+  const microsoft = parsed.subprocessors.find(([name]) => name.includes("Microsoft"));
+  assert.ok(microsoft, "Microsoft entry present");
+  for (const phrase of ["Microsoft Clarity", "heatmaps", "session replay", "usage insights"]) {
+    assert.ok(microsoft[1].includes(phrase), `Microsoft purpose phrase: ${phrase}`);
+  }
+  assert.ok(!/consent/i.test(microsoft[1]), "Microsoft entry claims no consent mechanism");
+  assert.ok(!/consent/i.test(google[1]), "Google entry claims no consent mechanism");
+  assert.ok(subprocessorsPage.includes("legalContent.subprocessors"), "subprocessors page renders the legal-content list");
+});
+
+test("Clarity cookie names are pinned individually in both policies (QA)", async () => {
+  const [privacy, cookie] = await Promise.all([
+    source("app/(english)/privacy-policy/page.tsx"),
+    source("app/(english)/cookie-policy/page.tsx"),
+  ]);
+  for (const [label, text] of [["privacy", privacy], ["cookie", cookie]] as const) {
+    for (const token of ["Microsoft Clarity", "_clck", "_clsk", "CLID"]) {
+      assert.ok(text.includes(token), `${label} policy names ${token}`);
+    }
+    assert.ok(!text.includes("2026-11-30-v6"), `${label} policy carries no stale version reference`);
+    for (const sentence of text.split(/(?<=\.)\s+/)) {
+      if (sentence.includes("Clarity")) {
+        assert.ok(!/consent/i.test(sentence), `${label}: no consent claim attached to Clarity`);
+      }
+    }
+  }
+});
