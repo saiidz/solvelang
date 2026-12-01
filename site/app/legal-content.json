@@ -1,5 +1,5 @@
 {
-  "termsVersion": "2026-11-30-v6",
+  "termsVersion": "2026-12-01-v7",
   "operator": "UPCOMINGSOUNDS S.R.L., Str. Nerva Traian nr. 27-33, Birou 6, Scara B, Etaj 1, Sector 3, Bucharest, Romania",
   "supportEmail": "hello@solve-lang.com",
   "terms": [
@@ -7,7 +7,7 @@
       "Acceptance, eligibility, and operator",
       [
         "These Terms of Use (Terms) govern use of SolveLang. By using SolveLang or purchasing a Workflow Preflight report, you agree to these Terms. You must be at least 16 years old and able to enter into a binding agreement, or use the service with permission from a parent, guardian, or authorized organization representative.",
-        "SolveLang is operated by UPCOMINGSOUNDS S.R.L., Romania (Operator). Registered office: Str. Nerva Traian nr. 27-33, Birou 6, Scara B, Etaj 1, Sector 3, Bucharest, Romania. Trade Registry number J2026027621002. Fiscal code (CUI) 54564122. European unique identifier (EUID) ROONRC.J2026027621002. The Operator is not registered for VAT in Romania. Contact the Operator at hello@solve-lang.com or +1 786-420-3128. These Terms are effective as of version 2026-11-30-v6.",
+        "SolveLang is operated by UPCOMINGSOUNDS S.R.L., Romania (Operator). Registered office: Str. Nerva Traian nr. 27-33, Birou 6, Scara B, Etaj 1, Sector 3, Bucharest, Romania. Trade Registry number J2026027621002. Fiscal code (CUI) 54564122. European unique identifier (EUID) ROONRC.J2026027621002. The Operator is not registered for VAT in Romania. Contact the Operator at hello@solve-lang.com or +1 786-420-3128. These Terms are effective as of version 2026-12-01-v7.",
         "These Terms are available in English and Romanian. For consumers in Romania, the Romanian version prevails. The separate Workflow Preflight one-time checkout remains gated pending its own delivery and confirmation checks. Current API subscription availability is described on the API Pricing page."
       ]
     ],
@@ -228,6 +228,16 @@
       "Cloudflare, Inc.",
       "DNS, content delivery, website security, and bot management (including Turnstile).",
       "Global network; data processed in the region required to deliver the service"
+    ],
+    [
+      "Google LLC and Google Ireland Limited",
+      "Tag management and website analytics (Google Tag Manager and Google Analytics), used to count visits and understand how the website is used.",
+      "Ireland and the United States"
+    ],
+    [
+      "Microsoft Corporation",
+      "Behavioural website analytics (Microsoft Clarity): heatmaps, session replay, and usage insights, used to understand how the website is used and improve it.",
+      "United States and the European Union"
     ]
   ],
   "acceptableUse": [
