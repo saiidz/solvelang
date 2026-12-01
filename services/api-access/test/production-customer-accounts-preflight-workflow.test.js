@@ -75,3 +75,11 @@ test("production customer-account preflight live-state guard asserts the live bi
   assert.doesNotMatch(source, /customerAccountsEnabled == false/);
   assert.doesNotMatch(source, /subscriptionBillingEnabled == false/);
 });
+
+test("production customer-account preflight never demands the raw CloudFormation API base in frontend assets", async () => {
+  const source = await workflow();
+  assert.doesNotMatch(source, /Verify deployed customer frontend targets exact production API/);
+  assert.doesNotMatch(source, /grep -Fq -- "\\"\$API_BASE\\""/);
+  assert.doesNotMatch(source, /grep -Fq -- "'\$API_BASE'"/);
+  assert.doesNotMatch(source, /does not contain the exact production API base/);
+});
