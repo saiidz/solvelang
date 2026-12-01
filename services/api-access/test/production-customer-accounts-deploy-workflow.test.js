@@ -185,3 +185,11 @@ test("simulated rollback restores a previously disabled stack to false/false/fal
   assert.match(samArgs, /^AdminCrmEnabled=false$/m);
   assert.match(samArgs, /^SubscriptionBillingEnabled=false$/m);
 });
+
+test("production customer-account deployment never demands the raw CloudFormation API base in frontend assets", async () => {
+  const source = await workflow();
+  assert.doesNotMatch(source, /Verify deployed customer frontend targets exact production API/);
+  assert.doesNotMatch(source, /grep -Fq -- "\\"$API_BASE\\""/);
+  assert.doesNotMatch(source, /grep -Fq -- "'$API_BASE'"/);
+  assert.doesNotMatch(source, /not compiled against the exact production API base/);
+});
