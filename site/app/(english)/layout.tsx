@@ -26,6 +26,8 @@ const themePrePaintScript = `(function(){try{var t=window.localStorage.getItem("
 const gtmDataLayerScript = `window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());`;
+const clarityProjectId = "zm2iqwj9hv";
+const clarityScript = `(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window, document, "clarity", "script", "${clarityProjectId}");`;
 const organizationId = `${brandFacts.canonicalDomain}/#organization`;
 const websiteId = `${brandFacts.canonicalDomain}/#website`;
 const softwareId = `${brandFacts.canonicalDomain}/#software`;
@@ -45,6 +47,7 @@ export default function RootLayout({ children }: Readonly<{ children: React.Reac
       <head>
         <script async src="https://www.googletagmanager.com/gtm.js?id=GTM-TNDB6T9F" />
         <script dangerouslySetInnerHTML={{ __html: gtmDataLayerScript }} />
+        <script dangerouslySetInnerHTML={{ __html: clarityScript }} />
         <style>{`html{background:#0a0e1a}`}</style>
         <script dangerouslySetInnerHTML={{ __html: themePrePaintScript }} />
       </head>
