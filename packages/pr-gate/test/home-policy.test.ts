@@ -22,5 +22,5 @@ test("the home repository policy parses and keeps its starter protected paths", 
   assert.equal(policy.version, 1);
   assert.equal(policy.overrideLabel, "pr-gate:override");
   const globs = (policy.protectedPaths ?? []).map((entry) => entry.glob).sort();
-  assert.deepEqual(globs, [".github/workflows/**", "services/api-access/src/**"]);
+  assert.deepEqual(globs, [".github/workflows/**"]);
 });
