@@ -320,6 +320,7 @@ export function createVerificationRunner(deps) {
           requiredChecks: config.requiredChecks,
           ownCheckName: CHECK_RUN_NAME,
           smoke: record.smoke ? { status: record.smoke.status } : null,
+          configInvalid,
         });
         record.blockedReasons = reasons;
         const annotations = computeAnnotations({
@@ -482,7 +483,7 @@ export function createVerificationRunner(deps) {
       record.checkRunUrl = created?.html_url ?? null;
 
       const configText = await client.getFileTextAtRef(owner, repo, CONFIG_PATH, baseSha);
-      const { config } = parseVerificationConfig(configText);
+      const { config, invalid: configInvalid } = parseVerificationConfig(configText);
       record.mode = config.mode;
 
       await waitForChecksToSettle(client, owner, repo, headSha, config.requiredChecks);
@@ -529,6 +530,7 @@ export function createVerificationRunner(deps) {
           checkRuns: headRuns,
           requiredChecks: config.requiredChecks,
           ownCheckName: CHECK_RUN_NAME,
+          configInvalid,
         });
         record.blockedReasons = reasons;
         const annotations = computeAnnotations({

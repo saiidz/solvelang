@@ -77,11 +77,26 @@ merges, never touches settings.
   carry the smoke entry (command, exit code, duration,
   `billed: true`). Merge-queue runs do not execute smoke.
 
-An invalid file falls back to defaults and says so in the check
-summary. Blocking evidence = a PR Gate policy FAIL, a failed or
+A **missing** file is not an error: it is the deliberate
+zero-config first run and uses the report-only defaults above. A
+file that is **present but invalid** (unparseable, wrong version,
+wrong shapes) is an error, never a silent fall back to those
+defaults: the check summary carries an explicit **config error**
+stating that the config is invalid and that **no verification
+policy was applied** for the run, and the error stands as
+blocking evidence (in enforce terms the run cannot pass on a
+policy that was never applied). Fix the file to restore policy
+application.
+
+Blocking evidence = a PR Gate policy FAIL, a failed or
 unusable gate route, failing head CI, a required check missing /
-not successful, or a failed opt-in runtime smoke run. Unverified
-findings never block alone.
+not successful, a failed opt-in runtime smoke run, or a present
+but invalid verification config (see above). One edge case is
+named explicitly: if the PR Gate policy result reports failure
+(`policyPassed: false`) but supplies **no verdicts or reasons**,
+that is an inconsistent policy result — the check summary names
+the inconsistency and the run is treated as blocked, never as
+silently unblocked. Unverified findings never block alone.
 
 Optionally, `pr-gate.policy.json` at the repo root drives the gate's
 protected paths, blast-radius ceiling, and affected-validation rules

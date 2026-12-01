@@ -476,6 +476,7 @@ export async function verifyLocalChange(options: VerifyChangeOptions = {}): Prom
     checkRuns: [],
     requiredChecks: config.requiredChecks,
     ownCheckName: OWN_CHECK_NAME,
+    configInvalid,
   } as never);
   const annotations = kit.verdict.computeAnnotations({ receipt, gateResult } as never);
   const durationMs = Date.now() - startedAt;
