@@ -116,6 +116,21 @@ test("llms states Process Solution merge governance as live, never pilot", () =>
   assert.doesNotMatch(llms, /pilot/i);
 });
 
+test("llms canonical resources list the money and proof pages", () => {
+  assert.ok(
+    llms.includes("- [Verification proof](https://www.solve-lang.com/verification/proof/):"),
+    "llms.txt lists the verification proof page",
+  );
+  assert.ok(
+    llms.includes("- [Verification backtest](https://www.solve-lang.com/verification/backtest/):"),
+    "llms.txt lists the verification backtest page",
+  );
+  assert.ok(
+    llms.includes("- [Repo Fix Audit](https://www.solve-lang.com/repo-fix-audit/):"),
+    "llms.txt lists the Repo Fix Audit page",
+  );
+});
+
 test("llms pricing facts state the exact shelf and the embedded-payment fact", () => {
   assert.match(llms, /## Pricing facts/);
   for (const fact of [
