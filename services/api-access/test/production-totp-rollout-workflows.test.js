@@ -180,3 +180,15 @@ test("TOTP preflight live-state guard asserts live billing while authenticator r
   assert.doesNotMatch(source, /remains live with billing disabled/);
   assert.doesNotMatch(source, /\.subscriptionBillingEnabled == false/);
 });
+
+test("TOTP preflight frontend check targets the production API public base, never a raw execute-api base", async () => {
+  const source = await text(preflightUrl);
+  assert.match(source, /Verify deployed customer frontend is ready for authenticator flow/);
+  assert.match(source, /PUBLIC_API_BASE: https:\/\/api\.solve-lang\.com/);
+  assert.match(source, /grep -Fq -- "\$PUBLIC_API_BASE" <<<"\$asset"/);
+  assert.ok(source.includes("grep -Eq -- '\\.execute-api\\.[a-z0-9-]+\\.amazonaws\\.com'"));
+  assert.match(source, /raw execute-api API base; it must target only the production API public base/);
+  assert.match(source, /does not target the production API public base/);
+  assert.doesNotMatch(source, /does not target the exact production API base/);
+});
+

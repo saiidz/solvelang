@@ -163,7 +163,7 @@ jobs:
 
       - name: Verify deployed customer frontend is ready for authenticator flow
         env:
-          API_BASE: ${{ steps.api.outputs.api_base }}
+          PUBLIC_API_BASE: https://api.solve-lang.com
         shell: bash
         run: |
           set -euo pipefail
@@ -177,9 +177,10 @@ jobs:
             if [[ "$src" == https://* ]]; then asset_url="$src"; elif [[ "$src" == /* ]]; then asset_url="$SITE_ORIGIN$src"; else asset_url="$SITE_ORIGIN/$src"; fi
             asset="$(curl --fail --silent --show-error --location "$asset_url")"
             combined+=$'\n'"$asset"
-            if grep -Fq -- "$API_BASE" <<<"$asset"; then found_api=true; fi
+            if grep -Eq -- '\.execute-api\.[a-z0-9-]+\.amazonaws\.com' <<<"$asset"; then echo "Production customer frontend embeds a raw execute-api API base; it must target only the production API public base." >&2; exit 1; fi
+            if grep -Fq -- "$PUBLIC_API_BASE" <<<"$asset"; then found_api=true; fi
           done
-          [[ "$found_api" == true ]] || { echo "Production customer frontend does not target the exact production API base." >&2; exit 1; }
+          [[ "$found_api" == true ]] || { echo "Production customer frontend does not target the production API public base." >&2; exit 1; }
           for marker in '/customer/auth/totp/verify' '/customer/auth/totp/setup' '/customer/auth/totp/confirm' '/customer/auth/totp/backup-codes' '/customer/auth/totp/disable'; do
             grep -Fq -- "$marker" <<<"$combined" || { echo "Production customer frontend is missing authenticator marker: $marker" >&2; exit 1; }
           done
