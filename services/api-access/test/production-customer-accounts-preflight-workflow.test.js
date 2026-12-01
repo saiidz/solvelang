@@ -62,3 +62,15 @@ test("production customer-account preflight validates live account requirements 
   assert.match(source, /Email sent: \*\*no\*\*/);
   assert.match(source, /Charges performed: \*\*no\*\*/);
 });
+
+test("production customer-account preflight live-state guard asserts the live billing-enabled stack", async () => {
+  const source = await workflow();
+  assert.match(source, /Verify current production stack is live with billing enabled/);
+  assert.match(source, /\.enabled == true/);
+  assert.match(source, /Current API access enabled: \*\*true\*\*/);
+  assert.match(source, /Current customer accounts enabled: \*\*true\*\*/);
+  assert.match(source, /Current subscription billing enabled: \*\*true\*\*/);
+  assert.doesNotMatch(source, /remains inert/);
+  assert.doesNotMatch(source, /customerAccountsEnabled == false/);
+  assert.doesNotMatch(source, /subscriptionBillingEnabled == false/);
+});

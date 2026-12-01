@@ -169,3 +169,14 @@ test("preflight IAM contract is read-only and deploy KMS powers are bounded away
   const protection = deploy.Statement.find(({ Sid }) => Sid === "ProtectProductionTotpKmsStack");
   assert.equal(protection.Resource, "arn:aws:cloudformation:*:*:stack/solvelang-api-access-production-totp-kms/*");
 });
+
+test("TOTP preflight live-state guard asserts live billing while authenticator remains first-enable", async () => {
+  const source = await text(preflightUrl);
+  assert.match(source, /Verify current production API remains live with billing enabled/);
+  assert.match(source, /\[\[ "\$billing" == true \]\]/);
+  assert.match(source, /\.subscriptionBillingEnabled == true/);
+  assert.match(source, /Current subscription billing enabled: \*\*true\*\*/);
+  assert.match(source, /Current authenticator 2FA enabled: \*\*false\*\*/);
+  assert.doesNotMatch(source, /remains live with billing disabled/);
+  assert.doesNotMatch(source, /\.subscriptionBillingEnabled == false/);
+});

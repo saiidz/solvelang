@@ -76,3 +76,12 @@ test("production password-auth preflight writes an explicit no-side-effect readi
   assert.match(source, /Stripe\/webhook used: \*\*no\*\*/);
   assert.match(source, /Charges performed: \*\*no\*\*/);
 });
+
+test("production password-auth preflight live-state guard asserts billing is already enabled", async () => {
+  const source = await workflow();
+  assert.match(source, /Verify current production stack remains live with billing enabled/);
+  assert.match(source, /Production subscription billing must already be enabled\./);
+  assert.doesNotMatch(source, /remains live with billing disabled/);
+  assert.doesNotMatch(source, /current_subscription_billing_enabled.*== false/);
+  assert.doesNotMatch(source, /\.subscriptionBillingEnabled == false/);
+});
