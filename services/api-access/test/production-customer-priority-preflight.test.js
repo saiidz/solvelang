@@ -44,10 +44,10 @@ test("customer priority preflight requires live customer accounts, disabled bill
   assert.match(workflow, /Verify source\/executor fail-closed contracts are present/);
 });
 
-test("customer priority CI reruns whenever the production preflight contract changes", async () => {
+test("customer priority CI is site-only since the API tree moved to the platform repo", async () => {
   const ci = await readFile(ciUrl, "utf8");
-  const preflightPath = ".github/workflows/preflight-production-customer-priority.yml";
-  const testPath = "services/api-access/test/production-customer-priority-preflight.test.js";
-  assert.equal(ci.split(preflightPath).length - 1, 2);
-  assert.equal(ci.split(testPath).length - 1, 2);
+  const sitePath = "site/app/(english)/account/priority/**";
+  assert.equal(ci.split(sitePath).length - 1, 2);
+  assert.doesNotMatch(ci, /services\/api-access/);
+  assert.doesNotMatch(ci, /preflight-production-customer-priority\.yml/);
 });
