@@ -429,6 +429,11 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
+      # Explicit short physical name (env-size cure): the auto-generated
+      # name (~55 chars) is carried as the REPO_FIX_AUDIT_TABLE pointer in
+      # two function environments; the short name keeps ApiAccessFunction
+      # under Lambda's 4 KB environment limit.
+      TableName: solvelang-repo-fix-audits
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - AttributeName: auditId
