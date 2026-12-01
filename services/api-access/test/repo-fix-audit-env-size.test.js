@@ -7,10 +7,15 @@ import test from "node:test";
 // because ApiAccessFunction's Lambda environment measured 4104 bytes
 // against the 4096-byte hard limit once the audit feature added its
 // variables. The stack rolled back cleanly; production was unharmed.
-//   Cure 1: RepoFixAuditTable gets an explicit SHORT physical name.
-//     The auto-generated name (~55 chars) is the value carried by the
-//     REPO_FIX_AUDIT_TABLE pointer in two function environments, so
-//     the short name is what buys the bytes back.
+//   Cure 1: RepoFixAuditTable gets an explicit physical name that is
+//     SHORTER than the auto-generated one (~63 chars) — the name is
+//     the value carried by the REPO_FIX_AUDIT_TABLE pointer in two
+//     function environments, so the saved characters buy the bytes
+//     back. The name must stay inside the stack-prefixed namespace:
+//     the production deploy policy only allows
+//     table/solvelang-api-access-production-* (a shorter
+//     out-of-namespace name failed the Dec 1 redeploy with
+//     AccessDenied on create; the stack rolled back cleanly).
 //   Cure 2: every variable on ApiAccessFunction was audited against
 //     the codebase — all 64 are read under src/ (config.js parses the
 //     environment centrally), so NONE qualified for removal. The last
@@ -22,7 +27,7 @@ import test from "node:test";
 
 const templateUrl = new URL("../template.yaml", import.meta.url);
 const TABLE_POINTER = "REPO_FIX_AUDIT_TABLE: !Ref RepoFixAuditTable";
-const SHORT_TABLE_NAME = "solvelang-repo-fix-audits";
+const SHORT_TABLE_NAME = "solvelang-api-access-production-audits";
 
 function resourceBlock(source, name) {
   const start = source.indexOf(`\n  ${name}:`);
@@ -52,7 +57,7 @@ test("the audit table carries the explicit short physical name", async () => {
     table.includes(`TableName: ${SHORT_TABLE_NAME}`),
     "RepoFixAuditTable declares the short explicit TableName",
   );
-  assert.ok(SHORT_TABLE_NAME.length <= 30, "the explicit name stays short — that is the cure");
+  assert.ok(SHORT_TABLE_NAME.length <= 40, "the explicit name stays well under the ~63-char auto-generated name — that is the cure");
   assert.equal(
     source.split(`TableName: ${SHORT_TABLE_NAME}`).length - 1,
     1,
