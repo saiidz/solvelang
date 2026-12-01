@@ -50,12 +50,14 @@ function apiAccessVariableNames(source) {
   return names;
 }
 
-test("the audit table carries the explicit short physical name", async () => {
+test("the audit table carries the explicit short physical name, mode-scoped", async () => {
   const source = await readFile(templateUrl, "utf8");
   const table = resourceBlock(source, "RepoFixAuditTable");
   assert.ok(
-    table.includes(`TableName: ${SHORT_TABLE_NAME}`),
-    "RepoFixAuditTable declares the short explicit TableName",
+    table.includes(
+      `TableName: !If [LiveModeEnabled, ${SHORT_TABLE_NAME}, solvelang-api-access-test-audits]`,
+    ),
+    "RepoFixAuditTable declares the short explicit TableName, scoped by mode (live keeps the production name byte-identical; test gets its own table)",
   );
   assert.ok(SHORT_TABLE_NAME.length <= 40, "the explicit name stays well under the ~63-char auto-generated name — that is the cure");
   assert.ok(
@@ -63,9 +65,14 @@ test("the audit table carries the explicit short physical name", async () => {
     "the explicit name stays inside the namespace the production deploy policy allows",
   );
   assert.equal(
-    source.split(`TableName: ${SHORT_TABLE_NAME}`).length - 1,
+    source.split(SHORT_TABLE_NAME).length - 1,
     1,
-    "the short name is declared exactly once",
+    "the production name appears exactly once (the live branch of the mode-scoped TableName)",
+  );
+  assert.equal(
+    source.split("solvelang-api-access-test-audits").length - 1,
+    1,
+    "the test name appears exactly once (the test branch of the mode-scoped TableName)",
   );
 });
 
