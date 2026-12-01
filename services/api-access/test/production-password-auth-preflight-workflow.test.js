@@ -89,3 +89,11 @@ test("production password-auth preflight live-state guard asserts billing is alr
   assert.doesNotMatch(source, /current_subscription_billing_enabled.*== false/);
   assert.doesNotMatch(source, /\.subscriptionBillingEnabled == false/);
 });
+
+test("production password-auth preflight never demands the raw CloudFormation API base in frontend assets", async () => {
+  const source = await workflow();
+  assert.doesNotMatch(source, /Verify deployed customer frontend targets exact production API/);
+  assert.doesNotMatch(source, /grep -Fq -- "\\"\$API_BASE\\""/);
+  assert.doesNotMatch(source, /grep -Fq -- "'\$API_BASE'"/);
+  assert.doesNotMatch(source, /does not contain the exact production API base/);
+});

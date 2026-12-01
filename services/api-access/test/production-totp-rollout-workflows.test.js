@@ -192,3 +192,8 @@ test("TOTP preflight frontend check targets the production API public base, neve
   assert.doesNotMatch(source, /does not target the exact production API base/);
 });
 
+test("TOTP preflight frontend check no longer greps frontend assets for the raw stack API base", async () => {
+  const source = await text(preflightUrl);
+  assert.doesNotMatch(source, /grep -Fq -- "\$API_BASE" <<<"\$asset"/);
+  assert.doesNotMatch(source, /does not target the exact production API base/);
+});
