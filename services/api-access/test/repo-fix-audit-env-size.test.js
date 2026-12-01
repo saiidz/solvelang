@@ -58,6 +58,10 @@ test("the audit table carries the explicit short physical name", async () => {
     "RepoFixAuditTable declares the short explicit TableName",
   );
   assert.ok(SHORT_TABLE_NAME.length <= 40, "the explicit name stays well under the ~63-char auto-generated name — that is the cure");
+  assert.ok(
+    SHORT_TABLE_NAME.startsWith("solvelang-api-access-production-"),
+    "the explicit name stays inside the namespace the production deploy policy allows",
+  );
   assert.equal(
     source.split(`TableName: ${SHORT_TABLE_NAME}`).length - 1,
     1,
