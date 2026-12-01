@@ -296,6 +296,7 @@ Conditions:
   CustomerAccountsFeatureEnabled: !Equals [!Ref CustomerAccountsEnabled, "true"]
   CustomerTotpFeatureEnabled: !Equals [!Ref CustomerTotpEnabled, "true"]
   PlatformConnectionsFeatureEnabled: !Equals [!Ref CustomerAccountsEnabled, "true"]
+  PlatformConnectionsKmsFeatureEnabled: !And [!Equals [!Ref CustomerAccountsEnabled, "true"], !Equals [!Ref CustomerTotpEnabled, "true"]]
   AdminCrmFeatureEnabled: !Equals [!Ref AdminCrmEnabled, "true"]
   StudioAcceptanceOriginConfigured: !Not [!Equals [!Ref StudioAcceptanceOrigin, ""]]
 
@@ -581,7 +582,7 @@ Resources:
           API_ACCESS_MODE: !Ref ApiAccessMode
           API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
           API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
-          API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_CUSTOMER_TOTP_KMS_KEY_ARN: !If [CustomerTotpFeatureEnabled, !Ref CustomerTotpKmsKeyArn, disabled]
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
@@ -697,7 +698,7 @@ Resources:
           API_ACCESS_MODE: !Ref ApiAccessMode
           API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
           API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
-          API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_CUSTOMER_TOTP_KMS_KEY_ARN: !If [CustomerTotpFeatureEnabled, !Ref CustomerTotpKmsKeyArn, disabled]
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
@@ -799,7 +800,7 @@ Resources:
           API_ACCESS_MODE: !Ref ApiAccessMode
           API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
           API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
-          API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_CUSTOMER_TOTP_KMS_KEY_ARN: !If [CustomerTotpFeatureEnabled, !Ref CustomerTotpKmsKeyArn, disabled]
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
@@ -903,7 +904,7 @@ Resources:
           API_ACCESS_MODE: !Ref ApiAccessMode
           API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
           API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
-          API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_CUSTOMER_TOTP_KMS_KEY_ARN: !If [CustomerTotpFeatureEnabled, !Ref CustomerTotpKmsKeyArn, disabled]
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
@@ -995,7 +996,7 @@ Resources:
           API_ACCESS_MODE: !Ref ApiAccessMode
           API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
           API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
-          API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_CUSTOMER_TOTP_KMS_KEY_ARN: !If [CustomerTotpFeatureEnabled, !Ref CustomerTotpKmsKeyArn, disabled]
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
@@ -1092,7 +1093,7 @@ Resources:
           API_ACCESS_MODE: !Ref ApiAccessMode
           API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
           API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
-          API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_CUSTOMER_TOTP_KMS_KEY_ARN: !If [CustomerTotpFeatureEnabled, !Ref CustomerTotpKmsKeyArn, disabled]
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
@@ -1179,7 +1180,7 @@ Resources:
           API_ACCESS_MODE: !Ref ApiAccessMode
           API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
           API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
-          API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_CUSTOMER_TOTP_KMS_KEY_ARN: !If [CustomerTotpFeatureEnabled, !Ref CustomerTotpKmsKeyArn, disabled]
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
@@ -1580,8 +1581,8 @@ Resources:
           API_ACCESS_MODE: !Ref ApiAccessMode
           API_CUSTOMER_ACCOUNTS_ENABLED: !Ref CustomerAccountsEnabled
           API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled
-          API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
-          API_PLATFORM_TOKENS_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn
+          API_CUSTOMER_TOTP_KMS_KEY_ARN: !If [CustomerTotpFeatureEnabled, !Ref CustomerTotpKmsKeyArn, disabled]
+          API_PLATFORM_TOKENS_KMS_KEY_ARN: !If [CustomerTotpFeatureEnabled, !Ref CustomerTotpKmsKeyArn, disabled]
           API_ADMIN_CRM_ENABLED: !Ref AdminCrmEnabled
           API_ADMIN_CRM_TABLE: !If [AdminCrmFeatureEnabled, !Ref AdminCrmTable, disabled]
           API_ADMIN_CRM_PROFILE_INDEX: RecordTypeUpdatedAtIndex
@@ -1641,7 +1642,7 @@ Resources:
         - DynamoDBCrudPolicy:
             TableName: !Ref GitHubInstallationsTable
         - !If
-          - PlatformConnectionsFeatureEnabled
+          - PlatformConnectionsKmsFeatureEnabled
           - Statement:
               Effect: Allow
               Action:
