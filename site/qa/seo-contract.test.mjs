@@ -599,3 +599,9 @@ test("llms.txt carries the commercial verification entries, public-only and trut
   assert.ok(llms.includes("- [SolveLang Verification vs CodeRabbit](https://www.solve-lang.com/vs/coderabbit/): Review vs verification, side by side from each product's own pages"), "llms CodeRabbit entry");
   assert.ok(llms.includes("- [SolveLang Verification vs Qodo](https://www.solve-lang.com/vs/qodo/): Analysis vs execution, side by side from each product's own pages"), "llms Qodo entry");
 });
+
+test("seo contract stays inside the site tree (api-access service lives in the platform repo)", () => {
+  const contract = fs.readFileSync(path.resolve(here, "seo-contract.test.mjs"), "utf8");
+  const movedTree = "services/" + "api-access";
+  assert.equal(contract.includes(movedTree), false);
+});
