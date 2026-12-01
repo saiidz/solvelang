@@ -15,12 +15,12 @@ export default function ProcessSolutionPage() {
           <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,430px)]">
             <div>
               <p className="text-sm font-semibold text-accent">SolveLang Process Solution</p>
-              <p className="mt-4"><span className="rounded-full border border-warning bg-warning-soft px-3 py-1 text-xs font-bold uppercase tracking-wider text-warning">Pilot</span></p>
+              <p className="mt-4"><span className="rounded-full bg-accent-soft px-3 py-1 text-xs font-bold uppercase tracking-wider text-accent">Live</span></p>
               <h1 className="mt-3 text-4xl font-semibold tracking-tight sm:text-5xl">Test the landing tree once. Merge only what was tested.</h1>
               <p className="mt-5 max-w-3xl leading-7 text-muted">
                 Process Solution is a merge-governance control plane for GitHub teams. It builds the exact tree that will land — base plus batch together — runs one capped battery on it, and lands that tree only on FULL GREEN. Every decision is written to an audit log, and the savings are proved on a scoreboard your team can read.
               </p>
-              <p className="mt-4 max-w-3xl text-sm leading-7 text-body"><strong>Pilot status:</strong> Process Solution is in pilot with a small number of design-partner teams. There is no public price and no self-serve signup yet.</p>
+              <p className="mt-4 max-w-3xl text-sm leading-7 text-body"><strong>Live status:</strong> Process Solution is live. The full governed cycle — plan, combined tree, battery, land — is proven end-to-end in production, with the landed tree verified identical to the tested tree and every decision written to the audit log. There is no public price and no self-serve signup yet.</p>
             </div>
             <QueueAnimation />
           </div>
@@ -152,6 +152,28 @@ export default function ProcessSolutionPage() {
               <p className="text-xs font-semibold uppercase tracking-wider text-muted">{classifiedCard.kicker}</p>
               <h3 className="mt-3 text-lg font-semibold">{classifiedCard.title}</h3>
               <p className="mt-2 text-sm leading-7 text-muted">{classifiedCard.body}</p>
+            </article>
+          </div>
+        </section>
+
+        <section className="mt-12" aria-labelledby="faq-heading">
+          <h2 id="faq-heading" className="text-2xl font-semibold">Merge queue questions, answered</h2>
+          <div className="mt-6 grid gap-5 sm:grid-cols-2">
+            <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
+              <h3 className="text-lg font-semibold">What is merge governance?</h3>
+              <p className="mt-2 text-sm leading-7 text-muted">Merge governance is deciding, with evidence, what is allowed to land on your main branch — and keeping a written reason for every decision. Process Solution builds the exact tree that will land, runs one capped battery of your existing checks on it, and lands it only on FULL GREEN.</p>
+            </article>
+            <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
+              <h3 className="text-lg font-semibold">How is Process Solution different from GitHub’s merge queue?</h3>
+              <p className="mt-2 text-sm leading-7 text-muted">GitHub’s queue tests merge groups one entry at a time and removes a failing PR without bisecting the batch. Process Solution tests the combined landing tree once, and on red it bisects the batch, ejects only the guilty PR with its reason, and lands the rest. Every merge and block is written to a decision audit log.</p>
+            </article>
+            <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
+              <h3 className="text-lg font-semibold">What does it cost?</h3>
+              <p className="mt-2 text-sm leading-7 text-muted">There is no public price and no self-serve signup yet. Process Solution is live and onboarding a small number of design-partner teams.</p>
+            </article>
+            <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
+              <h3 className="text-lg font-semibold">Does my code leave my infrastructure?</h3>
+              <p className="mt-2 text-sm leading-7 text-muted">No. The control plane works from webhooks, PR metadata and check results — never a checkout.</p>
             </article>
           </div>
         </section>

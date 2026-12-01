@@ -6,6 +6,7 @@ import { StdioServerTransport } from "@modelcontextprotocol/sdk/server/stdio.js"
 import { z } from "zod";
 import { analyzeN8nText, MAX_N8N_BYTES, MAX_N8N_NODES } from "./n8n.js";
 import { registerContextTools } from "./context-tools.js";
+import { registerVerifyTools } from "./verify-change.js";
 import { explainSolveGraphAlternativePaths, findSolveGraphAlternativePaths } from "./solve-graph-alternative-paths.js";
 import { explainSolveGraphImpact } from "./solve-graph-impact-explanation.js";
 import { findSolveGraphAffectedValidations } from "./solve-graph-affected-validations.js";
@@ -45,7 +46,7 @@ function requireExactlyOneInput<T extends { path?: string; rawJson?: string }>(v
 const n8nInputSchema = z.object(n8nInputFields).superRefine(requireExactlyOneInput);
 const n8nReportInputSchema = z.object({
   ...n8nInputFields,
-  format: z.enum(["markdown", "json"]).default("markdown"),
+  format: z.enum(["markdown", "json"]).default("markdown").describe("Report format: markdown (default) or json"),
 }).superRefine(requireExactlyOneInput);
 
 type N8nInput = z.infer<typeof n8nInputSchema>;
@@ -66,90 +67,90 @@ const solveGraphInputFields = {
 
 const solveGraphFindInputSchema = z.object({
   ...solveGraphInputFields,
-  kinds: z.array(z.enum(solveGraphNodeKinds)).max(solveGraphNodeKinds.length).optional(),
-  text: z.string().min(1).max(2_048).optional(),
-  evidencePath: z.string().min(1).max(2_048).optional(),
-  limit: z.number().int().min(1).max(10_000).optional(),
+  kinds: z.array(z.enum(solveGraphNodeKinds)).max(solveGraphNodeKinds.length).optional().describe("Node kinds to include; omit to match every kind"),
+  text: z.string().min(1).max(2_048).optional().describe("Substring matched case-insensitively against node names and evidence"),
+  evidencePath: z.string().min(1).max(2_048).optional().describe("Only return nodes whose evidence path contains this substring"),
+  limit: z.number().int().min(1).max(10_000).optional().describe("Maximum number of nodes to return"),
 }).superRefine(requireExactlyOneInput);
 
 const solveGraphRankedSearchInputSchema = z.object({
   ...solveGraphInputFields,
-  query: z.string().min(1).max(512),
-  kinds: z.array(z.enum(solveGraphNodeKinds)).max(solveGraphNodeKinds.length).optional(),
-  limit: z.number().int().min(1).max(1_000).optional(),
+  query: z.string().min(1).max(512).describe("Search text ranked against node names, kinds, and evidence"),
+  kinds: z.array(z.enum(solveGraphNodeKinds)).max(solveGraphNodeKinds.length).optional().describe("Node kinds to include; omit to match every kind"),
+  limit: z.number().int().min(1).max(1_000).optional().describe("Maximum number of ranked nodes to return"),
 }).superRefine(requireExactlyOneInput);
 
 const solveGraphTraversalInputSchema = z.object({
   ...solveGraphInputFields,
-  rootIds: z.array(z.string().regex(/^sgn_[a-f0-9]{32}$/)).min(1).max(128),
-  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional(),
-  maxDepth: z.number().int().min(0).max(64).optional(),
-  maxResults: z.number().int().min(1).max(10_000).optional(),
+  rootIds: z.array(z.string().regex(/^sgn_[a-f0-9]{32}$/)).min(1).max(128).describe("Starting graph node IDs for the traversal"),
+  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional().describe("Edge kinds to follow; omit for the default set"),
+  maxDepth: z.number().int().min(0).max(64).optional().describe("Maximum traversal depth"),
+  maxResults: z.number().int().min(1).max(10_000).optional().describe("Maximum nodes to return before truncation"),
 }).superRefine(requireExactlyOneInput);
 
 const solveGraphImpactInputSchema = z.object({
   ...solveGraphInputFields,
-  changedNodeIds: z.array(z.string().regex(/^sgn_[a-f0-9]{32}$/)).min(1).max(128),
-  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional(),
-  maxDepth: z.number().int().min(0).max(64).optional(),
-  maxResults: z.number().int().min(1).max(10_000).optional(),
+  changedNodeIds: z.array(z.string().regex(/^sgn_[a-f0-9]{32}$/)).min(1).max(128).describe("Changed graph node IDs to measure impact from"),
+  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional().describe("Edge kinds to follow; omit for the default set"),
+  maxDepth: z.number().int().min(0).max(64).optional().describe("Maximum traversal depth"),
+  maxResults: z.number().int().min(1).max(10_000).optional().describe("Maximum nodes to return before truncation"),
 }).superRefine(requireExactlyOneInput);
 
 const solveGraphImpactExplanationInputSchema = z.object({
   ...solveGraphInputFields,
-  changedNodeIds: z.array(z.string().regex(/^sgn_[a-f0-9]{32}$/)).min(1).max(128),
-  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional(),
-  maxDepth: z.number().int().min(0).max(64).optional(),
-  maxResults: z.number().int().min(1).max(10_000).optional(),
-  maxRows: z.number().int().min(1).max(256).optional(),
+  changedNodeIds: z.array(z.string().regex(/^sgn_[a-f0-9]{32}$/)).min(1).max(128).describe("Changed graph node IDs to measure impact from"),
+  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional().describe("Edge kinds to follow; omit for the default set"),
+  maxDepth: z.number().int().min(0).max(64).optional().describe("Maximum traversal depth"),
+  maxResults: z.number().int().min(1).max(10_000).optional().describe("Maximum nodes to return before truncation"),
+  maxRows: z.number().int().min(1).max(256).optional().describe("Maximum explanation rows to return"),
 }).superRefine(requireExactlyOneInput);
 
 const solveGraphAffectedValidationsInputSchema = z.object({
   ...solveGraphInputFields,
-  changedNodeIds: z.array(z.string().regex(/^sgn_[a-f0-9]{32}$/)).min(1).max(128),
-  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional(),
-  maxDepth: z.number().int().min(0).max(64).optional(),
-  maxResults: z.number().int().min(1).max(10_000).optional(),
-  maxValidations: z.number().int().min(1).max(100).optional(),
+  changedNodeIds: z.array(z.string().regex(/^sgn_[a-f0-9]{32}$/)).min(1).max(128).describe("Changed graph node IDs to measure impact from"),
+  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional().describe("Edge kinds to follow; omit for the default set"),
+  maxDepth: z.number().int().min(0).max(64).optional().describe("Maximum traversal depth"),
+  maxResults: z.number().int().min(1).max(10_000).optional().describe("Maximum nodes to return before truncation"),
+  maxValidations: z.number().int().min(1).max(100).optional().describe("Maximum affected validations to return"),
 }).superRefine(requireExactlyOneInput);
 
 const solveGraphCyclesInputSchema = z.object({
   ...solveGraphInputFields,
-  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional(),
-  maxComponents: z.number().int().min(1).max(100).optional(),
-  maxNodesPerComponent: z.number().int().min(1).max(100).optional(),
+  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional().describe("Edge kinds to follow; omit for the default set"),
+  maxComponents: z.number().int().min(1).max(100).optional().describe("Maximum cycle components to return"),
+  maxNodesPerComponent: z.number().int().min(1).max(100).optional().describe("Maximum nodes listed per cycle component"),
 }).superRefine(requireExactlyOneInput);
 
 const solveGraphHotspotsInputSchema = z.object({
   ...solveGraphInputFields,
-  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional(),
-  maxHotspots: z.number().int().min(1).max(100).optional(),
-  maxImpactDepth: z.number().int().min(0).max(64).optional(),
-  maxImpactResults: z.number().int().min(1).max(10_000).optional(),
+  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional().describe("Edge kinds to follow; omit for the default set"),
+  maxHotspots: z.number().int().min(1).max(100).optional().describe("Maximum hotspot nodes to return"),
+  maxImpactDepth: z.number().int().min(0).max(64).optional().describe("Traversal depth used to size hotspot impact"),
+  maxImpactResults: z.number().int().min(1).max(10_000).optional().describe("Maximum nodes counted per hotspot impact"),
 }).superRefine(requireExactlyOneInput);
-const solveGraphEntrypointsInputSchema = z.object({ ...solveGraphInputFields, maxCandidates: z.number().int().min(1).max(100).optional() }).superRefine(requireExactlyOneInput);
-const solveGraphUnreachableInputSchema = z.object({ ...solveGraphInputFields, entrypointIds: z.array(z.string().regex(/^sgn_[a-f0-9]{32}$/)).min(1).max(128), edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional(), maxDepth: z.number().int().min(0).max(64).optional(), maxResults: z.number().int().min(1).max(10_000).optional(), maxCandidates: z.number().int().min(1).max(100).optional() }).superRefine(requireExactlyOneInput);
-const solveGraphSecuritySummaryInputSchema = z.object({ ...solveGraphInputFields, maxNodes: z.number().int().min(1).max(100).optional(), maxRelationships: z.number().int().min(1).max(100).optional() }).superRefine(requireExactlyOneInput);
+const solveGraphEntrypointsInputSchema = z.object({ ...solveGraphInputFields, maxCandidates: z.number().int().min(1).max(100).optional().describe("Maximum entrypoint candidates to return") }).superRefine(requireExactlyOneInput);
+const solveGraphUnreachableInputSchema = z.object({ ...solveGraphInputFields, entrypointIds: z.array(z.string().regex(/^sgn_[a-f0-9]{32}$/)).min(1).max(128).describe("Entrypoint node IDs that reachability is measured from"), edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional().describe("Edge kinds to follow; omit for the default set"), maxDepth: z.number().int().min(0).max(64).optional().describe("Maximum traversal depth"), maxResults: z.number().int().min(1).max(10_000).optional().describe("Maximum nodes to return before truncation"), maxCandidates: z.number().int().min(1).max(100).optional().describe("Maximum unreachable candidates to return") }).superRefine(requireExactlyOneInput);
+const solveGraphSecuritySummaryInputSchema = z.object({ ...solveGraphInputFields, maxNodes: z.number().int().min(1).max(100).optional().describe("Maximum nodes included in the summary"), maxRelationships: z.number().int().min(1).max(100).optional().describe("Maximum relationships included in the summary") }).superRefine(requireExactlyOneInput);
 
 const solveGraphShortestPathInputSchema = z.object({
   ...solveGraphInputFields,
-  sourceId: z.string().regex(/^sgn_[a-f0-9]{32}$/),
-  targetId: z.string().regex(/^sgn_[a-f0-9]{32}$/),
-  direction: z.enum(["dependencies", "dependents"]).optional(),
-  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional(),
-  maxDepth: z.number().int().min(0).max(64).optional(),
-  maxVisited: z.number().int().min(1).max(10_000).optional(),
+  sourceId: z.string().regex(/^sgn_[a-f0-9]{32}$/).describe("Node ID where the path starts"),
+  targetId: z.string().regex(/^sgn_[a-f0-9]{32}$/).describe("Node ID where the path ends"),
+  direction: z.enum(["dependencies", "dependents"]).optional().describe("Follow dependency edges or dependent edges"),
+  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional().describe("Edge kinds to follow; omit for the default set"),
+  maxDepth: z.number().int().min(0).max(64).optional().describe("Maximum traversal depth"),
+  maxVisited: z.number().int().min(1).max(10_000).optional().describe("Maximum nodes the search may visit"),
 }).superRefine(requireExactlyOneInput);
 
 const solveGraphAlternativePathsInputSchema = z.object({
   ...solveGraphInputFields,
-  sourceId: z.string().regex(/^sgn_[a-f0-9]{32}$/),
-  targetId: z.string().regex(/^sgn_[a-f0-9]{32}$/),
-  direction: z.enum(["dependencies", "dependents"]).optional(),
-  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional(),
-  maxDepth: z.number().int().min(0).max(32).optional(),
-  maxPaths: z.number().int().min(1).max(32).optional(),
-  maxStates: z.number().int().min(1).max(10_000).optional(),
+  sourceId: z.string().regex(/^sgn_[a-f0-9]{32}$/).describe("Node ID where the path starts"),
+  targetId: z.string().regex(/^sgn_[a-f0-9]{32}$/).describe("Node ID where the path ends"),
+  direction: z.enum(["dependencies", "dependents"]).optional().describe("Follow dependency edges or dependent edges"),
+  edgeKinds: z.array(z.enum(solveGraphEdgeKinds)).max(solveGraphEdgeKinds.length).optional().describe("Edge kinds to follow; omit for the default set"),
+  maxDepth: z.number().int().min(0).max(32).optional().describe("Maximum path length in edges"),
+  maxPaths: z.number().int().min(1).max(32).optional().describe("Maximum alternative paths to return"),
+  maxStates: z.number().int().min(1).max(10_000).optional().describe("Maximum traversal states before partial results"),
 }).superRefine(requireExactlyOneInput);
 
 type SolveGraphInput = { path?: string; rawJson?: string };
@@ -191,19 +192,20 @@ async function runSolvec(filePath: string): Promise<{ ok: boolean; output: strin
 }
 
 const server = new McpServer(
-  { name: "solvelang", version: "0.4.0" },
+  { name: "solvelang", version: "0.5.0" },
   {
-    instructions: "Use SolveLang tools for deterministic workflow and Solve Graph analysis. Tools are read-only, bounded to 2 MB inputs and 5,000 n8n nodes, never execute workflows, never mutate repositories, and process raw JSON only in memory.",
+    instructions: "Use SolveLang tools for deterministic, read-only analysis of n8n workflows, repository context, and Solve Graphs. Tools never execute workflows, never mutate repositories, and process raw JSON only in memory; inputs are bounded to 2 MB and 5,000 n8n nodes. Typical flows: (1) solvelang_context_pack builds an exact, hash-verified context pack for a coding task; (2) solvelang_graph_impact and solvelang_graph_explain_impact show what a change touches in a Solve Graph; (3) solvelang_verify_change grades a local change set before pushing, with the same receipt engine the Verification service runs server-side: it reads git state and files, executes no repository code, and posts nothing. For workflow and graph inputs, provide exactly one of path (workspace-relative) or rawJson.",
   },
 );
 
 registerContextTools(server);
+registerVerifyTools(server);
 
 server.registerTool(
   "solvelang_analyze_n8n",
   {
     title: "Analyze n8n workflow",
-    description: "Analyze either a workspace-relative n8n JSON export or raw JSON supplied directly. Raw JSON is processed only in memory and is never written or sent over the network.",
+    description: "Analyze either a workspace-relative n8n JSON export or raw JSON supplied directly. Raw JSON is processed only in memory and is never written or sent over the network. Example: analyze the export at path workflows/order-sync.json.",
     inputSchema: n8nInputSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },
@@ -367,7 +369,7 @@ server.registerTool(
   "solvelang_graph_impact",
   {
     title: "Analyze Solve Graph impact",
-    description: "Compute bounded transitive dependents for changed stable node IDs while excluding containment-only noise by default.",
+    description: "Compute bounded transitive dependents for changed stable node IDs while excluding containment-only noise by default. Example: pass the node IDs of the files a pull request touched.",
     inputSchema: solveGraphImpactInputSchema,
     annotations: { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false },
   },

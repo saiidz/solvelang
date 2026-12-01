@@ -3,6 +3,8 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
   activityStatusLabel,
+  boardDataStale,
+  formatDataAsOf,
   deriveRunnerView,
   filterLiveCenterPullRequests,
   formatDurationMs,
@@ -278,6 +280,8 @@ test("normalizeLiveCenterBoard degrades a missing or empty board to empty sectio
   const empty = {
     repoLabel: "",
     generatedAt: "",
+    stale: false,
+    dataStale: false,
     defaultBranch: "",
     stats: {
       openPrs: 0, drafts: 0, failingPrs: 0, checkingPrs: 0, readyPrs: 0,
@@ -543,6 +547,36 @@ test("the minutes seam is honestly unconfigured until the runners service answer
   assert.equal(live.recommendation?.actionLabel, "Buy a pack");
 });
 
+test("normalizeLiveCenterMinutes maps the owner's per-tenant breakdown with labels and paused flags", () => {
+  const view = normalizeLiveCenterMinutes({
+    configured: true,
+    tenants: [
+      {
+        tenantId: "acct_owner",
+        label: "Owner account",
+        paused: true,
+        balances: [
+          { kind: "standard", label: "Standard minutes", minutesLeft: 0, packMinutes: 5000, rateText: "1 credit per minute", lowBalance: true, note: "" },
+        ],
+        cache: { gbStored: 0, monthCostText: "Included", note: "" },
+      },
+      { tenantId: "acct_proof", paused: false, balances: [] },
+    ],
+  });
+  assert.equal(view.tenants.length, 2);
+  assert.equal(view.tenants[0].tenantId, "acct_owner");
+  assert.equal(view.tenants[0].label, "Owner account");
+  assert.equal(view.tenants[0].paused, true);
+  assert.equal(view.tenants[0].balances[0].minutesLeft, 0);
+  assert.equal(view.tenants[0].cache?.gbStored, 0);
+  // An unlabelled tenant falls back to its id, never to another label.
+  assert.equal(view.tenants[1].label, "acct_proof");
+  assert.equal(view.tenants[1].paused, false);
+  // A combined (non-owner) payload carries no tenant sections.
+  assert.deepEqual(normalizeLiveCenterMinutes({ configured: true, balances: [] }).tenants, []);
+  assert.deepEqual(normalizeLiveCenterMinutes({ configured: false }).tenants, []);
+});
+
 test("the board page proves the session before fetching the board and handles the not-configured state", () => {
   const board = readFileSync("app/account/live-center/LiveCenterBoard.tsx", "utf8");
   const accountCheck = board.indexOf('"/customer/account"');
@@ -619,4 +653,23 @@ test("the board resolves its tab from the URL hash on mount and on hashchange", 
   );
   assert.ok(board.includes('addEventListener("hashchange"'), "the board listens for hashchange");
   assert.ok(board.includes('removeEventListener("hashchange"'), "the board removes the hashchange listener");
+});
+
+test("boardDataStale (Item 5): proxy stale flag wins; old generatedAt is stale; fresh is not", () => {
+  const now = new Date("2026-11-28T19:50:00.000Z");
+  assert.equal(boardDataStale({ stale: true, generatedAt: "2026-11-28T19:49:30.000Z" }, now), true);
+  assert.equal(boardDataStale({ generatedAt: "2026-11-28T14:42:00.000Z" }, now), true);
+  assert.equal(boardDataStale({ generatedAt: "2026-11-28T19:49:30.000Z" }, now), false);
+  assert.equal(boardDataStale({}, now), false);
+});
+
+test("normalizeLiveCenterBoard (Item 5): carries stale flag and computes dataStale", () => {
+  const view = normalizeLiveCenterBoard({ stale: true, generatedAt: "2026-11-10T03:45:14.266Z", queue: [] });
+  assert.equal(view.stale, true);
+  assert.equal(view.dataStale, true);
+});
+
+test("formatDataAsOf (Item 5): renders an absolute stamp, empty for garbage", () => {
+  assert.match(formatDataAsOf("2026-11-28T19:42:07.000Z"), /Nov 28, 2026/);
+  assert.equal(formatDataAsOf("not-a-date"), "");
 });

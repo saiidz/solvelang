@@ -192,6 +192,27 @@ async function derivePassword(password, salt) {
   return Buffer.from(result).toString("base64url");
 }
 
+// Standalone password verification against a stored account
+// record - the same scrypt derivation and constant-time compare
+// the customer login uses (passwordMatches inside the service),
+// exported for the admin operator login, which authenticates
+// named operator accounts against this same store but must never
+// mint a customer session. The dummy salt only keeps a missing
+// account's timing indistinguishable; real accounts always use
+// their own stored salt.
+export async function verifyAccountPassword(account, password) {
+  const dummySalt = Buffer.from("0".repeat(64), "hex").toString("base64url");
+  const salt = account?.passwordScheme === PASSWORD_SCHEME && account?.passwordSalt ? account.passwordSalt : dummySalt;
+  const derived = await derivePassword(password ?? "invalid-password-value", salt);
+  return Boolean(
+    password
+    && authVersionOf(account?.authVersion)
+    && account?.passwordScheme === PASSWORD_SCHEME
+    && account?.passwordHash
+    && secureEqual(derived, account.passwordHash),
+  );
+}
+
 function passwordConfigured(account) {
   return Boolean(
     account?.username

@@ -88,6 +88,29 @@ function teamContext(environment) {
   };
 }
 
+function verificationPilot(environment) {
+  // Verification Pilot pointers stay optional at parse time, exactly
+  // like the Merge Governance prices and the Team Context price
+  // above: an absent price ID leaves only the pilot checkout dark
+  // (503), and an absent table leaves only the pilot record/read
+  // surface dark - never the whole API.
+  return {
+    verificationPilotPriceId: environment.STRIPE_VERIFICATION_PILOT_PRICE_ID || undefined,
+    verificationPilotTable: environment.VERIFICATION_PILOT_TABLE || undefined,
+  };
+}
+
+function repoFixAudit(environment) {
+  // Repo Fix Audit pointers follow the pilot's optional discipline:
+  // an absent price ID leaves only the audit checkout dark (503),
+  // and an absent table leaves only the audit record/read surface
+  // dark - never the whole API.
+  return {
+    repoFixAuditPriceId: environment.STRIPE_REPO_FIX_AUDIT_PRICE_ID || undefined,
+    repoFixAuditTable: environment.REPO_FIX_AUDIT_TABLE || undefined,
+  };
+}
+
 function customerAccess(environment) {
   const enabled = environment.API_CUSTOMER_ACCOUNTS_ENABLED === "true";
   return { customerAccountsEnabled: enabled, customerAuthTable: enabled ? required(environment, "API_CUSTOMER_AUTH_TABLE") : undefined };
@@ -112,7 +135,16 @@ function customerAccounts(environment) {
 
 function adminCrm(environment) {
   const enabled = environment.API_ADMIN_CRM_ENABLED === "true";
-  return { adminCrmEnabled: enabled, adminCrmTable: enabled ? required(environment, "API_ADMIN_CRM_TABLE") : undefined, adminCrmProfileIndex: environment.API_ADMIN_CRM_PROFILE_INDEX ?? "RecordTypeUpdatedAtIndex" };
+  // Named admin operators (CRS pattern): the allowlist names the
+  // product accounts allowed to sign in to the admin console.
+  // Accounts still authenticate with their own password (+ TOTP
+  // when enabled) against the auth store - this list only decides
+  // WHICH accounts are operators. Comma-separated emails.
+  const adminOperatorEmails = String(environment.API_ADMIN_OPERATOR_EMAILS ?? "")
+    .split(",")
+    .map((email) => email.trim().toLowerCase())
+    .filter(Boolean);
+  return { adminCrmEnabled: enabled, adminCrmTable: enabled ? required(environment, "API_ADMIN_CRM_TABLE") : undefined, adminCrmProfileIndex: environment.API_ADMIN_CRM_PROFILE_INDEX ?? "RecordTypeUpdatedAtIndex", adminOperatorEmails };
 }
 
 function supportAutomation(environment) {
@@ -261,7 +293,7 @@ export function parseApiAccessEnvironment(environment = process.env) {
   if (automation.supportAutomationEnabled && !customer.customerAccountsEnabled) throw new Error("Support automation requires customer accounts to be enabled.");
   const siteOrigin = required(environment, "SITE_ORIGIN");
   return {
-    ...shared(environment), ...usage(environment), ...billing(environment), ...customer, ...adminCrm(environment), ...automation, ...githubApp(environment), ...productConnect(environment), ...agUiPilot(environment), ...agentTalkback(environment), ...ciBillCheck(environment), ...securityScan(environment), ...agentActions(environment), ...agentOps(environment), ...mergeGovernanceService(environment), ...teamContext(environment), ...liveCenter(environment),
+    ...shared(environment), ...usage(environment), ...billing(environment), ...customer, ...adminCrm(environment), ...automation, ...githubApp(environment), ...productConnect(environment), ...agUiPilot(environment), ...agentTalkback(environment), ...ciBillCheck(environment), ...securityScan(environment), ...agentActions(environment), ...agentOps(environment), ...mergeGovernanceService(environment), ...teamContext(environment), ...liveCenter(environment), ...verificationPilot(environment), ...repoFixAudit(environment),
     adminSecret: required(environment, "API_ACCESS_ADMIN_SECRET", 32), siteOrigin,
     studioAcceptanceOrigin: parseStudioAcceptanceOrigin(environment.STUDIO_ACCEPTANCE_ORIGIN, siteOrigin),
     turnstileSecretKey: environment.API_TURNSTILE_SECRET_KEY || undefined,

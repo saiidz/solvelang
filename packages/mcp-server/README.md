@@ -2,17 +2,18 @@
 
 [![mcptry](https://mcptry.com/badge/io.github.saiidz/solvelang)](https://mcptry.com/servers/io.github.saiidz/solvelang)
 [![saiidz/solvelang MCP server](https://glama.ai/mcp/servers/saiidz/solvelang/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.saiidz/solvelang)
+[![MCP Rating](https://mcprating.io/badge/solvelang-mcp-server.svg)](https://mcprating.io/servers/solvelang-mcp-server)
 
-## Current verification — 2026-11-24
+## Current verification — 2026-11-30
 
-MCP v0.4.0 is published on npm and GitHub; main protection is enforced.
+MCP v0.5.0 is published on npm and GitHub; main protection is enforced.
 Older checkpoints below are historical.
 
 Local-first, read-only workflow, Solve Graph and Solve Context analysis for MCP clients such as Codex and Claude Code.
 
 ## Distribution status
 
-MCP `@solvelang/mcp-server@0.4.0` is published on npm and GitHub, verified on 2026-11-24. It distributes the tagged release source; later main changes require separate distribution. Managed-workspace marketplace installation and public Plugin Directory listing remain unverified. v0.2.0 is historical.
+MCP `@solvelang/mcp-server@0.5.0` is published on npm and GitHub, verified on 2026-11-30. It distributes the tagged release source; later main changes require separate distribution. Managed-workspace marketplace installation and public Plugin Directory listing remain unverified. v0.2.0 is historical.
 
 That means:
 
@@ -24,16 +25,16 @@ That means:
 
 ## Published package usage
 
-Node.js 20 or newer is required. For the published v0.4.0 line:
+Node.js 20 or newer is required. For the published v0.5.0 line:
 
 ```bash
 SOLVELANG_WORKSPACE_ROOT=/absolute/path/to/project \
-  npx --yes @solvelang/mcp-server@0.4.0
+  npx --yes @solvelang/mcp-server@0.5.0
 ```
 
 The package ships a single executable (solvelang-mcp), so the bare npx form above works — no --package form is needed. (v0.3.0 shipped multiple executables and required the explicit --package form; that requirement ended with 0.4.0.)
 
-The local stdio server exposes 31 tools across the workflow/n8n, Solve Graph and Solve Context families below, including the two Solve Context index tools. The hosted remote endpoint is a separate surface (10 read-only tools, plus team context-index sharing for SolveLang teams) — see the Hosted remote boundary section.
+The local stdio server exposes 32 tools across the workflow/n8n, Solve Graph, Solve Context and Verification families below, including the two Solve Context index tools and the verify-change tool. The hosted remote endpoint is a separate surface (10 read-only tools, plus team context-index sharing for SolveLang teams) — see the Hosted remote boundary section.
 
 Call `solvelang_capabilities` / MCP list-tools to inspect the exact tools exposed by the installed version. Do not infer current-main tools from this README when using an older published package.
 
@@ -98,6 +99,10 @@ Current repository source includes:
 The two index tools answer from the workspace's persistent Solve Context index (`.solve/context-index.json`, built and refreshed by the `solvelang-context-index` CLI in `@solvelang/context-index`) instead of re-walking the workspace: lexical + graph-structure ranking over content-hashed records, with every excerpt hash-verified against the index before it is returned. See `docs/integrations/context-index.md`.
 
 Solve Context is deterministic/local-first. It selects exact bounded context, preserves source/excerpt provenance, rejects stale retrieval, supports portable Claude ↔ Codex handoff state, and provides correctness-first lossless structured compaction/expansion. These tools do not launch agents, call providers, mutate repositories or imply a provider proxy.
+
+### Verification
+
+- `solvelang_verify_change` — "verify this change": grades a local change set (the working tree against a base ref, or a committed range) before pushing, with the same grader the SolveLang Verification service runs server-side on pull requests. The PR Gate CLI, the Change Impact Receipt builder and the verdict layer are compiled/copied from their canonical repository sources into `dist/src/verify-kit/` at build time (`scripts/build-verify-kit.mjs`), so the local grade and the server grade for the same tree come from one code path — a grade-match test in this package proves the two agree on fixture changes in both report-only and enforce modes. Evidence is collected from git only and labeled in the receipt's provenance: the repo's `.github/solvelang-verification.json` is read at the base ref (a change cannot weaken its own gate), CI and review evidence are honestly recorded as absent, and mergeable status is recorded as not established. Read-only: no repository code is executed and nothing is posted anywhere.
 
 ## Solve Context evaluation commands
 
@@ -182,7 +187,7 @@ The repository includes a deliberately read-only Streamable HTTP transport (`src
 
 The package also ships the SolveLang multi-agent bus (`src/bus-cli.ts`, with `src/bus-daemon.ts`, `src/bus-client.ts`, `src/bus-envelope.ts`): a local-first coordination layer for agents sharing a workspace — presence, push signals, and atomic work claims with leases, so contention surfaces at claim time instead of merge time. It layers over the handoff documents above rather than replacing them: the bus carries signals, documents carry truth, and killing the daemon degrades clients to pure document handoffs with no state loss. Messages extend the handoff envelope (content-hash `sch_` ids, at-least-once delivery with idempotent consumers) and can carry Phase 4 Ed25519 signatures in the reserved `sig` field, verified against the same `solvelang.key-registry` v1 registry as signed gates; without a registry the daemon runs in the explicitly named local-open mode (localhost only, no sender authenticity). Full design, lifecycle, and honest limits: `docs/integrations/multi-agent-bus.md`.
 
-The bus is a separate entrypoint and module set (started with `node dist/src/bus-cli.js` or the repository's npm scripts; 0.4.0 exposes exactly one npm bin, solvelang-mcp). It adds no MCP tools and does not change the read-only tool contract of `solvelang-mcp` or `solvelang-mcp-remote`.
+The bus is a separate entrypoint and module set (started with `node dist/src/bus-cli.js` or the repository's npm scripts; 0.5.0 exposes exactly one npm bin, solvelang-mcp). It adds no MCP tools and does not change the read-only tool contract of `solvelang-mcp` or `solvelang-mcp-remote`.
 
 ### Hosted relay (live)
 
@@ -192,6 +197,6 @@ The bus's hosted counterpart also ships in this package (`src/relay-cli.ts`, wit
 
 ## Releases
 
-MCP `@solvelang/mcp-server@0.4.0` is published on npm and GitHub, verified on 2026-11-24. It distributes the tagged release source; later main changes require separate distribution. Managed-workspace marketplace installation and public Plugin Directory listing remain unverified. v0.2.0 is historical.
+MCP `@solvelang/mcp-server@0.5.0` is published on npm and GitHub, verified on 2026-11-30. It distributes the tagged release source; later main changes require separate distribution. Managed-workspace marketplace installation and public Plugin Directory listing remain unverified. v0.2.0 is historical.
 
 Trusted Publishing/protected release controls remain the required publication path. Do not republish the old version number, add an npm access token, or create a release/publication outside the approved process.

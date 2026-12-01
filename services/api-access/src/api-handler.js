@@ -4,6 +4,7 @@ import { isAllowedStudioOrigin, parseStudioAcceptanceOrigin } from "./studio-acc
 import { unverifiedPublicStatus } from "./public-status.js";
 import { runEventFromBody } from "./run-telemetry.js";
 import { agUiBoardErrorEvents, agUiBoardEvents, agUiRunIds, encodeAgUiSse } from "./ag-ui.js";
+import { parseAttributionCookie } from "./attribution.js";
 
 // A sign-in form submitted faster than this is a bot, not a person.
 const BOT_TIMING_MIN_MS = 1_200;
@@ -68,9 +69,14 @@ export function createApiAccessHandler({
   liveCenter,
   agUiPilotEnabled = false,
   githubBindings = null,
+  platformConnections = null,
   subscriptionPortal,
   subscriptionLifecycle,
   stripeGateway,
+  verificationPilotCheckout = null,
+  verificationPilot = null,
+  repoFixAuditCheckout = null,
+  repoFixAudit = null,
   botProtection = null,
   githubApp = null,
   productConnectLink = null,
@@ -151,19 +157,20 @@ export function createApiAccessHandler({
   }
 
   // Bot gate for the public, session-establishing routes (magic-link and
-  // password sign-in). The honeypot and timing checks always apply;
+  // password sign-in) and, with its own expected action, the customer
+  // Verification Pilot checkout (which checks the session first). The honeypot and timing checks always apply;
   // Turnstile applies when a verifier is configured (botProtection). A
   // failed check must be indistinguishable from success to the caller: no
   // email is sent, no record is created, and the response stays neutral —
   // the same verify-before-send rule the auth throttles already follow.
-  async function botCheckPasses(event, body) {
+  async function botCheckPasses(event, body, expectedAction = "signin") {
     if (typeof body?.website === "string" && body.website.trim() !== "") return false;
     if (typeof body?.formElapsedMs === "number" && body.formElapsedMs < BOT_TIMING_MIN_MS) return false;
     if (!botProtection) return true;
     return botProtection.verify({
       token: body?.turnstileToken,
       remoteIp: event?.requestContext?.http?.sourceIp,
-      expectedAction: "signin",
+      expectedAction,
     });
   }
 
@@ -301,6 +308,42 @@ export function createApiAccessHandler({
         return response(outcome.statusCode, outcome.body);
       }
 
+      // Customer Verification Pilot checkout doorway: a one-time
+      // $450 deposit on SolveLang's own page (see
+      // verification-pilot-checkout.js). Behind login like the other
+      // /customer routes: the session is checked FIRST (identity
+      // comes from the session, never the body), then the same
+      // botCheckPasses Turnstile helper runs with the pilot widget's
+      // "checkout" action; a failed bot check refuses the checkout
+      // and no Stripe PaymentIntent is created.
+      if (method === "POST" && path.endsWith("/customer/verification-pilot/checkout")) {
+        if (!verificationPilotCheckout) throw new ApiAccessError(503, "verification_pilot_checkout_disabled", "Verification Pilot checkout is not enabled.");
+        const session = await customerSession(event, true);
+        const body = parseJson(event);
+        if (!(await botCheckPasses(event, body, "checkout"))) {
+          throw new ApiAccessError(403, "bot_check_failed", "Bot check failed.");
+        }
+        const account = await service.getSubscriptionAccount(session.accountId);
+        return response(201, await verificationPilotCheckout.createCheckout({ accountId: session.accountId, email: session.email, repo: body.repo, customerId: account?.stripeCustomerId, requestId: body.requestId }));
+      }
+
+      // Customer Repo Fix Audit checkout doorway: a one-time $399
+      // charge on SolveLang's own page (see
+      // repo-fix-audit-checkout.js). Behind login exactly like the
+      // pilot doorway: session first (identity from the session,
+      // never the body), then the Turnstile bot check; a failed bot
+      // check refuses the checkout and no PaymentIntent is created.
+      if (method === "POST" && path.endsWith("/customer/repo-fix-audit/checkout")) {
+        if (!repoFixAuditCheckout) throw new ApiAccessError(503, "repo_fix_audit_checkout_disabled", "Repo Fix Audit checkout is not enabled.");
+        const session = await customerSession(event, true);
+        const body = parseJson(event);
+        if (!(await botCheckPasses(event, body, "checkout"))) {
+          throw new ApiAccessError(403, "bot_check_failed", "Bot check failed.");
+        }
+        const account = await service.getSubscriptionAccount(session.accountId);
+        return response(201, await repoFixAuditCheckout.createCheckout({ accountId: session.accountId, email: session.email, repo: body.repo, customerId: account?.stripeCustomerId, requestId: body.requestId }));
+      }
+
       if (method === "POST" && path.endsWith("/stripe/subscriptions/webhook")) {
         if (!subscriptionBillingEnabled) throw new ApiAccessError(503, "subscription_billing_disabled", "API subscription billing is not enabled.");
         const signature = header(event, "stripe-signature");
@@ -311,13 +354,40 @@ export function createApiAccessHandler({
         } catch {
           throw new ApiAccessError(400, "invalid_webhook_signature", "Invalid webhook.");
         }
+        // Repo Fix Audit payments are one-time payments too:
+        // branch them to the audit service BEFORE the subscription
+        // lifecycle. The audit write is idempotent on the payment
+        // intent id, so Stripe redelivery is safe.
+        if (stripeEvent?.type === "payment_intent.succeeded"
+          && stripeEvent?.data?.object?.metadata?.solvelang_product === "repo_fix_audit"
+          && repoFixAudit) {
+          const auditResult = await repoFixAudit.processEvent(stripeEvent);
+          return response(200, { received: true, handled: auditResult.handled, duplicate: auditResult.duplicate });
+        }
+        // Verification Pilot payments are one-time payments, not
+        // subscriptions: branch them to the pilot service BEFORE the
+        // subscription lifecycle (which also skips them cleanly).
+        // The pilot write is idempotent on the payment/session id, so
+        // Stripe redelivery is safe.
+        if (stripeEvent?.type === "payment_intent.succeeded"
+          && stripeEvent?.data?.object?.metadata?.solvelang_product === "verification_pilot"
+          && verificationPilot) {
+          const pilotResult = await verificationPilot.processEvent(stripeEvent);
+          return response(200, { received: true, handled: pilotResult.handled, duplicate: pilotResult.duplicate });
+        }
+        if (stripeEvent?.type === "checkout.session.completed"
+          && stripeEvent?.data?.object?.metadata?.solvelang_product === "verification_pilot"
+          && verificationPilot) {
+          const pilotResult = await verificationPilot.processEvent(stripeEvent);
+          return response(200, { received: true, handled: pilotResult.handled, duplicate: pilotResult.duplicate });
+        }
         const result = await subscriptionLifecycle.processEvent(stripeEvent);
         return response(200, { received: true, handled: result.handled, duplicate: result.duplicate });
       }
 
       if (method === "GET" && path.endsWith("/github/auth/authorize")) {
         if (!customerAccountsEnabled || !githubApp) throw new ApiAccessError(503, "github_app_disabled", "GitHub sign-in is not enabled.");
-        const { location } = await githubApp.beginAuthorize();
+        const { location } = await githubApp.beginAuthorize(parseAttributionCookie(cookieHeader(event)));
         return redirect(location);
       }
       if (method === "GET" && path.endsWith("/github/auth/callback")) {
@@ -454,7 +524,7 @@ export function createApiAccessHandler({
       if (method === "GET" && path.endsWith("/customer/github/connect-link")) {
         const session = await customerSession(event);
         if (!productConnectLink) return response(503, { error: "connect_not_configured" });
-        return response(200, productConnectLink.createConnectLink(session.accountId));
+        return response(200, await productConnectLink.createConnectLink(session.accountId));
       }
       if (method === "POST" && path.endsWith("/customer/github/installations/link")) {
         const session = await customerSession(event, true);
@@ -484,6 +554,29 @@ export function createApiAccessHandler({
         } catch {
           return response(503, { error: "bindings_unavailable" });
         }
+      }
+      // Repository-audit platform doors (GitLab, Azure DevOps,
+      // Bitbucket, Forgejo / Gitea): the connections a signed-in
+      // customer registers by hand for the platforms that have no
+      // app-install flow. The tenant is always the session's
+      // accountId — nothing in the body can name another account.
+      // A supplied access token is sealed server-side and never
+      // returned; reads carry only its fingerprint. An
+      // unconstructed service fails closed with 503.
+      if (method === "POST" && path.endsWith("/customer/platform-connections")) {
+        const session = await customerSession(event, true);
+        if (!platformConnections) throw new ApiAccessError(503, "platform_connections_not_configured", "Platform connections are being switched on.");
+        return response(201, await platformConnections.register(session.accountId, parseJson(event)));
+      }
+      if (method === "GET" && path.endsWith("/customer/platform-connections")) {
+        const session = await customerSession(event);
+        if (!platformConnections) throw new ApiAccessError(503, "platform_connections_not_configured", "Platform connections are being switched on.");
+        return response(200, await platformConnections.list(session.accountId));
+      }
+      if (method === "POST" && path.endsWith("/customer/platform-connections/audit")) {
+        const session = await customerSession(event, true);
+        if (!platformConnections) throw new ApiAccessError(503, "platform_connections_not_configured", "Platform connections are being switched on.");
+        return response(200, await platformConnections.audit(session.accountId, parseJson(event)?.connectionId));
       }
       // "Connect a repository by app sign-in": read-only proxies to
       // the merge-governance pilot service's product-app routes. The
@@ -707,6 +800,24 @@ export function createApiAccessHandler({
           customerTotpEnabled,
           subscriptionBillingEnabled,
         });
+      }
+      if (method === "GET" && path.endsWith("/internal/repo-fix-audits")) {
+        if (!repoFixAudit) throw new ApiAccessError(503, "repo_fix_audit_disabled", "Repo Fix Audit records are not enabled.");
+        return response(200, await repoFixAudit.listAudits());
+      }
+      const repoFixAuditMatch = path.match(/\/internal\/repo-fix-audits\/([^/]+)$/);
+      if (method === "GET" && repoFixAuditMatch) {
+        if (!repoFixAudit) throw new ApiAccessError(503, "repo_fix_audit_disabled", "Repo Fix Audit records are not enabled.");
+        return response(200, await repoFixAudit.getAudit(decodeURIComponent(repoFixAuditMatch[1])));
+      }
+      if (method === "GET" && path.endsWith("/internal/verification-pilots")) {
+        if (!verificationPilot) throw new ApiAccessError(503, "verification_pilot_disabled", "Verification Pilot records are not enabled.");
+        return response(200, await verificationPilot.listPilots());
+      }
+      const verificationPilotMatch = path.match(/\/internal\/verification-pilots\/([^/]+)$/);
+      if (method === "GET" && verificationPilotMatch) {
+        if (!verificationPilot) throw new ApiAccessError(503, "verification_pilot_disabled", "Verification Pilot records are not enabled.");
+        return response(200, await verificationPilot.getPilot(decodeURIComponent(verificationPilotMatch[1])));
       }
       const body = parseJson(event);
       if (method === "POST" && path.endsWith("/internal/subscriptions/checkout")) {

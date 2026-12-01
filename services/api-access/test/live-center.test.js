@@ -285,15 +285,16 @@ test("minutes seam proxies the ledger summary and stamps it configured", async (
       return jsonResponse({ balances: [{ kind: "standard", minutesLeft: 812 }] });
     },
   });
-  // The owner's session keeps the pilot-tenant path, exactly as
-  // before the per-account resolution.
+  // The owner's session reads the pilot key's per-tenant breakdown
+  // route; the upstream body passes through with configured stamped,
+  // exactly like the combined summary did.
   const minutes = await service.getMinutes({
     accountId: "acct_b234472a01a209f69aadac7f145c2dbe",
     email: "saiidzeidan@gmail.com",
   });
   assert.equal(minutes.configured, true);
   assert.equal(minutes.balances[0].minutesLeft, 812);
-  assert.equal(seen[0].url, "https://runners.example.com/accounts/saiidz-pilot/minutes-summary");
+  assert.equal(seen[0].url, "https://runners.example.com/accounts/saiidz-pilot/minutes-summary/tenants");
   assert.equal(seen[0].options.headers["x-admin-token"], "runners-token");
 });
 
@@ -337,6 +338,29 @@ test("minutes seam keeps the pilot path ONLY for the owner's full identity", asy
   // Right email, different account: not the owner either.
   await service.getMinutes({ accountId: "acct_customer_2", email: "saiidzeidan@gmail.com" });
   assert.equal(seen[1].url, "https://runners.example.com/accounts/acct_customer_2/minutes-summary");
+});
+
+test("minutes seam fetches the per-tenant breakdown for the owner session", async () => {
+  const seen = [];
+  const body = {
+    tenants: [
+      { tenantId: "acct_b234472a01a209f69aadac7f145c2dbe", label: "Owner account", paused: true, balances: [] },
+      { tenantId: "acct_proof", label: "Proof tenant", paused: true, balances: [{ kind: "standard", minutesLeft: 0 }] },
+    ],
+  };
+  const service = minutesService(seen, body);
+  const minutes = await service.getMinutes({
+    accountId: "acct_b234472a01a209f69aadac7f145c2dbe",
+    email: "saiidzeidan@gmail.com",
+  });
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, "https://runners.example.com/accounts/saiidz-pilot/minutes-summary/tenants");
+  assert.equal(seen[0].options.headers["x-admin-token"], "runners-token");
+  assert.equal(minutes.configured, true);
+  assert.equal(minutes.tenants.length, 2);
+  assert.equal(minutes.tenants[0].label, "Owner account");
+  assert.equal(minutes.tenants[0].paused, true);
+  assert.equal(minutes.tenants[1].tenantId, "acct_proof");
 });
 
 test("minutes seam passes an empty summary through with configured stamped", async () => {
@@ -666,7 +690,11 @@ test("when revalidation fails the last good board is served stale, generatedAt u
     boardCacheTtlMs: 60_000,
   });
   await service.getBoard();
-  t += 3_600_000;
+  // Item 5 (Nov 28 2026): the stale grace is capped at 5 minutes —
+  // this test previously advanced a full hour, pinning the uncapped
+  // behaviour that let a pre-removal runner fleet board be served
+  // indefinitely. It now advances inside the cap.
+  t += 240_000;
   fail = true;
   const stale = await service.getBoard();
   assert.deepEqual(stale, { ...BOARD_SNAPSHOT, stale: true });
@@ -691,4 +719,42 @@ test("board cache is keyed by the full request — different pagination fetches 
   await service.getBoard();
   await service.getBoard({ page: 2, perPage: 25 });
   assert.equal(fetches, 2);
+});
+
+test("minutes tenants provider answers not-configured until the ledger pointers exist", async () => {
+  let fetches = 0;
+  const service = createLiveCenterService({
+    config: PILOT_CONFIG,
+    fetchImpl: async () => { fetches += 1; return jsonResponse({}); },
+  });
+  assert.deepEqual(await service.getMinutesTenants(), { configured: false, tenants: [] });
+  assert.equal(fetches, 0);
+
+  const disabled = createLiveCenterService({
+    config: { enabled: false },
+    fetchImpl: async () => { fetches += 1; return jsonResponse({}); },
+  });
+  await assert.rejects(
+    disabled.getMinutesTenants(),
+    (error) => error instanceof ApiAccessError && error.statusCode === 503 && error.code === "mgov_not_configured",
+  );
+});
+
+test("minutes tenants provider fetches the pilot breakdown with the admin token and passes tenants through uncombined", async () => {
+  const seen = [];
+  const service = minutesService(seen, {
+    tenants: [
+      { tenantId: "acct_one", label: "One", paused: false, balances: [{ kind: "standard", minutesLeft: 10 }] },
+      { tenantId: "acct_two", label: "Two", paused: true, balances: [{ kind: "standard", minutesLeft: 20 }] },
+    ],
+  });
+  const result = await service.getMinutesTenants();
+  assert.equal(result.configured, true);
+  assert.equal(seen.length, 1);
+  assert.equal(seen[0].url, "https://runners.example.com/accounts/saiidz-pilot/minutes-summary/tenants");
+  assert.equal(seen[0].options.headers["x-admin-token"], "runners-token");
+  assert.equal(result.tenants.length, 2);
+  assert.equal(result.tenants[0].balances[0].minutesLeft, 10);
+  assert.equal(result.tenants[1].balances[0].minutesLeft, 20);
+  assert.equal(result.tenants[1].paused, true);
 });
