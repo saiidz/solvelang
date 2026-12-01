@@ -23,13 +23,13 @@ test("production customer-account preflight is manual, protected, main-only, and
   assert.doesNotMatch(source, /STRIPE_SUBSCRIPTION_WEBHOOK_SECRET/);
 });
 
-test("production customer-account preflight validates auth independence, inert health, and SES readiness", async () => {
+test("production customer-account preflight validates auth independence, live health, and SES readiness", async () => {
   const source = await workflow();
   assert.match(source, /CUSTOMER_AUTH_PEPPER/);
   assert.match(source, /CUSTOMER_AUTH_PEPPER.*API_KEY_PEPPER/);
   assert.match(source, /CUSTOMER_AUTH_PEPPER.*API_ACCESS_ADMIN_SECRET/);
-  assert.match(source, /customerAccountsEnabled == false/);
-  assert.match(source, /subscriptionBillingEnabled == false/);
+  assert.match(source, /customerAccountsEnabled == true/);
+  assert.match(source, /subscriptionBillingEnabled == true/);
   assert.match(source, /sesv2 get-email-identity/);
   assert.match(source, /VerifiedForSendingStatus/);
   assert.match(source, /sesv2 get-account/);
