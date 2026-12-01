@@ -258,6 +258,10 @@ test("homepage carries the Runner Minutes section and the fifth chooser card", (
   assert.ok(chooser.includes("Run your GitHub Actions on SolveLang machines. Prepaid minutes, metered per second, on fresh machines created per job."), "fifth card body");
   assert.ok(chooser.includes('href="/services/"'), "fifth card links to services");
   assert.ok(chooser.includes("See Runner Minutes"), "fifth card link label");
+  assert.ok(chooser.includes("<span>08 / REPO FIX AUDIT \u2014 LIVE</span>"), "eighth card title line");
+  assert.ok(chooser.includes("<h3>SolveLang fixes code</h3>"), "eighth card heading");
+  assert.ok(chooser.includes("$399 once."), "eighth card states the audit price");
+  assert.ok(chooser.includes('href="/repo-fix-audit/"'), "eighth card links to the audit page");
 });
 
 const {
