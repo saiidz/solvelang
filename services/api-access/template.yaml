@@ -298,6 +298,7 @@ Conditions:
   PlatformConnectionsFeatureEnabled: !Equals [!Ref CustomerAccountsEnabled, "true"]
   PlatformConnectionsKmsFeatureEnabled: !And [!Equals [!Ref CustomerAccountsEnabled, "true"], !Equals [!Ref CustomerTotpEnabled, "true"]]
   AdminCrmFeatureEnabled: !Equals [!Ref AdminCrmEnabled, "true"]
+  LiveModeEnabled: !Equals [!Ref ApiAccessMode, "live"]
   StudioAcceptanceOriginConfigured: !Not [!Equals [!Ref StudioAcceptanceOrigin, ""]]
 
 Resources:
@@ -438,7 +439,13 @@ Resources:
       # allows table/solvelang-api-access-production-* (a shorter
       # out-of-namespace name failed the Dec 1 redeploy — AccessDenied
       # on create, stack rolled back cleanly).
-      TableName: solvelang-api-access-production-audits
+      # Mode-scoped (Phase 2 test-stack cure): CloudFormation early
+      # validation probes the explicitly named table, so one shared
+      # literal made the TEST stack's create probe — and collide with —
+      # the live production table (ResourceExistenceCheck failure).
+      # Live mode keeps the production name byte-identical (the live
+      # table is never replaced); test mode gets its own table.
+      TableName: !If [LiveModeEnabled, solvelang-api-access-production-audits, solvelang-api-access-test-audits]
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - AttributeName: auditId
