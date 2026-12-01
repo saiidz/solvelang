@@ -4,6 +4,8 @@
 
 SolveLang is an open-source language and workflow intelligence product. The Rust CLI is the canonical runtime for supported `.solve` workflows. Workflow Intelligence Studio provides local-first deterministic analysis. The browser preview uses a pinned WebAssembly safe-core build with host side effects denied, not the full hosted runtime.
 
+SolveLang also fixes code. The Repo Fix Audit is a $399 one-time audit of one JavaScript/TypeScript repository: a graded report of every recipe finding, plus one fix pull request applying the four deterministic autofix classes — license headers, import organization, lint formatting, and error-message wording. Security, dependency, and code-review findings are reported, never auto-fixed. The published SolveLang MCP server is v0.5.0 with 32 tools.
+
 SolveLang is not a production durable workflow engine or a general-purpose autonomous AI workforce platform.
 
 ## Canonical resources
@@ -28,6 +30,7 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [Context packs](https://www.solve-lang.com/docs/context-packs/): Build a context pack with Solve Context and hand it to an agent
 - [Audit a repository](https://www.solve-lang.com/docs/audit-a-repository/): The browser repository audit and Solve Graph, and what they never do
 - [Runner minutes](https://www.solve-lang.com/docs/runner-minutes/): Buy prepaid GitHub Actions minutes, connect repositories, and choose Standard, High-Power or Premium pools
+- [GitHub Actions minutes cost](https://www.solve-lang.com/minutes-cost/): GitHub's January 2026 per-minute rate card, and the same minutes priced the SolveLang per-second way
 - [AI code verification](https://www.solve-lang.com/ai-code-verification/): What verification means — combined-tree checks, findings graded verified, failed, or unverified, evidence in an auditable receipt
 - [GitHub AI PR verification](https://www.solve-lang.com/github-ai-pr-verification/): Install the GitHub App; every PR gets a check run and a graded receipt, report-only by default
 - [Verify Claude Code changes](https://www.solve-lang.com/verify-claude-code-changes/): Verification for agent-authored pull requests, plus the published MCP server for agent context
@@ -46,6 +49,7 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - Deterministic n8n workflow preflight tools
 - Public examples and documentation
 - Rule-based workflow audit and support-triage planning previews; no remote tasks or messages are executed
+- Repo Fix Audit: the recipes engine grades one JavaScript/TypeScript repository's findings and applies the four deterministic autofix classes in one fix pull request
 
 ## Deployed with gates — evidence dated September 17, 2026
 
@@ -91,6 +95,7 @@ Prices are in US dollars and include tax: the price shown for a pack or plan is 
 - Faster processing is never free: it costs on-demand minutes at 2×, or work on the premium High-Power machines, which draws from the separate High-Power balance at the High-Power prices above.
 - Speed Lane Cache: a 10 GB colocated cache beside the High-Power machines, $2 per month.
 - API access plans, monthly: Developer $49 · Pro $199 · Business $699.
+- Repo Fix Audit: $399 once for one JavaScript/TypeScript repository — a graded report plus one fix pull request, paid in full through SolveLang's own embedded payment pages.
 - SolveLang sells only through its own embedded payment pages on solve-lang.com — never through external checkout pages.
 
 ## Job Protection
