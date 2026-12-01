@@ -58,7 +58,7 @@ test("SAM template keeps authenticator opt-in and scopes runtime KMS permissions
   assert.match(source, /CustomerTotpRequirements:/);
   assert.match(source, /Authenticator 2FA requires a dedicated KMS encryption key ARN/);
   assert.match(source, /API_CUSTOMER_TOTP_ENABLED: !Ref CustomerTotpEnabled/);
-  assert.match(source, /API_CUSTOMER_TOTP_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn/);
+  assert.match(source, /API_CUSTOMER_TOTP_KMS_KEY_ARN: !If \[CustomerTotpFeatureEnabled, !Ref CustomerTotpKmsKeyArn, disabled\]/);
   assert.match(source, /- kms:Encrypt/);
   assert.match(source, /- kms:Decrypt/);
   assert.match(source, /Resource: !Ref CustomerTotpKmsKeyArn/);

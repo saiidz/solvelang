@@ -34,8 +34,8 @@ test("the platform-connection events live on GitHubFunction, never on ApiAccessF
 test("GitHubFunction points the platform token protector at the customer-secrets key with its own conditioned KMS statement", async () => {
   const source = await readFile(templateUrl, "utf8");
   const github = resourceBlock(source, "GitHubFunction");
-  assert.ok(github.includes("API_PLATFORM_TOKENS_KMS_KEY_ARN: !Ref CustomerTotpKmsKeyArn"), "env pointer at the existing key parameter — no new stack parameter");
-  assert.ok(github.includes("PlatformConnectionsFeatureEnabled"), "the statement is separately conditioned");
+  assert.ok(github.includes("API_PLATFORM_TOKENS_KMS_KEY_ARN: !If [CustomerTotpFeatureEnabled, !Ref CustomerTotpKmsKeyArn, disabled]"), "env pointer at the existing key parameter, conditioned on the TOTP feature — no new stack parameter");
+  assert.ok(github.includes("PlatformConnectionsKmsFeatureEnabled"), "the statement is separately conditioned (accounts + TOTP)");
   assert.match(github, /kms:EncryptionContext:purpose: solvelang-platform-connection/);
   assert.match(github, /kms:EncryptionContext:accountId: acct_\*/);
   assert.match(source, /PlatformConnectionsFeatureEnabled: !Equals \[!Ref CustomerAccountsEnabled, "true"\]/);
