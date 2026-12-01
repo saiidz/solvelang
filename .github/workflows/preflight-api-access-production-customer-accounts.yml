@@ -109,7 +109,7 @@ jobs:
           [[ "$CUSTOMER_AUTH_PEPPER" != "$API_ACCESS_ADMIN_SECRET" ]]
           test -n "$CUSTOMER_AUTH_EMAIL_SENDER"
 
-      - name: Verify current production stack remains inert
+      - name: Verify current production stack is live with billing enabled
         id: stack
         shell: bash
         run: |
@@ -119,7 +119,7 @@ jobs:
           api_base="$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --query 'Stacks[0].Outputs[?OutputKey==`ApiAccessBaseUrl`].OutputValue' --output text)"
           test -n "$api_base"
           response="$(curl --fail --silent --show-error -H "x-solvelang-admin-secret: $API_ACCESS_ADMIN_SECRET" "$api_base/admin/status")"
-          jq -e '.status == "ok" and .enabled == false and .customerAccountsEnabled == false and .subscriptionBillingEnabled == false' <<<"$response" >/dev/null
+          jq -e '.status == "ok" and .enabled == true and .customerAccountsEnabled == true and .subscriptionBillingEnabled == true' <<<"$response" >/dev/null
           echo "api_base=$api_base" >> "$GITHUB_OUTPUT"
 
       - name: Verify deployed customer frontend targets exact production API
@@ -201,5 +201,5 @@ jobs:
         env:
           API_BASE: ${{ steps.stack.outputs.api_base }}
         run: |
-          printf '## SolveLang production customer-account preflight\n\n- Production stack: `%s`\n- Region: `%s`\n- API base: `%s`\n- Current API access enabled: **false**\n- Current customer accounts enabled: **false**\n- Current subscription billing enabled: **false**\n- Customer-auth pepper: validated and independent\n- SES sender: verified\n- SES production sending access: verified\n- Customer sign-in page: reachable and compiled with the exact production API base\n- Tests/SAM validation/build: passed\n- Live customer-account requirements: validated\n- Production billing prerequisites: present; billing remains disabled in this workflow\n- Deployment performed: **no**\n- Email sent: **no**\n- Stripe/webhook used: **no**\n- Charges performed: **no**\n\nPassing this workflow is readiness evidence only. The separate protected customer-account deployment workflow still requires explicit owner confirmation before enabling API access or customer accounts.\n' \
+          printf '## SolveLang production customer-account preflight\n\n- Production stack: `%s`\n- Region: `%s`\n- API base: `%s`\n- Current API access enabled: **true**\n- Current customer accounts enabled: **true**\n- Current subscription billing enabled: **true**\n- Customer-auth pepper: validated and independent\n- SES sender: verified\n- SES production sending access: verified\n- Customer sign-in page: reachable and compiled with the exact production API base\n- Tests/SAM validation/build: passed\n- Live customer-account requirements: validated\n- Production billing prerequisites: present; billing remains disabled in this workflow\n- Deployment performed: **no**\n- Email sent: **no**\n- Stripe/webhook used: **no**\n- Charges performed: **no**\n\nPassing this workflow is readiness evidence only. The separate protected customer-account deployment workflow still requires explicit owner confirmation before enabling API access or customer accounts.\n' \
             "$STACK_NAME" "$AWS_REGION" "$API_BASE" >> "$GITHUB_STEP_SUMMARY"

@@ -29,10 +29,10 @@ test("production password-auth preflight validates the already-live customer-acc
   const source = await workflow();
   assert.match(source, /current_api_access_enabled.*== true/);
   assert.match(source, /current_customer_accounts_enabled.*== true/);
-  assert.match(source, /current_subscription_billing_enabled.*== false/);
+  assert.match(source, /current_subscription_billing_enabled.*== true/);
   assert.match(source, /\.enabled == true/);
   assert.match(source, /\.customerAccountsEnabled == true/);
-  assert.match(source, /\.subscriptionBillingEnabled == false/);
+  assert.match(source, /\.subscriptionBillingEnabled == true/);
   assert.doesNotMatch(source, /customerAccountsEnabled == false/);
 });
 
@@ -70,7 +70,7 @@ test("production password-auth preflight writes an explicit no-side-effect readi
   assert.match(source, /Validated commit: `%s`/);
   assert.match(source, /Current API access enabled: \*\*true\*\*/);
   assert.match(source, /Current customer accounts enabled: \*\*true\*\*/);
-  assert.match(source, /Current subscription billing enabled: \*\*false\*\*/);
+  assert.match(source, /Current subscription billing enabled: \*\*true\*\*/);
   assert.match(source, /Deployment performed: \*\*no\*\*/);
   assert.match(source, /Email sent: \*\*no\*\*/);
   assert.match(source, /Stripe\/webhook used: \*\*no\*\*/);

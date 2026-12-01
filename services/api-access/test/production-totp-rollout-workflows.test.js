@@ -35,7 +35,7 @@ test("TOTP production preflight is manual, protected, main-only, and validation-
   assert.match(source, /Charges performed: \*\*no\*\*/);
 });
 
-test("TOTP preflight requires existing live customer accounts, disabled billing, KMS readiness, and deployed browser support", async () => {
+test("TOTP preflight requires existing live customer accounts, live billing, KMS readiness, and deployed browser support", async () => {
   const source = await text(preflightUrl);
   assert.match(source, /ApiAccessEnabled/);
   assert.match(source, /CustomerAccountsEnabled/);

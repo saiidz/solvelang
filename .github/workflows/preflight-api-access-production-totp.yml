@@ -115,7 +115,7 @@ jobs:
           [[ "$CUSTOMER_AUTH_PEPPER" != "$API_ACCESS_ADMIN_SECRET" ]]
           test -n "$CUSTOMER_AUTH_EMAIL_SENDER"
 
-      - name: Verify current production API remains live with billing disabled
+      - name: Verify current production API remains live with billing enabled
         id: api
         shell: bash
         run: |
@@ -131,10 +131,10 @@ jobs:
           [[ "$api_access" == true ]]
           [[ "$accounts" == true ]]
           [[ "$totp" == false ]] || { echo "Production authenticator 2FA is already enabled; first-enable preflight is not applicable." >&2; exit 1; }
-          [[ "$billing" == false ]]
+          [[ "$billing" == true ]]
           test -n "$api_base"
           response="$(curl --fail --silent --show-error -H "x-solvelang-admin-secret: $API_ACCESS_ADMIN_SECRET" "$api_base/admin/status")"
-          jq -e '.status == "ok" and .enabled == true and .customerAccountsEnabled == true and .subscriptionBillingEnabled == false and ((has("customerTotpEnabled") | not) or .customerTotpEnabled == false)' <<<"$response" >/dev/null
+          jq -e '.status == "ok" and .enabled == true and .customerAccountsEnabled == true and .subscriptionBillingEnabled == true and ((has("customerTotpEnabled") | not) or .customerTotpEnabled == false)' <<<"$response" >/dev/null
           echo "api_base=$api_base" >> "$GITHUB_OUTPUT"
 
       - name: Verify dedicated production TOTP KMS stack and key
@@ -245,5 +245,5 @@ jobs:
           API_BASE: ${{ steps.api.outputs.api_base }}
           KMS_KEY_ARN: ${{ steps.kms.outputs.key_arn }}
         run: |
-          printf '## SolveLang production authenticator 2FA preflight\n\n- Validated commit: `%s`\n- Production API stack: `%s`\n- Region: `%s`\n- API base: `%s`\n- Current API access enabled: **true**\n- Current customer accounts enabled: **true**\n- Current authenticator 2FA enabled: **false**\n- Current subscription billing enabled: **false**\n- Dedicated TOTP KMS key: `%s`\n- KMS key state/rotation/tags/alias/policy: verified\n- Production customer frontend TOTP routes/UI: verified\n- SES sender and production sending access: verified\n- API tests/SAM validate/build: passed\n- Rollback and production queue serialization: verified\n- Deployment performed: **no**\n- Customer enrolled: **no**\n- Email sent: **no**\n- Stripe/webhook used: **no**\n- Charges performed: **no**\n\nPassing this workflow is readiness evidence only. Production authenticator deployment still requires separate explicit owner approval.\n' \
+          printf '## SolveLang production authenticator 2FA preflight\n\n- Validated commit: `%s`\n- Production API stack: `%s`\n- Region: `%s`\n- API base: `%s`\n- Current API access enabled: **true**\n- Current customer accounts enabled: **true**\n- Current authenticator 2FA enabled: **false**\n- Current subscription billing enabled: **true**\n- Dedicated TOTP KMS key: `%s`\n- KMS key state/rotation/tags/alias/policy: verified\n- Production customer frontend TOTP routes/UI: verified\n- SES sender and production sending access: verified\n- API tests/SAM validate/build: passed\n- Rollback and production queue serialization: verified\n- Deployment performed: **no**\n- Customer enrolled: **no**\n- Email sent: **no**\n- Stripe/webhook used: **no**\n- Charges performed: **no**\n\nPassing this workflow is readiness evidence only. Production authenticator deployment still requires separate explicit owner approval.\n' \
             "$GITHUB_SHA" "$STACK_NAME" "$AWS_REGION" "$API_BASE" "$KMS_KEY_ARN" >> "$GITHUB_STEP_SUMMARY"
