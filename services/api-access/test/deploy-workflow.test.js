@@ -62,3 +62,17 @@ test("deployment verifies the CloudFormation output and exact feature flags", as
   assert.match(source, /\.customerAccountsEnabled == \$customer/);
   assert.match(source, /\.subscriptionBillingEnabled == \$billing/);
 });
+
+const productionRedeployUrl = new URL("../../../.github/workflows/deploy-api-access-production-redeploy.yml", import.meta.url);
+
+test("test deploy passes the dedicated test TOTP KMS key; production keeps its own key", async () => {
+  const source = await workflow();
+  assert.match(source, /CUSTOMER_TOTP_KMS_KEY_ARN: "arn:aws:kms:us-east-2:817198673108:key\/c8058293-6ecd-4450-93d0-0731c37e420b"/);
+  assert.match(source, /append_parameter CustomerTotpKmsKeyArn "\$CUSTOMER_TOTP_KMS_KEY_ARN"/);
+  assert.match(source, /\[\[ "\$CUSTOMER_TOTP_KMS_KEY_ARN" == arn:aws:kms:us-east-2:817198673108:key\/\* \]\]/);
+
+  const production = await readFile(productionRedeployUrl, "utf8");
+  assert.doesNotMatch(production, /c8058293-6ecd-4450-93d0-0731c37e420b/);
+  assert.doesNotMatch(production, /solvelang-customer-totp-test/);
+  assert.match(production, /CustomerTotpKmsKeyArn="\$PRESERVED_TOTP_KMS"/);
+});
