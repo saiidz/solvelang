@@ -36,16 +36,17 @@ test("production customer-account preflight validates auth independence, live he
   assert.match(source, /ProductionAccessEnabled/);
 });
 
-test("production customer-account preflight requires an exact compiled CloudFormation production API string", async () => {
+test("production customer-account preflight requires the frontend to target the production API public base only", async () => {
   const source = await workflow();
-  assert.match(source, /Verify deployed customer frontend targets exact production API/);
+  assert.match(source, /Verify deployed customer frontend targets the production API public base/);
   assert.match(source, /SITE_ORIGIN.*account\/api-keys\//);
-  assert.match(source, /steps\.stack\.outputs\.api_base/);
-  assert.match(source, /grep -Fq -- "\\"\$API_BASE\\""/);
-  assert.match(source, /grep -Fq -- "'\$API_BASE'"/);
-  assert.doesNotMatch(source, /grep -Fq -- "\$API_BASE" <<<"\$asset"/);
-  assert.match(source, /NEXT_PUBLIC_API_ACCESS_BASE_URL exactly/);
-  assert.match(source, /exact production API base string from CloudFormation/);
+  assert.match(source, /PUBLIC_API_BASE: https:\/\/api\.solve-lang\.com/);
+  assert.match(source, /grep -Fq -- "\\"\$PUBLIC_API_BASE\\""/);
+  assert.match(source, /grep -Fq -- "'\$PUBLIC_API_BASE'"/);
+  assert.ok(source.includes("grep -Eq -- '\\.execute-api\\.[a-z0-9-]+\\.amazonaws\\.com'"));
+  assert.match(source, /raw execute-api API base; it must target only the production API public base/);
+  assert.match(source, /NEXT_PUBLIC_API_ACCESS_BASE_URL exactly to the production API public base/);
+  assert.doesNotMatch(source, /exact production API base string from CloudFormation/);
 });
 
 test("production customer-account preflight validates live account requirements while preserving billing-off behavior", async () => {

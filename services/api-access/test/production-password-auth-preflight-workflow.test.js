@@ -36,7 +36,7 @@ test("production password-auth preflight validates the already-live customer-acc
   assert.doesNotMatch(source, /customerAccountsEnabled == false/);
 });
 
-test("production password-auth preflight validates auth independence, SES readiness, and exact frontend API targeting", async () => {
+test("production password-auth preflight validates auth independence, SES readiness, and production API public-base frontend targeting", async () => {
   const source = await workflow();
   assert.match(source, /CUSTOMER_AUTH_PEPPER/);
   assert.match(source, /CUSTOMER_AUTH_PEPPER.*API_KEY_PEPPER/);
@@ -45,10 +45,14 @@ test("production password-auth preflight validates auth independence, SES readin
   assert.match(source, /VerifiedForSendingStatus/);
   assert.match(source, /sesv2 get-account/);
   assert.match(source, /ProductionAccessEnabled/);
-  assert.match(source, /Verify deployed customer frontend targets exact production API/);
+  assert.match(source, /Verify deployed customer frontend targets the production API public base/);
   assert.match(source, /SITE_ORIGIN.*account\/api-keys\//);
-  assert.match(source, /grep -Fq -- "\\"\$API_BASE\\""/);
-  assert.match(source, /grep -Fq -- "'\$API_BASE'"/);
+  assert.match(source, /PUBLIC_API_BASE: https:\/\/api\.solve-lang\.com/);
+  assert.match(source, /grep -Fq -- "\\"\$PUBLIC_API_BASE\\""/);
+  assert.match(source, /grep -Fq -- "'\$PUBLIC_API_BASE'"/);
+  assert.ok(source.includes("grep -Eq -- '\\.execute-api\\.[a-z0-9-]+\\.amazonaws\\.com'"));
+  assert.match(source, /raw execute-api API base; it must target only the production API public base/);
+  assert.doesNotMatch(source, /does not contain the exact production API base string from CloudFormation/);
 });
 
 test("production password-auth preflight verifies password routes, revocation hardening, and safe redeploy controls", async () => {
