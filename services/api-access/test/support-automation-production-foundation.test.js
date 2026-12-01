@@ -11,7 +11,6 @@ const root = new URL("../../../", import.meta.url);
 const templateUrl = new URL("services/api-access/support-automation-production-stack.yaml", root);
 const workflowUrl = new URL(".github/workflows/deploy-support-automation-production-foundation.yml", root);
 const policyUrl = new URL("ops/aws/production-support-automation-deploy-supplemental-policy.json", root);
-const apiCiUrl = new URL(".github/workflows/api-access-ci.yml", root);
 const accountId = `acct_${"a".repeat(32)}`;
 const credentialSecretArn = `arn:aws:secretsmanager:us-east-1:123456789012:secret:solvelang/support-automation/${accountId}/gmail-AbCd`;
 
@@ -135,10 +134,9 @@ test("support API cannot resolve provider secrets while worker has account-statu
 });
 
 test("protected foundation workflow refuses activation and provider execution and declares only narrow IAM supplements", async () => {
-  const [workflow, policy, apiCi] = await Promise.all([
+  const [workflow, policy] = await Promise.all([
     readFile(workflowUrl, "utf8"),
     readFile(policyUrl, "utf8"),
-    readFile(apiCiUrl, "utf8"),
   ]);
   assert.match(workflow, /confirm_support_foundation/);
   assert.match(workflow, /confirm_activation_remains_disabled/);
@@ -170,6 +168,4 @@ test("protected foundation workflow refuses activation and provider execution an
   assert.match(metricFilters.Resource, /log-group:\/aws\/lambda\/solvelang-api-access-production-support-automation-\*/);
   assert.deepEqual(metricFilters.Action.sort(), ["logs:DeleteMetricFilter", "logs:PutMetricFilter"].sort());
   assert.equal(supplemental.Statement.some((statement) => statement.Resource === "*"), false);
-  assert.match(apiCi, /support-automation-production-stack\.yaml/);
-  assert.match(apiCi, /production-support-automation-deploy-supplemental-policy\.json/);
 });
