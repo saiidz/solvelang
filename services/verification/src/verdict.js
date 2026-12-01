@@ -19,7 +19,12 @@
 // on it would block every PR, since a read-only receipt always
 // carries unverified findings):
 //   1. the PR Gate policy evaluation failed (a rule verdict of
-//      "fail" — overridden and skipped rules do not block);
+//      "fail" — overridden and skipped rules do not block). A
+//      policy result that reports failure while supplying NO
+//      verdicts or reasons is an inconsistency, not a pass: it
+//      blocks with the inconsistency named, because a failed
+//      policy that cannot say which rule failed cannot be read
+//      as unblocked evidence;
 //   2. the PR Gate route failed or did not run (blast-radius evidence
 //      unusable — the receipt records the route as a failed finding);
 //   3. the head's own CI has failing or timed-out check runs
@@ -28,7 +33,12 @@
 //      successful on the head;
 //   5. the opt-in runtime smoke run failed (the repo's own smoke
 //      command, named in its base-SHA config, did not complete
-//      cleanly on the head tree).
+//      cleanly on the head tree);
+//   6. the repo's verification config is present but INVALID: no
+//      verification policy was applied for the run. A missing
+//      config is the deliberate zero-config default (report-only);
+//      a malformed one is an error, never a silent fall back to
+//      report-only defaults.
 
 export const DEFAULT_CONFIG = Object.freeze({
   version: 1,
@@ -51,10 +61,15 @@ export const DEFAULT_RUNTIME_SMOKE = Object.freeze({
 const MODES = new Set(["report-only", "enforce"]);
 
 // Parses .github/solvelang-verification.json (read at the PR's base
-// SHA by the runner — a PR cannot weaken its own gate). Any defect —
-// unparseable, wrong version, wrong shapes — yields the defaults
-// plus invalid: true so the run can say so in its summary instead of
-// silently enforcing or silently ignoring a broken file.
+// SHA by the runner — a PR cannot weaken its own gate). A MISSING
+// file is not an error: it yields the report-only defaults with
+// invalid: false (the deliberate zero-config first run). A file
+// that is present but defective — unparseable, wrong version,
+// wrong shapes — yields invalid: true, and the verdict layer
+// treats that as blocking evidence with an explicit config error
+// in the check summary: no verification policy is applied for the
+// run, and the broken file is never silently replaced by the
+// report-only defaults.
 export function parseVerificationConfig(text) {
   if (text === null || text === undefined) {
     return { config: { ...DEFAULT_CONFIG, runtimeSmoke: { ...DEFAULT_RUNTIME_SMOKE } }, invalid: false, present: false };
@@ -134,8 +149,14 @@ export function isTestPath(filePath) {
 // failed evidence state (the change does not start under its own
 // smoke command) and blocks exactly like the other failed states;
 // a passed smoke run never blocks.
-export function computeBlocking({ gateRoute, checkRuns, requiredChecks, ownCheckName, smoke }) {
+export function computeBlocking({ gateRoute, checkRuns, requiredChecks, ownCheckName, smoke, configInvalid }) {
   const reasons = [];
+
+  if (configInvalid) {
+    reasons.push(
+      "Verification config error: `.github/solvelang-verification.json` at the base SHA is invalid — no verification policy was applied for this run."
+    );
+  }
 
   if (gateRoute?.status === "failed") {
     reasons.push(
@@ -148,8 +169,14 @@ export function computeBlocking({ gateRoute, checkRuns, requiredChecks, ownCheck
     const failedRules = (summary?.policyVerdicts ?? [])
       .filter((verdict) => verdict.status === "fail")
       .map((verdict) => verdict.rule);
-    if (summary && summary.policyPassed === false && failedRules.length > 0) {
-      reasons.push(`PR Gate policy failed: ${failedRules.join(", ")}.`);
+    if (summary && summary.policyPassed === false) {
+      if (failedRules.length > 0) {
+        reasons.push(`PR Gate policy failed: ${failedRules.join(", ")}.`);
+      } else {
+        reasons.push(
+          "PR Gate policy failed but supplied no verdicts or reasons — an inconsistent policy result. A failed policy that names no failed rule is treated as blocking evidence, never as a pass."
+        );
+      }
     }
     if (summary && summary.integrityVerified === false) {
       reasons.push("Solve Graph integrity did not verify — the blast-radius output is not relied on.");
@@ -324,7 +351,7 @@ export function composeCheckSummary({
   }
   if (configInvalid) {
     lines.push("");
-    lines.push("Note: `.github/solvelang-verification.json` at the base SHA is invalid — defaults were applied (report-only, no required checks, no ignored paths).");
+    lines.push("**Config error:** `.github/solvelang-verification.json` at the base SHA is invalid — no verification policy was applied for this run. The file was NOT silently replaced with report-only defaults: the config's mode, required checks, and ignore paths were not used, and this error stands as blocking evidence until the config is valid. (A missing config file is different: that is the deliberate zero-config default and runs report-only.)");
   }
   if (ignoredCount > 0) {
     lines.push("");

@@ -114,6 +114,16 @@ test("config: any defect yields defaults + invalid", () => {  for (const text of
   }
 });
 
+test("config: missing and invalid are different states", () => {
+  const missing = parseVerificationConfig(null);
+  assert.equal(missing.present, false);
+  assert.equal(missing.invalid, false);
+  assert.equal(missing.config.mode, "report-only");
+  const invalid = parseVerificationConfig("{not json");
+  assert.equal(invalid.present, true);
+  assert.equal(invalid.invalid, true);
+});
+
 // --- test-path classifier (mirrors the receipt builder) ---
 
 test("isTestPath matches the receipt builder's classifier on samples", () => {
@@ -151,6 +161,70 @@ test("blocking: a policy FAIL blocks and names the rule", () => {
   });
   assert.equal(blocked, true);
   assert.match(reasons.join(" "), /PR Gate policy failed: protected-paths/);
+});
+
+test("blocking: a failed policy with EMPTY verdicts blocks and names the inconsistency", () => {
+  const { blocked, reasons } = computeBlocking({
+    gateRoute: ranGate({ policyPassed: false, policyVerdicts: [] }),
+    checkRuns: [],
+    requiredChecks: [],
+    ownCheckName: OWN,
+  });
+  assert.equal(blocked, true);
+  assert.match(reasons.join(" "), /policy failed but supplied no verdicts or reasons/);
+  assert.match(reasons.join(" "), /inconsistent/);
+});
+
+test("blocking: a failed policy with MISSING verdicts blocks and names the inconsistency", () => {
+  const gateRoute = ranGate({ policyPassed: false });
+  delete gateRoute.summary.policyVerdicts;
+  const { blocked, reasons } = computeBlocking({
+    gateRoute,
+    checkRuns: [],
+    requiredChecks: [],
+    ownCheckName: OWN,
+  });
+  assert.equal(blocked, true);
+  assert.match(reasons.join(" "), /policy failed but supplied no verdicts or reasons/);
+});
+
+test("blocking: a failed policy whose verdicts name no failure still blocks as inconsistent", () => {
+  const { blocked, reasons } = computeBlocking({
+    gateRoute: ranGate({
+      policyPassed: false,
+      policyVerdicts: [{ rule: "protected-paths", status: "pass" }],
+    }),
+    checkRuns: [],
+    requiredChecks: [],
+    ownCheckName: OWN,
+  });
+  assert.equal(blocked, true);
+  assert.match(reasons.join(" "), /no verdicts or reasons/);
+});
+
+test("blocking: a present-but-invalid config blocks with a config error reason", () => {
+  const { blocked, reasons } = computeBlocking({
+    gateRoute: ranGate(),
+    checkRuns: [],
+    requiredChecks: [],
+    ownCheckName: OWN,
+    configInvalid: true,
+  });
+  assert.equal(blocked, true);
+  assert.match(reasons.join(" "), /Verification config error/);
+  assert.match(reasons.join(" "), /no verification policy was applied/);
+});
+
+test("blocking: a missing config (zero-config default) does not block", () => {
+  const { blocked, reasons } = computeBlocking({
+    gateRoute: ranGate(),
+    checkRuns: [],
+    requiredChecks: [],
+    ownCheckName: OWN,
+    configInvalid: false,
+  });
+  assert.equal(blocked, false);
+  assert.deepEqual(reasons, []);
 });
 
 test("blocking: an overridden verdict does not block", () => {
@@ -334,6 +408,38 @@ test("summary: enforce + blocked reads as a failure; report-only says so", () =>
   assert.match(reportOnly.summary, /does not block merging/);
   assert.match(reportOnly.summary, /invalid/);
   assert.match(reportOnly.summary, /2 changed file\(s\) were excluded/);
+});
+
+test("summary: an invalid config is an explicit config error — no policy applied, no silent fallback", () => {
+  const { summary } = composeCheckSummary({
+    mode: "report-only",
+    blocked: true,
+    reasons: [
+      "Verification config error: `.github/solvelang-verification.json` at the base SHA is invalid — no verification policy was applied for this run.",
+    ],
+    grading: { verified: 0, failed: 0, unverified: 0 },
+    configInvalid: true,
+    ignoredCount: 0,
+    durationMs: 1000,
+  });
+  assert.match(summary, /Config error/);
+  assert.match(summary, /invalid — no verification policy was applied/);
+  assert.match(summary, /NOT silently replaced with report-only defaults/);
+  assert.doesNotMatch(summary, /defaults were applied/);
+});
+
+test("summary: a missing config carries no config error (report-only default)", () => {
+  const { summary, title } = composeCheckSummary({
+    mode: "report-only",
+    blocked: false,
+    reasons: [],
+    grading: { verified: 1, failed: 0, unverified: 0 },
+    configInvalid: false,
+    ignoredCount: 0,
+    durationMs: 1000,
+  });
+  assert.match(title, /no blocking evidence/);
+  assert.doesNotMatch(summary, /Config error/);
 });
 
 test("summary: the billed smoke entry appears only when smoke ran", () => {
