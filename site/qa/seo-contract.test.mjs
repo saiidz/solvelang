@@ -129,6 +129,10 @@ test("llms canonical resources list the money and proof pages", () => {
     llms.includes("- [Repo Fix Audit](https://www.solve-lang.com/repo-fix-audit/):"),
     "llms.txt lists the Repo Fix Audit page",
   );
+  assert.ok(
+    llms.includes("- [Repo Fix Audit](https://www.solve-lang.com/repo-fix-audit/): $399 once"),
+    "llms.txt states the Repo Fix Audit price as $399",
+  );
 });
 
 test("llms pricing facts state the exact shelf and the embedded-payment fact", () => {
