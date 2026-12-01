@@ -44,6 +44,13 @@ jobs:
       STRIPE_API_DEVELOPER_PRICE_ID: ${{ vars.STRIPE_API_DEVELOPER_PRICE_ID }}
       STRIPE_API_PRO_PRICE_ID: ${{ vars.STRIPE_API_PRO_PRICE_ID }}
       STRIPE_API_BUSINESS_PRICE_ID: ${{ vars.STRIPE_API_BUSINESS_PRICE_ID }}
+      # Dedicated test TOTP KMS key (alias/solvelang-customer-totp-test).
+      # The template references CustomerTotpKmsKeyArn even while TOTP is
+      # off, and CloudFormation early validation rejects the template's
+      # dummy default ARN, so the test deploy passes this real key. This
+      # workflow is test-only; the production stack keeps its own key,
+      # preserved by the production redeploy workflow.
+      CUSTOMER_TOTP_KMS_KEY_ARN: "arn:aws:kms:us-east-2:817198673108:key/c8058293-6ecd-4450-93d0-0731c37e420b"
       API_KEY_PEPPER: ${{ secrets.API_KEY_PEPPER }}
       API_ACCESS_ADMIN_SECRET: ${{ secrets.API_ACCESS_ADMIN_SECRET }}
       CUSTOMER_AUTH_PEPPER: ${{ secrets.CUSTOMER_AUTH_PEPPER }}
@@ -113,6 +120,7 @@ jobs:
           require_length API_KEY_PEPPER "$API_KEY_PEPPER" 32
           require_length API_ACCESS_ADMIN_SECRET "$API_ACCESS_ADMIN_SECRET" 32
           [[ "$API_KEY_PEPPER" != "$API_ACCESS_ADMIN_SECRET" ]]
+          [[ "$CUSTOMER_TOTP_KMS_KEY_ARN" == arn:aws:kms:us-east-2:817198673108:key/* ]] || { echo "CUSTOMER_TOTP_KMS_KEY_ARN must name the dedicated test TOTP key in us-east-2 in this account." >&2; exit 1; }
           case "$DEPLOYMENT_STAGE" in
             foundation) [[ "$CUSTOMER_ACCOUNTS_ENABLED" == false && "$SUBSCRIPTION_BILLING_ENABLED" == false ]] ;;
             customer-accounts) [[ "$CUSTOMER_ACCOUNTS_ENABLED" == true && "$SUBSCRIPTION_BILLING_ENABLED" == false ]] ;;
@@ -212,6 +220,7 @@ jobs:
           append_parameter StripeApiDeveloperPriceId "$STRIPE_API_DEVELOPER_PRICE_ID"
           append_parameter StripeApiProPriceId "$STRIPE_API_PRO_PRICE_ID"
           append_parameter StripeApiBusinessPriceId "$STRIPE_API_BUSINESS_PRICE_ID"
+          append_parameter CustomerTotpKmsKeyArn "$CUSTOMER_TOTP_KMS_KEY_ARN"
 
           sam deploy \
             --stack-name "$STACK_NAME" \
