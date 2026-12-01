@@ -143,7 +143,13 @@ function parseJson(event) {
 
 export function createAgentActionsHandler({ service, customerAuth, siteOrigin, enabled = false, logger = console }) {
   if (!service) throw new Error("Agent actions service is required.");
-  if (!customerAuth || typeof customerAuth.authenticate !== "function" || typeof customerAuth.assertCsrf !== "function") {
+  // Customer auth is only required when the handler is enabled: while
+  // disabled, every route answers 503 agent_actions_disabled before
+  // customerAuth is ever touched, and the composition root has no auth
+  // service at all when customer accounts are off. Requiring one here
+  // made every accounts-off deployment fail at module init (every route
+  // 500) even though the disabled handler never uses it.
+  if (enabled && (!customerAuth || typeof customerAuth.authenticate !== "function" || typeof customerAuth.assertCsrf !== "function")) {
     throw new Error("Customer authentication service is required.");
   }
   if (typeof siteOrigin !== "string" || !/^https:\/\//.test(siteOrigin)) throw new Error("HTTPS site origin is required.");
