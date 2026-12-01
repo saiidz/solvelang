@@ -47,13 +47,27 @@ test("deployment revalidates readiness before assuming deploy role", async () =>
   const source = await workflow();
   assert.match(source, /Assume production preflight role/);
   assert.match(source, /Verify production stack and capture exact feature state/);
-  assert.match(source, /Verify deployed customer frontend targets exact production API/);
+  assert.match(source, /Verify deployed customer frontend targets the production API public base/);
   assert.match(source, /Verify SES sender and production sending access/);
   assert.match(source, /Run API access tests/);
   assert.match(source, /Validate SAM template/);
   assert.match(source, /Build API access stack/);
   assert.match(source, /Assume production deploy role/);
   assert.ok(source.indexOf("Assume production deploy role") > source.indexOf("Verify SES sender and production sending access"));
+});
+
+test("production customer-account deployment requires the frontend to target the production API public base only", async () => {
+  const source = await workflow();
+  assert.match(source, /Verify deployed customer frontend targets the production API public base/);
+  assert.match(source, /SITE_ORIGIN.*account\/api-keys\//);
+  assert.match(source, /PUBLIC_API_BASE: https:\/\/api\.solve-lang\.com/);
+  assert.match(source, /grep -Fq -- "\\"\$PUBLIC_API_BASE\\""/);
+  assert.match(source, /grep -Fq -- "'\$PUBLIC_API_BASE'"/);
+  assert.ok(source.includes("grep -Eq -- '\\.execute-api\\.[a-z0-9-]+\\.amazonaws\\.com'"));
+  assert.match(source, /raw execute-api API base; it must target only the production API public base/);
+  assert.match(source, /NEXT_PUBLIC_API_ACCESS_BASE_URL exactly to the production API public base/);
+  assert.match(source, /does not contain the production API public base/);
+  assert.doesNotMatch(source, /not compiled against the exact production API base/);
 });
 
 test("ordinary customer-account redeploy captures and preserves the exact authenticator flag and KMS ARN", async () => {
