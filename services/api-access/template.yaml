@@ -429,11 +429,15 @@ Resources:
     DeletionPolicy: Retain
     UpdateReplacePolicy: Retain
     Properties:
-      # Explicit short physical name (env-size cure): the auto-generated
-      # name (~55 chars) is carried as the REPO_FIX_AUDIT_TABLE pointer in
-      # two function environments; the short name keeps ApiAccessFunction
-      # under Lambda's 4 KB environment limit.
-      TableName: solvelang-repo-fix-audits
+      # Explicit physical name (env-size cure): the auto-generated name
+      # (~63 chars) is carried as the REPO_FIX_AUDIT_TABLE pointer in two
+      # function environments; this shorter name keeps ApiAccessFunction
+      # under Lambda's 4 KB environment limit. It must stay inside the
+      # stack-prefixed namespace: the production deploy policy only
+      # allows table/solvelang-api-access-production-* (a shorter
+      # out-of-namespace name failed the Dec 1 redeploy — AccessDenied
+      # on create, stack rolled back cleanly).
+      TableName: solvelang-api-access-production-audits
       BillingMode: PAY_PER_REQUEST
       AttributeDefinitions:
         - AttributeName: auditId
