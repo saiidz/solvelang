@@ -11,6 +11,7 @@ applications:
         build:
           commands:
             - npm run build:studio-acceptance
+            - mkdir -p out/admin && cp ../admin-console-static/index.html ../admin-console-static/styles.css ../admin-console-static/config.js ../admin-console-static/app.js out/admin/
       artifacts:
         baseDirectory: out
         files:
@@ -19,6 +20,18 @@ applications:
         paths:
           - node_modules/**/*
     customRules:
+      - source: '/setup'
+        target: 'https://verify.solve-lang.com/setup'
+        status: '200'
+      - source: '/app-manifest-callback'
+        target: 'https://verify.solve-lang.com/app-manifest-callback'
+        status: '200'
+      - source: '/install'
+        target: 'https://verify.solve-lang.com/install'
+        status: '200'
+      - source: '/webhooks/github'
+        target: 'https://verify.solve-lang.com/webhooks/github'
+        status: '200'
       - source: '/<*>'
         target: '/404.html'
         status: '404'

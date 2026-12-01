@@ -36,6 +36,7 @@ function identityFrom(value = {}) {
 
 export function createAdminCustomerHandler({
   customers,
+  operators,
   adminSecret,
   siteOrigin,
   logger = console,
@@ -43,6 +44,9 @@ export function createAdminCustomerHandler({
   if (!customers
     || typeof customers.getCustomer !== "function"
     || typeof customers.listCustomers !== "function"
+    || typeof customers.listAccounts !== "function"
+    || typeof customers.getBalances !== "function"
+    || typeof customers.getAccounting !== "function"
     || typeof customers.updateProfile !== "function"
     || typeof customers.addNote !== "function"
     || typeof customers.createTask !== "function"
@@ -77,6 +81,18 @@ export function createAdminCustomerHandler({
     }
   }
 
+  // The named operator behind the gateway session, carried on
+  // every proxied request as x-solvelang-admin-actor. CRM audit
+  // entries are written under this identity; anything that does
+  // not look like an email address falls back to the generic
+  // console actor rather than failing the request.
+  function actorFrom(event) {
+    const raw = header(event, "x-solvelang-admin-actor");
+    if (typeof raw !== "string") return "admin-console";
+    const actor = raw.trim().toLowerCase();
+    return actor.length <= 254 && /^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(actor) ? actor : "admin-console";
+  }
+
   return async function handle(event) {
     try {
       const method = event?.requestContext?.http?.method ?? "GET";
@@ -91,20 +107,48 @@ export function createAdminCustomerHandler({
         return response(200, await customers.listCustomers({ limit: query.limit ? Number(query.limit) : 50, cursor: query.cursor }));
       }
 
+      if (method === "GET" && path.endsWith("/internal/admin/accounts")) {
+        const query = event?.queryStringParameters ?? {};
+        return response(200, await customers.listAccounts({
+          limit: query.limit ? Number(query.limit) : 50,
+          cursor: query.cursor,
+          query: query.query,
+          plan: query.plan,
+          status: query.status,
+        }));
+      }
+
+      if (method === "GET" && path.endsWith("/internal/admin/balances")) {
+        return response(200, await customers.getBalances());
+      }
+
+      if (method === "GET" && path.endsWith("/internal/admin/accounting")) {
+        const query = event?.queryStringParameters ?? {};
+        return response(200, await customers.getAccounting(identityFrom(query)));
+      }
+
       if (method === "POST") {
         const body = parseJson(event);
+        if (path.endsWith("/internal/admin/session/login")) {
+          if (!operators || typeof operators.login !== "function") {
+            return response(404, { error: "Not found.", code: "not_found" });
+          }
+          const operator = await operators.login({ email: body.email, password: body.password, totpCode: body.totpCode });
+          return response(200, { operator });
+        }
         const identity = identityFrom(body.identity);
+        const actor = actorFrom(event);
         if (path.endsWith("/internal/admin/customers/profile")) {
-          return response(200, { profile: await customers.updateProfile(identity, body.profile, "admin-console") });
+          return response(200, { profile: await customers.updateProfile(identity, body.profile, actor) });
         }
         if (path.endsWith("/internal/admin/customers/notes")) {
-          return response(201, { note: await customers.addNote(identity, body.note, "admin-console") });
+          return response(201, { note: await customers.addNote(identity, body.note, actor) });
         }
         if (path.endsWith("/internal/admin/customers/tasks")) {
-          return response(201, { task: await customers.createTask(identity, body.task, "admin-console") });
+          return response(201, { task: await customers.createTask(identity, body.task, actor) });
         }
         if (path.endsWith("/internal/admin/customers/tasks/update")) {
-          return response(200, { task: await customers.updateTask(identity, body.task, "admin-console") });
+          return response(200, { task: await customers.updateTask(identity, body.task, actor) });
         }
       }
 

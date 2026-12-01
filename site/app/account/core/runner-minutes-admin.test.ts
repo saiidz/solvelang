@@ -33,6 +33,27 @@ test("normalizeAdminAccounts maps the proxy list into render rows", () => {
   assert.equal(out.accounts[0].nearestLotExpiresAt, "2027-11-11T12:00:00.000Z");
 });
 
+test("normalizeAdminAccount carries the tenant label beside the id", () => {
+  const out = normalizeAdminAccounts({
+    configured: true,
+    accounts: [{ ...ROW, label: "Saiid (owner)" }],
+  });
+  assert.equal(out.accounts[0].label, "Saiid (owner)");
+  assert.equal(out.accounts[0].tenantId, "acct_1");
+});
+
+test("normalizeAdminAccount falls back to the tenant id when no label arrives", () => {
+  const out = normalizeAdminAccounts({ configured: true, accounts: [ROW, { ...ROW, tenantId: "acct_2", label: "" }, { ...ROW, tenantId: "acct_3", label: 42 }] });
+  assert.equal(out.accounts[0].label, "acct_1");
+  assert.equal(out.accounts[1].label, "acct_2");
+  assert.equal(out.accounts[2].label, "acct_3");
+});
+
+test("normalizeAdminActionResult keeps the label on the swapped-in row", () => {
+  const row = normalizeAdminActionResult({ account: { ...ROW, label: "Tenant Six" }, detail: { action: "credit" } });
+  assert.equal(row?.label, "Tenant Six");
+});
+
 test("normalizeAdminAccounts treats anything not stamped configured as not available", () => {
   assert.deepEqual(normalizeAdminAccounts({ configured: false }), { configured: false, accounts: [] });
   assert.deepEqual(normalizeAdminAccounts(null), { configured: false, accounts: [] });

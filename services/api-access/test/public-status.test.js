@@ -28,7 +28,7 @@ function publicFetch(seen = [], failure = false, posthogOverall = "operational")
     const path = target.pathname;
     if (target.hostname === "www.posthogstatus.com") return new Response(JSON.stringify({ overall_status: posthogOverall, generated_at: "2026-09-27T12:00:00.000Z" }), { headers: { "content-type": "application/json" } });
     if (target.hostname === "e123.execute-api.us-east-2.amazonaws.com") return new Response(JSON.stringify({ status: "ok", service: "solvelang-merge-governance" }), { headers: { "content-type": "application/json" } });
-    if (target.hostname === "runner-minutes.example.com") return new Response(JSON.stringify({ status: "ok", service: "solvelang-runners" }), { headers: { "content-type": "application/json" } });
+    if (target.hostname === "runner-minutes.example.com") return new Response(JSON.stringify({ status: "ok", service: "solvelang-runner-minutes" }), { headers: { "content-type": "application/json" } });
     if (target.hostname === "github.com") return new Response("<svg>passing</svg>", { headers: { "content-type": "image/svg+xml" } });
     if (path === "/health" || path === "/public/status/account" || path === "/public/status/billing") return new Response(JSON.stringify({ status: "ok", service: "solvelang-api-access", privateToken: "secret-never-returned" }), { headers: { "content-type": "application/json" } });
     return new Response(`<html>${markers.get(path)} secret-never-returned</html>`, { headers: { "content-type": "text/html" } });
@@ -310,10 +310,65 @@ test("collector validates the optional health URLs when they are configured", ()
 test("SAM wiring passes the execution and runner-minutes health URLs to the collector only", () => {
   const template = readFileSync(new URL("../template.yaml", import.meta.url), "utf8");
   assert.match(template, /PublicStatusExecutionHealthUrl:\n    Type: String\n    Default: https:\/\/2l346svz17\.execute-api\.us-east-2\.amazonaws\.com\/health/);
-  assert.match(template, /PublicStatusRunnerMinutesHealthUrl:\n    Type: String\n    Default: ""/);
+  assert.match(template, /PublicStatusRunnerMinutesHealthUrl:\n    Type: String\n    Default: https:\/\/runners\.solve-lang\.com\/health/);
   const collector = template.split("  PublicStatusCollectorFunction:")[1].split("  ApiKeyAuthorizerFunction:")[0];
   assert.match(collector, /PUBLIC_STATUS_EXECUTION_HEALTH_URL: !Ref PublicStatusExecutionHealthUrl/);
   assert.match(collector, /PUBLIC_STATUS_RUNNER_MINUTES_HEALTH_URL: !Ref PublicStatusRunnerMinutesHealthUrl/);
   const request = template.split("  ApiAccessFunction:")[1].split("  PublicStatusCollectorFunction:")[0];
   assert.doesNotMatch(request, /PUBLIC_STATUS_EXECUTION_HEALTH_URL|PUBLIC_STATUS_RUNNER_MINUTES_HEALTH_URL/);
+});
+
+function chunkedJson(body, slice = 16 * 1024) {
+  const bytes = new TextEncoder().encode(body);
+  const stream = new ReadableStream({
+    start(controller) {
+      for (let i = 0; i < bytes.length; i += slice) controller.enqueue(bytes.slice(i, i + slice));
+      controller.close();
+    },
+  });
+  return new Response(stream, { headers: { "content-type": "application/json" } });
+}
+
+test("posthog probe reads overall_status from the front of an oversized status document", async () => {
+  // Regression pin (2026-11-25): PostHog's real status document measures
+  // 195,270 bytes, over the 131,072-byte whole-body probe cap, with
+  // overall_status at the front; every sweep reported not_monitored.
+  const oversizedFetch = async (url, options) => {
+    if (new URL(url).hostname === "www.posthogstatus.com") {
+      return chunkedJson(JSON.stringify({ generated_at: "2026-11-25T00:00:00.000Z", overall_status: "operational", components: "x".repeat(200_000) }));
+    }
+    return publicFetch([])(url, options);
+  };
+  const collect = createPublicStatusCollector({ siteOrigin: origin, apiHealthUrl: apiHealth, fetchImpl: oversizedFetch, now: () => at });
+  assert.equal((await collect(at)).observations.posthog.state, "operational");
+
+  // A document whose field sits beyond the bounded prefix stays honestly
+  // not_monitored \u2014 the cap still bounds the read.
+  const buriedFetch = async (url, options) => {
+    if (new URL(url).hostname === "www.posthogstatus.com") {
+      return chunkedJson(JSON.stringify({ components: "x".repeat(200_000), overall_status: "operational" }));
+    }
+    return publicFetch([])(url, options);
+  };
+  const buried = createPublicStatusCollector({ siteOrigin: origin, apiHealthUrl: apiHealth, fetchImpl: buriedFetch, now: () => at });
+  assert.equal((await buried(at)).observations.posthog.state, "not_monitored");
+});
+
+test("runner-minutes probe rejects the stale pre-rename service name", async () => {
+  const staleNameFetch = async (url, options) => {
+    if (new URL(url).hostname === "runner-minutes.example.com") return new Response(JSON.stringify({ status: "ok", service: "solvelang-runners" }), { headers: { "content-type": "application/json" } });
+    return publicFetch([])(url, options);
+  };
+  const collect = createPublicStatusCollector({ siteOrigin: origin, apiHealthUrl: apiHealth, runnerMinutesHealthUrl: runnerMinutesHealth, fetchImpl: staleNameFetch, now: () => at });
+  assert.equal((await collect(at)).observations["runner-minutes"].state, "not_monitored");
+});
+
+test("collector handler falls back to the canonical runner-minutes health URL when the env is unset", () => {
+  // Wiring pin for the #1514 follow-up: the production stack's stored
+  // PublicStatusRunnerMinutesHealthUrl value predates the template
+  // Default (blank at stack creation) and SAM retains stored values on
+  // update, so the env arrives empty and the handler must still probe
+  // the real service. An explicitly set env stays first in the chain.
+  const handler = readFileSync(new URL("../src/public-status-collector-handler.js", import.meta.url), "utf8");
+  assert.match(handler, /PUBLIC_STATUS_RUNNER_MINUTES_HEALTH_URL \|\| "https:\/\/runners\.solve-lang\.com\/health"/);
 });

@@ -18,7 +18,7 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [n8n workflow preflight](https://www.solve-lang.com/check/): Deterministic preflight checks for n8n workflows
 - [Privacy for workflow preflight](https://www.solve-lang.com/preflight-privacy/): How workflow preflight handles your data
 - [API pricing](https://www.solve-lang.com/api-pricing/): Developer, Pro, and Business API plan pricing
-- [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and the merge governance pilot
+- [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, with no public price and no self-serve signup
 - [SolveLang MCP/plugin reference](https://www.solve-lang.com/mcp/): MCP and plugin integration reference
 - [Public support](https://www.solve-lang.com/support/): How to get help with SolveLang
 - [Solutions library](https://www.solve-lang.com/solutions/): Step-by-step fixes for common SolveLang problems
@@ -28,6 +28,12 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [Context packs](https://www.solve-lang.com/docs/context-packs/): Build a context pack with Solve Context and hand it to an agent
 - [Audit a repository](https://www.solve-lang.com/docs/audit-a-repository/): The browser repository audit and Solve Graph, and what they never do
 - [Runner minutes](https://www.solve-lang.com/docs/runner-minutes/): Buy prepaid GitHub Actions minutes, connect repositories, and choose Standard, High-Power or Premium pools
+- [AI code verification](https://www.solve-lang.com/ai-code-verification/): What verification means — combined-tree checks, findings graded verified, failed, or unverified, evidence in an auditable receipt
+- [GitHub AI PR verification](https://www.solve-lang.com/github-ai-pr-verification/): Install the GitHub App; every PR gets a check run and a graded receipt, report-only by default
+- [Verify Claude Code changes](https://www.solve-lang.com/verify-claude-code-changes/): Verification for agent-authored pull requests, plus the published MCP server for agent context
+- [Verify Cursor-generated code](https://www.solve-lang.com/verify-cursor-generated-code/): Verification for Cursor-generated pull requests
+- [SolveLang Verification vs CodeRabbit](https://www.solve-lang.com/vs/coderabbit/): Review vs verification, side by side from each product's own pages
+- [SolveLang Verification vs Qodo](https://www.solve-lang.com/vs/qodo/): Analysis vs execution, side by side from each product's own pages
 
 ## Working today
 
@@ -94,5 +100,6 @@ Every runner minute includes SolveLang Job Protection: you are billed only for j
 
 - [Source repository](https://github.com/saiidz/solvelang): The open-source SolveLang repository — language runtime, CLI, and web tooling
 - [License](https://github.com/saiidz/solvelang/blob/main/LICENSE): The repository license
+- [X (@solve_lang)](https://x.com/solve_lang): SolveLang on X — product updates and release notes
 
 Contact: hello@solve-lang.com

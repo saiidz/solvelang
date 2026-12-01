@@ -20,7 +20,9 @@
     <section id="login-panel" class="card">
       <h2>Sign in</h2>
       <form id="login-form">
-        <label>Admin password <input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="512" required /></label>
+        <label>Email <input id="login-email" type="email" autocomplete="username" maxlength="254" required /></label>
+        <label>Password <input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="512" required /></label>
+        <label id="totp-row" class="hidden">Authenticator code <input id="login-totp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" /></label>
         <button type="submit">Sign in</button>
       </form>
       <p id="login-error" class="error" aria-live="polite"></p>
@@ -39,10 +41,39 @@
           <label>Lookup value <input id="lookup-value" required /></label>
           <button type="submit">Find customer</button>
         </form>
-        <button id="logout" class="secondary">Sign out</button>
+        <div>
+          <p id="operator-line" class="subtle"></p>
+          <button id="logout" class="secondary">Sign out</button>
+        </div>
       </div>
 
       <p id="app-error" class="error" aria-live="polite"></p>
+
+      <section class="card">
+        <h2>Accounts</h2>
+        <form id="accounts-form" class="search-grid">
+          <label>Search <input id="accounts-query" maxlength="254" placeholder="Email, username or account ID" /></label>
+          <label>Plan <input id="accounts-plan" maxlength="80" placeholder="Any plan" /></label>
+          <label>Status
+            <select id="accounts-status">
+              <option value="">Any status</option>
+              <option value="active">Active</option>
+              <option value="suspended">Suspended</option>
+              <option value="terminated">Terminated</option>
+            </select>
+          </label>
+          <button type="submit">List accounts</button>
+        </form>
+        <div id="accounts-results"></div>
+        <button id="accounts-more" class="secondary hidden">Load more</button>
+      </section>
+
+      <section class="card">
+        <h2>Runner balances</h2>
+        <p class="subtle">Per-tenant runner minutes and cache from the ledger. Tenants are shown separately, never combined; paused tenants are marked.</p>
+        <button id="balances-load" type="button">Load balances</button>
+        <div id="balances-results"></div>
+      </section>
       <section id="customer" class="hidden">
         <div class="grid">
           <article class="card"><h2>Customer</h2><pre id="customer-json"></pre></article>
@@ -57,6 +88,11 @@
             <button id="terminate" class="danger">Terminate permanently</button>
           </article>
         </div>
+
+        <article class="card">
+          <h2>Accounting</h2>
+          <div id="accounting-results"></div>
+        </article>
 
         <div class="grid">
           <article class="card">

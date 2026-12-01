@@ -39,6 +39,36 @@ jobs:
     steps:
       - uses: actions/checkout@v4
 
+      - name: Check out the private api-access source
+        uses: actions/checkout@v4
+        with:
+          repository: saiidz/solvelang-platform
+          ref: main
+          ssh-key: ${{ secrets.PLATFORM_PRIVATE_REPO_DEPLOY_KEY }}
+          path: private-src
+
+      - name: Assemble the monorepo layout around the private source
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # The api-access suite reads a small set of files outside
+          # services/api-access (workflow contracts, ops policy
+          # contracts, Studio schema sources, the static admin console,
+          # the gateway template and amplify.yml). Copy the real files
+          # from this checkout into the private tree so the suite always
+          # pins the live files. cp -rn: the platform repo's own files
+          # (its CI workflows) win over the copies from here.
+          priv="$GITHUB_WORKSPACE/private-src"
+          mkdir -p "$priv/.github" "$priv/ops" "$priv/admin-console-static" "$priv/site/app/studio/core" "$priv/services/admin-console-gateway"
+          cp -rn "$GITHUB_WORKSPACE/.github/." "$priv/.github/"
+          cp -rn "$GITHUB_WORKSPACE/ops/." "$priv/ops/"
+          cp -rn "$GITHUB_WORKSPACE/admin-console-static/." "$priv/admin-console-static/"
+          cp -n "$GITHUB_WORKSPACE/amplify.yml" "$priv/amplify.yml"
+          cp -n "$GITHUB_WORKSPACE/site/app/studio/core/types.ts" "$GITHUB_WORKSPACE/site/app/studio/core/schema.ts" "$GITHUB_WORKSPACE/site/app/studio/core/workspace-schema.ts" "$priv/site/app/studio/core/"
+          cp -n "$GITHUB_WORKSPACE/services/admin-console-gateway/template.yaml" "$priv/services/admin-console-gateway/template.yaml"
+
+
       - name: Enforce production private-admin deployment boundary
         shell: bash
         run: |
@@ -52,7 +82,13 @@ jobs:
           [[ "$API_STACK_NAME" != *test* ]]
           [[ "$ADMIN_ORIGIN" == https://* ]] || { echo "ADMIN_CONSOLE_ORIGIN must use HTTPS." >&2; exit 1; }
           [[ "$SITE_ORIGIN" == https://* ]]
-          [[ "$ADMIN_ORIGIN" != "$SITE_ORIGIN" ]] || { echo "Private admin origin must be separate from the public site origin." >&2; exit 1; }
+          # The console was re-homed onto the site origin itself
+          # (owner order, Nov 29 2026: CRS-style admin at
+          # www.solve-lang.com/admin, no Cloudflare in the path), so
+          # separation from the site origin is no longer the rule.
+          # The admin origin must still be one of the two known
+          # console origins - never an arbitrary origin.
+          [[ "$ADMIN_ORIGIN" == "https://admin.solve-lang.com" || "$ADMIN_ORIGIN" == "https://www.solve-lang.com" || "$ADMIN_ORIGIN" == "https://www.solve-lang.com,https://solve-lang.com" ]] || { echo "Admin origin must be a known console origin." >&2; exit 1; }
           (( ${#API_ACCESS_ADMIN_SECRET} >= 32 ))
           (( ${#ADMIN_SESSION_SECRET} >= 32 ))
           [[ "$ADMIN_SESSION_SECRET" != "$API_ACCESS_ADMIN_SECRET" ]] || { echo "Admin session secret must be independent from the upstream admin secret." >&2; exit 1; }
@@ -65,7 +101,7 @@ jobs:
       - name: Wait for earlier production deployment requests
         env:
           GITHUB_TOKEN: ${{ github.token }}
-        working-directory: services/api-access
+        working-directory: private-src/services/api-access
         run: node scripts/wait-for-production-deployment-turn.mjs
 
       - name: Assume production read-only preflight role
@@ -195,11 +231,14 @@ jobs:
           [[ "$gateway_base" == https://* ]]
           protection="$(aws cloudformation describe-stacks --stack-name "$GATEWAY_STACK_NAME" --query 'Stacks[0].EnableTerminationProtection' --output text)"
           [[ "$protection" == True ]]
-          code="$(curl --silent --show-error --output /tmp/admin-session.json --dump-header /tmp/admin-session.headers --write-out '%{http_code}' -H "Origin: $ADMIN_ORIGIN" "$gateway_base/session")"
-          [[ "$code" == 401 ]]
-          jq -e '.authenticated == false' /tmp/admin-session.json >/dev/null
-          grep -Fqi "access-control-allow-origin: $ADMIN_ORIGIN" /tmp/admin-session.headers
-          grep -Fqi 'cache-control: no-store' /tmp/admin-session.headers
+          IFS=',' read -r -a ADMIN_ORIGIN_LIST <<< "$ADMIN_ORIGIN"
+          for console_origin in "${ADMIN_ORIGIN_LIST[@]}"; do
+            code="$(curl --silent --show-error --output /tmp/admin-session.json --dump-header /tmp/admin-session.headers --write-out '%{http_code}' -H "Origin: $console_origin" "$gateway_base/session")"
+            [[ "$code" == 401 ]]
+            jq -e '.authenticated == false' /tmp/admin-session.json >/dev/null
+            grep -Fqi "access-control-allow-origin: $console_origin" /tmp/admin-session.headers
+            grep -Fqi 'cache-control: no-store' /tmp/admin-session.headers
+          done
           api_stack="$(aws cloudformation describe-stacks --stack-name "$API_STACK_NAME" --output json)"
           [[ "$(jq -r '[.Stacks[0].Parameters[]? | select(.ParameterKey == "AdminCrmEnabled") | .ParameterValue] | first // "false"' <<<"$api_stack")" == true ]]
           billing_after="$(jq -r '[.Stacks[0].Parameters[]? | select(.ParameterKey == "SubscriptionBillingEnabled") | .ParameterValue] | first // empty' <<<"$api_stack")"

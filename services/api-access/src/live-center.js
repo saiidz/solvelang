@@ -34,11 +34,16 @@ import { ApiAccessError } from "./service.js";
 //   signed-in session, and the tenant fetched is that session's own
 //   account (tenantId === accountId across this seam - see the owner
 //   panel note below). The one exception is the owner's own session,
-//   which keeps the pilot-tenant path it has always used (the ledger
-//   resolves the pilot name to the owner's tenant). A session with no
-//   resolvable account fetches nothing and answers
-//   { configured: false } - one customer's minutes are never served
-//   to another session.
+//   which reads the pilot key's PER-TENANT BREAKDOWN instead:
+//     GET {minutesBaseUrl}/accounts/{pilot}/minutes-summary/tenants
+//   -> { tenants: [ { tenantId, label, paused, balances, cache,
+//        lanes, byRepository, recentJobs, recommendation } ] }
+//   one labelled section per ledger tenant, never combined - the
+//   owner's operating picture, in which every balance is attributed
+//   to the account it belongs to. A non-owner session never reaches
+//   that route. A session with no resolvable account fetches nothing
+//   and answers { configured: false } - one customer's minutes are
+//   never served to another session.
 //
 // THE OWNER PANEL SEAM: the same minutes pointers also carry the
 // owner control panel. The api-handler routes under
@@ -72,11 +77,23 @@ function positiveIntParam(value) {
 // last good board instead of an error (see getBoard below).
 export const DEFAULT_BOARD_CACHE_TTL_MS = 60_000;
 
+// Hard cap on stale-on-error serving (Item 5, Nov 28 2026). Before
+// this cap existed, a last-good board was served FOREVER while the
+// upstream kept failing: after the owner force-removed every slr-*
+// runner from GitHub, the board kept showing those runners as
+// "working now" (75 registered / 75 online) against GitHub's real
+// 59 / 0 slr-*, because every refresh silently fell back to the
+// pinned snapshot. Five minutes of grace absorbs a GitHub rate-limit
+// wave (the reason stale-on-error exists); past it, an honest error
+// beats a board that contradicts GitHub indefinitely.
+export const DEFAULT_BOARD_CACHE_MAX_STALE_MS = 300_000;
+
 export function createLiveCenterService({
   config,
   fetchImpl = fetch,
   now = Date.now,
   boardCacheTtlMs = DEFAULT_BOARD_CACHE_TTL_MS,
+  boardCacheMaxStaleMs = DEFAULT_BOARD_CACHE_MAX_STALE_MS,
 } = {}) {
   if (typeof fetchImpl !== "function") throw new Error("A fetch implementation is required.");
   const enabled = Boolean(config?.enabled);
@@ -169,7 +186,11 @@ export function createLiveCenterService({
         // that stamp ("this board is from ..."), so the age of what
         // the customer sees stays truthful. With nothing cached the
         // failure stands: the caller gets the honest 502.
-        if (cached) {
+        // The grace is CAPPED (boardCacheMaxStaleMs): a snapshot
+        // older than the cap is never served — the failure stands
+        // and the caller gets the honest 502 instead of a board
+        // that can contradict GitHub forever.
+        if (cached && now() - cached.at <= boardCacheMaxStaleMs) {
           return { ...cached.payload, stale: true };
         }
         throw error;
@@ -183,13 +204,15 @@ export function createLiveCenterService({
       if (!minutesEnabled) {
         return { configured: false };
       }
-      // Per-account tenant resolution: the owner's session keeps the
-      // pilot-tenant path it has always used; every other signed-in
-      // account reads its OWN ledger tenant (tenantId === accountId
-      // across this seam). No resolvable account -> no upstream call
-      // and the not-configured shape, so a balance is never served
-      // to the wrong session.
-      const tenant = isOwnerSession(session)
+      // Per-account tenant resolution: the owner's session reads the
+      // pilot key's per-tenant breakdown (every ledger tenant, one
+      // labelled section each, never combined); every other signed-in
+      // account reads its OWN ledger tenant's combined summary
+      // (tenantId === accountId across this seam). No resolvable
+      // account -> no upstream call and the not-configured shape, so
+      // a balance is never served to the wrong session.
+      const owner = isOwnerSession(session);
+      const tenant = owner
         ? config.tenant
         : typeof session?.accountId === "string" && session.accountId.length > 0
           ? session.accountId
@@ -198,7 +221,28 @@ export function createLiveCenterService({
         return { configured: false };
       }
       const baseUrl = String(config.minutesBaseUrl).replace(/\/+$/, "");
-      const url = `${baseUrl}/accounts/${encodeURIComponent(tenant)}/minutes-summary`;
+      const url = owner
+        ? `${baseUrl}/accounts/${encodeURIComponent(tenant)}/minutes-summary/tenants`
+        : `${baseUrl}/accounts/${encodeURIComponent(tenant)}/minutes-summary`;
+      const summary = await upstreamJson(url, config.minutesAdminToken);
+      return { ...summary, configured: true };
+    },
+
+    // The admin console's Balances module: the per-tenant breakdown
+    // of the pilot tenant's minutes summary - every ledger tenant
+    // with its own balances, cache and paused state, never combined.
+    // Same fail-closed discipline as the owner panel above: this
+    // only ever runs behind the admin secret, and the runners admin
+    // token is set on the upstream call here and never returned.
+    async getMinutesTenants() {
+      if (!enabled) {
+        throw new ApiAccessError(503, "mgov_not_configured", "Live Center is not configured.");
+      }
+      if (!minutesEnabled) {
+        return { configured: false, tenants: [] };
+      }
+      const baseUrl = String(config.minutesBaseUrl).replace(/\/+$/, "");
+      const url = `${baseUrl}/accounts/${encodeURIComponent(config.tenant)}/minutes-summary/tenants`;
       const summary = await upstreamJson(url, config.minutesAdminToken);
       return { ...summary, configured: true };
     },
