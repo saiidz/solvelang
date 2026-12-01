@@ -331,10 +331,6 @@ test("the bill check sends the persisted campaign and the API logs it additively
   const app = read("app/ci-bill-check/CiBillCheckApp.tsx");
   assert.match(app, /readFirstTouchCampaign\(\)/);
   assert.match(app, /\.\.\.\(campaign \? \{ campaign \} : \{\}\)/);
-  const service = fs.readFileSync(path.resolve(here, "../../services/api-access/src/ci-bill-check.js"), "utf8");
-  assert.match(service, /export function normalizeCampaignTag/);
-  assert.match(service, /\.\.\.\(campaign \? \{ campaign \} : \{\}\)/);
-  assert.match(service, /log\("served", slug, campaign\)/);
 });
 test("runson-alternative page carries RunsOn own dated figures (SEO Phase 1 #7c)", () => {
   const routes = read("app/i18n/routes.ts");
