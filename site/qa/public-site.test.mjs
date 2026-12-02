@@ -2139,3 +2139,49 @@ test("commercial batch: proof hero, homepage verification CTA (public-site)", ()
   assert.ok(landing.includes("Verify your repository free"), "homepage card 07 audit CTA label");
   assert.ok(!landing.includes('href="/install"'), "no site-relative install path anywhere on the homepage");
 });
+
+test("PR Clear preview: page, route, chooser card, catalog row — and no price, no checkout", () => {
+  // Route + sitemap registration, the same registry pattern as the audit page.
+  const routes = read("app/i18n/routes.ts");
+  assert.ok(routes.includes('segment: "pr-clear"'), "pr-clear route registered for the sitemap");
+
+  // The page exists, carries its canonical, and states the discipline.
+  const page = read("app/(english)/pr-clear/page.tsx");
+  assert.ok(page.includes("https://www.solve-lang.com/pr-clear/"), "pr-clear canonical URL");
+  assert.ok(page.includes("SolveLang PR Clear — preview"), "pr-clear eyebrow");
+  assert.ok(page.includes("Your PR queue, cleared — reviewed by Muse, merged only on proof."), "pr-clear headline");
+  assert.ok(page.includes("Every pull request is read in full"), "pr-clear read discipline");
+  assert.ok(page.includes("merges only on recorded proof"), "pr-clear merge rule");
+  assert.ok(page.includes("never merges without the full battery, finished green"), "pr-clear fence rule");
+  assert.ok(page.includes("PR Clear is not a zero-CI service"), "pr-clear is not sold as zero-CI");
+  assert.ok(page.includes("PR Clear does not run on customer repositories today"), "pr-clear states the not-proven boundary");
+  assert.ok(page.includes("Preview — spec'd offering. No public price."), "pr-clear status line");
+
+  // Preview discipline: no price figure anywhere on the page, and no
+  // checkout surface — no checkout path, component, or CTA. (The status
+  // line's own words "No checkout." are the prepared copy, not a surface.)
+  assert.doesNotMatch(page, /\$\s?\d/, "pr-clear page carries no price string");
+  assert.doesNotMatch(page, /\/checkout|Checkout/, "pr-clear page carries no checkout reference");
+
+  // Chooser card 09 links the preview.
+  const landing = read("app/components/homepage/LandingPage.tsx");
+  assert.ok(landing.includes("<span>09 / PR CLEAR — PREVIEW</span>"), "ninth chooser card is the PR Clear preview");
+  assert.ok(landing.includes("<h3>Your PR queue, cleared</h3>"), "ninth card heading");
+  assert.ok(landing.includes('href="/pr-clear/"'), "ninth card links to the pr-clear page");
+  assert.ok(landing.includes("See the PR Clear preview"), "ninth card link label");
+
+  // The services catalog row is present with its preview status.
+  const services = read("app/(english)/services/page.tsx");
+  assert.ok(services.includes("SolveLang PR Clear — Read, Fix, Merge"), "services catalog names PR Clear");
+  assert.ok(services.includes("Preview — spec&apos;d offering"), "services catalog states the preview status");
+  assert.ok(services.includes("There is no public price and no booking yet."), "services catalog states the boundary");
+
+  // llms.txt lists the preview under canonical resources and Planned —
+  // never under Working today.
+  const llms = read("public/llms.txt");
+  assert.ok(llms.includes("- [PR Clear — Read, Fix, Merge (preview)](https://www.solve-lang.com/pr-clear/)"), "llms canonical resources list the pr-clear preview");
+  const planned = llms.split("## Planned")[1].split("## ")[0];
+  assert.ok(planned.includes("PR Clear"), "llms Planned section names PR Clear");
+  const workingToday = llms.split("## Working today")[1].split("## ")[0];
+  assert.ok(!workingToday.includes("PR Clear"), "llms does not claim PR Clear under Working today");
+});
