@@ -40,6 +40,7 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [Verification proof](https://www.solve-lang.com/verification/proof/): The public proof for SolveLang Verification — 13 real pull requests graded, with catches, false blocks, and the unverified share published
 - [Verification backtest](https://www.solve-lang.com/verification/backtest/): Replay SolveLang Verification over a public repository's 10 most recent merged pull requests — what the check would have caught, the false-block candidates, and the unverified share; read-only, no account, nothing posted
 - [Repo Fix Audit](https://www.solve-lang.com/repo-fix-audit/): $399 once — a graded report of every recipe finding in one JavaScript/TypeScript repository, plus one fix PR applying the four deterministic autofix classes; security, dependency, and code-review findings are reported, never auto-fixed
+- [PR Clear — Read, Fix, Merge (preview)](https://www.solve-lang.com/pr-clear/): A spec'd PR-clearing service in preview — every PR read in full, scoped restore-only fixes, merges only on recorded proof; fence code (payments, auth, uploads) never merges without the full battery. Not bookable yet; no public price.
 
 ## Working today
 
@@ -73,6 +74,7 @@ Deployment evidence is not a live health feed or a general-availability claim. C
 - Connected inbox-to-action support automation
 - General managed workflow execution and broader qualified production integrations
 - Additional platform evidence
+- PR Clear — the spec'd PR-clearing service in preview: every PR read in full, scoped restore-only fixes, merges only on recorded proof; not bookable yet, no public price
 - Independent uptime monitoring and operational exercises
 
 ## Important boundaries
