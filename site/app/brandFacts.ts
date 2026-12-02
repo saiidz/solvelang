@@ -42,7 +42,7 @@ export const brandFacts = {
   ],
   unverifiedClaims: ["Production managed workflow execution", "Production API availability", "Enterprise compliance certification", "Production uptime or SLA", "Customer adoption or revenue", "Performance superiority over other workflow platforms"],
   prohibitedClaims: ["Production-ready runtime", "Full Rust runtime in the browser preview", "AI analysis for deterministic Studio checks", "Guaranteed workflow correctness", "Guaranteed automation outcomes", "Production API capability inferred only from billing or subscription screens", "Enterprise-grade durability without measured evidence"],
-  privacyAndSecurityBoundaries: ["Never expose API keys, payment secrets, customer account data, or private workflow data in public metadata, structured data, sitemaps, or llms.txt.", "Account, checkout, billing, success, and private API routes are not public search products merely because they have browser routes.", "Search crawler policy is separate from model-training crawler policy."],
+  privacyAndSecurityBoundaries: ["Never expose API keys, payment secrets, customer account data, or private workflow data in public metadata, structured data, sitemaps, or llms.txt.", "Account, checkout, billing, success, and private API routes are not public search products merely because they have browser routes.", "Search crawlers and model-training crawlers are both explicitly allowed on public pages (owner decision 2026-12-02); private paths stay excluded for every crawler."],
   approvedCallsToAction: ["Read the documentation", "Run the local Rust CLI", "Try the browser preview", "Open Workflow Intelligence Studio", "View the GitHub repository", "Map a workflow in the browser"],
 } as const;
 export type BrandFacts = typeof brandFacts;

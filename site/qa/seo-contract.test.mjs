@@ -71,6 +71,9 @@ test("robots policy allows search crawlers without exposing private paths", () =
     "PerplexityBot",
     "GPTBot",
     "ClaudeBot",
+    "CCBot",
+    "Applebot-Extended",
+    "Bytespider",
   ]) {
     assert.match(robots, new RegExp(crawler.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
