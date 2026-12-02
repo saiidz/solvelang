@@ -14,7 +14,16 @@ const searchCrawlers = [
   "PerplexityBot",
 ];
 
-const aiCrawlers = ["GPTBot", "ClaudeBot"];
+// Owner decision settled 2026-12-02: public pages explicitly ALLOW both
+// search bots and model-training bots. Training peers below are the
+// documented model-training crawlers alongside GPTBot and ClaudeBot.
+const aiCrawlers = [
+  "GPTBot",
+  "ClaudeBot",
+  "CCBot",
+  "Applebot-Extended",
+  "Bytespider",
+];
 
 export default function robots(): MetadataRoute.Robots {
   return {
