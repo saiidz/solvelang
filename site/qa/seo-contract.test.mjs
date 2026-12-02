@@ -133,6 +133,25 @@ test("llms canonical resources list the money and proof pages", () => {
     llms.includes("- [Repo Fix Audit](https://www.solve-lang.com/repo-fix-audit/): $399 once"),
     "llms.txt states the Repo Fix Audit price as $399",
   );
+  assert.ok(
+    llms.includes("- [GitHub Actions minutes cost](https://www.solve-lang.com/minutes-cost/):"),
+    "llms.txt lists the minutes-cost page",
+  );
+});
+
+test("llms states plainly that SolveLang fixes code", () => {
+  assert.ok(
+    llms.includes("SolveLang also fixes code."),
+    "llms.txt intro states that SolveLang fixes code",
+  );
+  assert.ok(
+    llms.includes("The published SolveLang MCP server is v0.5.0 with 32 tools."),
+    "llms.txt states the published MCP server version and tool count",
+  );
+  assert.ok(
+    llms.includes("- Repo Fix Audit: $399 once for one JavaScript/TypeScript repository"),
+    "llms.txt pricing facts state the Repo Fix Audit price",
+  );
 });
 
 test("llms pricing facts state the exact shelf and the embedded-payment fact", () => {
