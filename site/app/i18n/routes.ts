@@ -43,6 +43,7 @@ export const publicRoutes = [
   { segment: "verification/backtest", classification: "english-only-technical", sitemap: true },
   { segment: "verification/pilot", classification: "english-only-technical", sitemap: true },
   { segment: "repo-fix-audit", classification: "english-only-technical", sitemap: true },
+  { segment: "pr-clear", classification: "english-only-technical", sitemap: true },
   { segment: "vs/coderabbit", classification: "english-only-technical", sitemap: true },
   { segment: "vs/qodo", classification: "english-only-technical", sitemap: true },
   { segment: "verify-claude-code-changes", classification: "english-only-technical", sitemap: true },
