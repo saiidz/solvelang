@@ -23,7 +23,7 @@ It is not another Zapier, no-code builder, or managed automation platform. Its p
 
 ## Services
 
-SolveLang is the open-source language and toolchain in this repository. SolveLang the service sells four things; three are live today, and the fourth is live and is labeled as one. The full list also lives on the site: [Services](https://www.solve-lang.com/services/). Problem-by-problem guides live in the [Solutions documentation](https://www.solve-lang.com/solutions/).
+SolveLang is the open-source language and toolchain in this repository. SolveLang the service sells the products below; each one is live today and is labeled as one. The full list also lives on the site: [Services](https://www.solve-lang.com/services/). Problem-by-problem guides live in the [Solutions documentation](https://www.solve-lang.com/solutions/).
 
 ### Runner Minutes — live
 
@@ -71,6 +71,10 @@ Three checks that run on any public repository today, each grading its findings 
 ### SolveLang Verification — proven on our own repositories
 
 An installable GitHub check that posts a graded Change Impact Receipt — verified / failed / unverified — as a check run with a receipt comment, and writes every run to an audit log. Proven end-to-end on our own repositories on 2026-11-26: a deliberately defective pull request was caught in enforce mode, and clean pull requests passed. Opening to outside repositories next. There is no public price and no self-serve signup yet.
+
+### Repo Fix Audit — live
+
+SolveLang fixes code. The Repo Fix Audit is a one-time audit of one JavaScript/TypeScript repository: the SolveLang recipes engine grades every finding — verified, failed, or unverified — and one fix pull request applies the four deterministic autofix classes (license headers, import organization, lint formatting, error-message wording). Security, dependency, and code-review findings are reported with their evidence, never auto-fixed. $399 once, paid through the site's own embedded checkout: [Repo Fix Audit](https://www.solve-lang.com/repo-fix-audit/).
 
 ## Why SolveLang exists
 
@@ -495,9 +499,9 @@ Solve Context is a separate local-first product layer for Claude Code/Codex cont
 
 The repository has synthetic and pinned-source byte/evidence regressions, not a complete real-agent provider-token benchmark. Do not convert excerpt-byte reduction into a public token-savings percentage.
 
-### Is the published MCP v0.2.0 the same as current `main`?
+### Is the published MCP v0.5.0 the same as current `main`?
 
-No. v0.2.0 is historical. The published v0.5.0 MCP package includes its tagged release source; later main changes require separate distribution.
+No. The published v0.5.0 MCP package — 32 tools — includes its tagged release source; later main changes require separate distribution. v0.2.0 is historical.
 
 ### Is Workflow Intelligence Studio AI-powered?
 
