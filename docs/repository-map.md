@@ -71,7 +71,7 @@ Key entry points:
 - `language-reference.md` — current executable syntax.
 - `runtime-safety.md` — hardened execution and capability boundaries.
 - `examples/` — portfolio-ready business workflow narratives.
-- `product/` — Studio/product specifications and related technical design.
+- `product/` — currently holds only `server-audit-v0.md` (Server Audit v0 product specification).
 
 Documentation should distinguish Working today, Preview, Experimental, and Planned behavior.
 

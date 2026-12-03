@@ -56,7 +56,7 @@ No Secrets Manager SDK client or IAM permission is added by this contract. A lat
 
 These contracts do **not**:
 
-- wire `executeCustomerJob` into `priority-worker-handler.js`;
+- wire `executeCustomerJob` into `priority-worker-handler.js` (now in `saiidz/solvelang-platform` under `services/api-access/src/`);
 - select a provider;
 - add a provider SDK or network request;
 - create a Secrets Manager secret;
