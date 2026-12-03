@@ -20,7 +20,7 @@ export default function ProcessSolutionPage() {
               <p className="mt-5 max-w-3xl leading-7 text-muted">
                 Process Solution is a merge-governance control plane for GitHub teams. It builds the exact tree that will land — base plus batch together — runs one capped battery on it, and lands that tree only on FULL GREEN. Every decision is written to an audit log, and the savings are proved on a scoreboard your team can read.
               </p>
-              <p className="mt-4 max-w-3xl text-sm leading-7 text-body"><strong>Live status:</strong> Process Solution is live. The full governed cycle — plan, combined tree, battery, land — is proven end-to-end in production, with the landed tree verified identical to the tested tree and every decision written to the audit log. There is no public price and no self-serve signup yet.</p>
+              <p className="mt-4 max-w-3xl text-sm leading-7 text-body"><strong>Live status:</strong> Process Solution is live. The full governed cycle — plan, combined tree, battery, land — is proven end-to-end in production, with the landed tree verified identical to the tested tree and every decision written to the audit log. Public pricing is live — Regular $20 per developer/mo ($240/yr), Plus $50 per developer/mo ($600/yr) — with self-serve signup.</p>
             </div>
             <QueueAnimation />
           </div>
@@ -169,7 +169,7 @@ export default function ProcessSolutionPage() {
             </article>
             <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
               <h3 className="text-lg font-semibold">What does it cost?</h3>
-              <p className="mt-2 text-sm leading-7 text-muted">There is no public price and no self-serve signup yet. Process Solution is live and onboarding a small number of design-partner teams.</p>
+              <p className="mt-2 text-sm leading-7 text-muted">Regular is $20 per developer/mo ($240/yr) and Plus is $50 per developer/mo ($600/yr), with self-serve signup on SolveLang’s own checkout page. Process Solution is live and onboarding teams today.</p>
             </article>
             <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
               <h3 className="text-lg font-semibold">Does my code leave my infrastructure?</h3>
