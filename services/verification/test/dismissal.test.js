@@ -5,9 +5,11 @@
 // with its reason, and a dismissal never suppresses blocking
 // evidence.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 
 import {
   attachDismissals,
@@ -121,6 +123,8 @@ test("attachDismissals: counts + latest reason, grade untouched", () => {
 
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
+const WORK_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "verification-dismissal-runs-"));
+after(() => fs.rmSync(WORK_ROOT, { recursive: true, force: true }));
 
 function makeHarness(overrides = {}) {
   const calls = { completed: [], comments: [], audits: [] };
@@ -192,7 +196,7 @@ function makeHarness(overrides = {}) {
     matchGlob: () => false,
     postAudit: async () => ({ ok: true, decision: { id: "dec_1" } }),
     listDismissals: overrides.listDismissals ?? (async () => []),
-    workRoot: "/tmp/verification-dismissal-runs",
+    workRoot: WORK_ROOT,
     settleTimeoutMs: 1000,
     settlePollMs: 1,
     sleep: async () => {},

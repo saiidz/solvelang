@@ -8,11 +8,16 @@
 //     the registration grace window elapses.
 // Every test here fails on the pre-hotfix runner.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 
 import { createVerificationRunner } from "../src/runner.js";
+
+const WORK_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "verification-hotfix-runs-"));
+after(() => fs.rmSync(WORK_ROOT, { recursive: true, force: true }));
 
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
@@ -105,7 +110,7 @@ function makeHarness(overrides = {}) {
       calls.audits.push(body);
       return { ok: true, decision: { id: "dec_1" } };
     }),
-    workRoot: "/tmp/verification-qa-runs",
+    workRoot: WORK_ROOT,
     settleTimeoutMs: overrides.settleTimeoutMs ?? 5000,
     settlePollMs: 1,
     settleRegistrationMs: overrides.settleRegistrationMs ?? 40,
