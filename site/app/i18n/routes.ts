@@ -16,7 +16,7 @@ export const publicRoutes = [
   { segment: "preflight-privacy", classification: "localizable-public", sitemap: true },
   { segment: "withdraw", classification: "localizable-public", sitemap: false },
   { segment: "resources", classification: "localizable-public", sitemap: true },
-  { segment: "pricing", classification: "localizable-public", sitemap: false },
+  { segment: "pricing", classification: "localizable-public", sitemap: true },
   { segment: "api-pricing", classification: "english-only-technical", sitemap: true },
   { segment: "services", classification: "english-only-technical", sitemap: true },
   { segment: "n8n-workflow-validator", classification: "localizable-public", sitemap: true },
