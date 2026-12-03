@@ -139,15 +139,10 @@ try {
     ["/terms/", "API subscriptions"],
     ["/refund-policy/", "API subscription cancellation and refunds"],
   ]) {
-    if (route === "/pricing/") {
-      // /pricing/ is a meta-refresh redirect to /api-pricing/ (audit V-3):
-      // assert the browser lands on the canonical pricing page.
-      await command("Page.navigate", { url: base + route });
-      await waitFor(() => evaluate("location.pathname === '/api-pricing/' && document.readyState === 'complete' && !!document.querySelector('[data-site-header]')"), "Pricing redirect did not land on /api-pricing/");
-      await sleep(250);
-    } else {
-      await navigate(route);
-    }
+    // /pricing/ is a real pricing page since the Dec 3, 2026 unified-pricing
+    // publication (it was a meta-refresh redirect to /api-pricing/ before that):
+    // load it directly and assert on its own content below.
+    await navigate(route);
     assert.ok(await evaluate(`document.body.innerText.includes(${JSON.stringify(expected)})`), `billing disclosure visible: ${route}`);
     assert.ok(await evaluate(`!document.body.innerText.includes('Production checkout remains blocked')`), `no stale global checkout claim: ${route}`);
     assert.ok(await evaluate(`document.documentElement.scrollWidth <= innerWidth + 1`), `billing page fits 320px: ${route}`);
