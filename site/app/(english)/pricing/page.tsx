@@ -1,26 +1,118 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { billingAvailability } from "../../product-capabilities";
-import RedirectToApiPricing from "./RedirectToApiPricing";
 
 export const metadata: Metadata = {
   title: "SolveLang Pricing",
-  description: "Find current SolveLang API subscription plans and their documented scope.",
-  alternates: { canonical: "https://www.solve-lang.com/api-pricing/" },
+  description:
+    "Every SolveLang price on one page: per-second runner minutes, AI PR verification, merge governance, Team Context seats, API plans, and the Repo Fix Audit.",
+  alternates: { canonical: "https://www.solve-lang.com/pricing/" },
 };
+
+const tracks = [
+  {
+    name: "Runner Minutes",
+    blurb:
+      "GitHub Actions runner minutes metered per second from each job's own start and finish — no per-minute round-up. Buy a pack once, connect GitHub, and queued jobs run on fresh SolveLang-provisioned Linux machines.",
+    lines: [
+      "300 free Standard minutes to start (trial, once per GitHub account)",
+      "Standard — $0.004/min: 5,000 minutes for $20 · 25,000 for $100 · 100,000 for $400",
+      "High-Power and Premium ladders are published on the services page",
+    ],
+    href: "/services/",
+    cta: "See the full runner shelf",
+  },
+  {
+    name: "Verification",
+    blurb:
+      "AI PR verification that re-checks claims against the real tree and posts proof — free for public repositories. Private repositories run through the pilot, then a monthly tier.",
+    lines: [
+      "Public repositories — free",
+      "Pilot — $900 one-time, up to 200 PR checks",
+      "Starter — $100/mo · Team — $200/mo · Scale — $400/mo",
+    ],
+    href: "/ai-code-verification/",
+    cta: "See how verification works",
+  },
+  {
+    name: "Merge Governance",
+    blurb:
+      "Process Solution merge governance: binding rules, kill switches, and an audit trail for every merge, priced per developer.",
+    lines: [
+      "Regular — $20 per developer/mo ($240/yr)",
+      "Plus — $50 per developer/mo ($600/yr)",
+    ],
+    href: "/process-solution/",
+    cta: "See merge governance",
+  },
+  {
+    name: "Team Context",
+    blurb:
+      "Hosted Solve Context for your team: shared, versioned context that AI coding tools read before they write code.",
+    lines: ["$8 per active seat/mo"],
+    href: "/services/",
+    cta: "See Team Context",
+  },
+  {
+    name: "API Access",
+    blurb:
+      "Monthly weighted-credit API plans for the SolveLang API and repository-audit integrations. Every plan has a hard monthly limit and renews monthly until canceled.",
+    lines: [
+      "Developer — $49/mo · 1,000 credits · 2 API keys",
+      "Pro — $199/mo · 10,000 credits · 3 API keys",
+      "Business — $699/mo · 50,000 credits · 5 API keys",
+    ],
+    href: "/api-pricing/",
+    cta: "Compare API plans",
+  },
+  {
+    name: "Services",
+    blurb: "Fixed-scope work, priced up front.",
+    lines: [
+      "Repo Fix Audit — $399 one-time: a full audit of your repository with a written findings report",
+      "PR Clear — preview: not bookable yet, and it carries no price until it is",
+    ],
+    href: "/repo-fix-audit/",
+    cta: "See the Repo Fix Audit",
+  },
+] as const;
 
 export default function PricingPage() {
   return (
     <main className="min-h-screen bg-canvas px-6 py-16 text-ink">
-      <RedirectToApiPricing />
-      <meta httpEquiv="refresh" content="0; url=/api-pricing/" />
-      <section className="mx-auto max-w-4xl rounded-3xl border bg-panel p-8 sm:p-12">
+      <section className="mx-auto max-w-4xl">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">SolveLang pricing</p>
-        <h1 className="mt-4 text-4xl font-bold tracking-tight">Pricing has moved</h1>
-        <p className="mt-5 leading-7 text-body">SolveLang pricing has moved to the API Pricing page. Developer, Pro, and Business plan prices, weighted-credit limits, API-key limits, and repository-audit scope are listed there. You should be redirected automatically.</p>
+        <h1 className="mt-4 text-4xl font-bold tracking-tight">Every price, on one page</h1>
+        <p className="mt-5 leading-7 text-body">
+          Runner minutes, verification, merge governance, Team Context, API plans, and services — the real published
+          prices, each linking to its own product or checkout page.
+        </p>
         <p className="mt-4 leading-7 text-body">{billingAvailability}</p>
-        <Link className="mt-8 inline-flex rounded-xl bg-canvas px-5 py-3 font-semibold text-ink hover:bg-panel-alt" href="/api-pricing/">View API pricing</Link>
-        <p className="mt-8 text-sm leading-6 text-muted">Paid priority and provider-backed execution remain separate gates. Workflow Preflight is a separate one-time product with its own checkout gate.</p>
+      </section>
+      <section className="mx-auto mt-12 grid max-w-4xl gap-6">
+        {tracks.map((track) => (
+          <article key={track.name} className="rounded-3xl border bg-panel p-8">
+            <h2 className="text-2xl font-bold tracking-tight">{track.name}</h2>
+            <p className="mt-3 leading-7 text-body">{track.blurb}</p>
+            <ul className="mt-4 space-y-2 leading-7 text-body">
+              {track.lines.map((line) => (
+                <li key={line}>{line}</li>
+              ))}
+            </ul>
+            <Link
+              className="mt-6 inline-flex rounded-xl bg-canvas px-5 py-3 font-semibold text-ink hover:bg-panel-alt"
+              href={track.href}
+            >
+              {track.cta}
+            </Link>
+          </article>
+        ))}
+      </section>
+      <section className="mx-auto mt-12 max-w-4xl">
+        <p className="text-sm leading-6 text-muted">
+          Prices are in USD. Runner-minutes prices include tax. Paid priority and provider-backed execution remain
+          separate gates.
+        </p>
       </section>
     </main>
   );
