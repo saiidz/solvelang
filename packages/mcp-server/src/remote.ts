@@ -45,7 +45,8 @@ export function normalizeRemoteRateLimit(value: Partial<RemoteRateLimit> | undef
 }
 
 // Fixed-window, per-source-address limiter, mirroring the agent talk-back
-// doorway in-handler pattern (services/api-access/src/agent-talkback.js):
+// doorway in-handler pattern (services/api-access/src/agent-talkback.js,
+// moved to saiidz/solvelang-platform):
 // the limit is enforced before authentication and before any MCP parsing,
 // so floods and credential guessing are throttled at the same boundary.
 // The key is the socket source address as seen by this process; behind a

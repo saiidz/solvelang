@@ -11,7 +11,7 @@ solvelang/
 ├── examples/                # Executable and scenario examples
 ├── docs/                    # Product, runtime, strategy, demo, and business documentation
 ├── site/                    # Website, browser preview, Studio, account UI
-├── services/api-access/     # Experimental/test-mode API access and billing infrastructure
+├── services/api-access/     # Moved to private saiidz/solvelang-platform repo (API access and billing infrastructure)
 ├── packages/                # Shared or supporting package code
 ├── plugins/                 # Plugin-related project work
 ├── schemas/                 # Shared schemas/contracts
@@ -71,7 +71,7 @@ Key entry points:
 - `language-reference.md` — current executable syntax.
 - `runtime-safety.md` — hardened execution and capability boundaries.
 - `examples/` — portfolio-ready business workflow narratives.
-- `product/` — Studio/product specifications and related technical design.
+- `product/` — currently holds only `server-audit-v0.md` (Server Audit v0 product specification).
 
 Documentation should distinguish Working today, Preview, Experimental, and Planned behavior.
 

@@ -1,7 +1,7 @@
 // GitHub App authentication for the verification service.
 //
 // Mirrors the App-JWT pattern proven in the merge-governance service
-// (services/merge-governance/src/github-app-auth.js) and in api-access:
+// (services/merge-governance/src/github-app-auth.js — merge-governance lives in its own repository, saiidz/solvelang-merge-governance) and in api-access:
 // RS256 app JWTs via node:crypto, base64/escaped PEM acceptance, an
 // injectable fetch, per-installation token caching, and sanitized
 // typed errors — GitHub error bodies are never propagated and the

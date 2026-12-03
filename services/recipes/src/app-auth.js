@@ -1,7 +1,7 @@
 // GitHub App authentication for the recipes service — B2.
 //
 // Written to the same pattern as MGOV's github-app-auth.js (which
-// mirrors services/api-access/src/github-app.js): RS256 app JWTs via
+// mirrors services/api-access/src/github-app.js in saiidz/solvelang-platform): RS256 app JWTs via
 // node:crypto, base64/escaped-PEM key normalization, per-installation
 // token minting with an in-memory cache refreshed ahead of expiry.
 // The recipes service uses this to mint the Process Solution App

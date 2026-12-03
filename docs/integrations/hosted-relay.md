@@ -3,8 +3,8 @@
 The hosted relay is the cross-machine counterpart of the Phase 6 local
 bus: a small stateful service that carries **signals** between agents
 working in the same workspace on different machines. It exists because
-the spike (see `solvelang-phase6-spike-verdict-2026-11-20.md` in the
-project records) proved the bus's value is contention timing — conflicts
+the spike (see `solvelang-phase6-spike-verdict-2026-11-20.md`, an external
+project record not in this repo) proved the bus's value is contention timing — conflicts
 surface at claim time instead of merge time — and the local daemon
 cannot cross machines.
 
@@ -118,7 +118,7 @@ claim *semantics* — atomicity, leases, signals — are identical.)
 
 A dedicated container on the SolveLang production host (the Phase 5
 remote-endpoint pattern): `packages/mcp-server/Dockerfile.relay` +
-`deploy/docker-compose.relay.yml`, binding `127.0.0.1:8788` on the host
+`packages/mcp-server/deploy/docker-compose.relay.yml`, binding `127.0.0.1:8788` on the host
 with the host's TLS reverse proxy as the single public ingress for
 `relay.solve-lang.com`. The relay config (token hashes + key
 registries) is a host-held file mounted read-only; the audit log lives
