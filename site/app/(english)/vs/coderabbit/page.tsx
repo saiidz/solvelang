@@ -33,7 +33,7 @@ const faqJsonLd = {
       name: "What does SolveLang Verification cost?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Free for public repositories, no card. There is no public price yet for private repositories.",
+        text: "Free for public repositories, no card. Private repositories run on the $900 pilot (up to 200 PR checks), then Starter $100/mo, Team $200/mo, or Scale $400/mo.",
       },
     },
     {
@@ -62,7 +62,7 @@ const rows = [
   { question: "Finding labels", coderabbit: "Severity", solvelang: "Verified / failed / unverified, with evidence" },
   { question: "Audit record", coderabbit: "Enterprise tier", solvelang: "Written for every run" },
   { question: "Public repositories", coderabbit: "Free forever", solvelang: "Free" },
-  { question: "Price shape", coderabbit: "$24/dev/mo annual (Essentials) + $0.25/file overage", solvelang: "No public price yet; free for public repos" },
+  { question: "Price shape", coderabbit: "$24/dev/mo annual (Essentials) + $0.25/file overage", solvelang: "Free for public repos; private repos: $900 pilot, then $100-$400/mo tiers" },
 ];
 
 export default function VsCodeRabbitPage() {
@@ -114,7 +114,7 @@ export default function VsCodeRabbitPage() {
             </article>
             <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
               <h3 className="text-lg font-semibold">What does SolveLang Verification cost?</h3>
-              <p className="mt-2 text-sm leading-7 text-muted">Free for public repositories, no card. There is no public price yet for private repositories.</p>
+              <p className="mt-2 text-sm leading-7 text-muted">Free for public repositories, no card. Private repositories run on the $900 pilot (up to 200 PR checks), then Starter $100/mo, Team $200/mo, or Scale $400/mo.</p>
             </article>
             <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
               <h3 className="text-lg font-semibold">What evidence does a verification receipt show?</h3>

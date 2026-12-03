@@ -41,7 +41,7 @@ const faqJsonLd = {
       name: "Is it free?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Free for public repositories, no card. No public price yet for private repositories.",
+        text: "Free for public repositories, no card. Private repositories run on the $900 pilot (up to 200 PR checks), then Starter $100/mo, Team $200/mo, or Scale $400/mo.",
       },
     },
     {
@@ -88,7 +88,7 @@ export default function GitHubAiPrVerificationPage() {
             </article>
             <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
               <h3 className="text-lg font-semibold">Is it free?</h3>
-              <p className="mt-2 text-sm leading-7 text-muted">Free for public repositories, no card. No public price yet for private repositories.</p>
+              <p className="mt-2 text-sm leading-7 text-muted">Free for public repositories, no card. Private repositories run on the $900 pilot (up to 200 PR checks), then Starter $100/mo, Team $200/mo, or Scale $400/mo.</p>
             </article>
             <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
               <h3 className="text-lg font-semibold">Where can I see a real receipt?</h3>

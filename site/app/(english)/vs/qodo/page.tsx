@@ -33,7 +33,7 @@ const faqJsonLd = {
       name: "What does SolveLang Verification cost?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Free for public repositories, no card. No public price yet for private repositories.",
+        text: "Free for public repositories, no card. Private repositories run on the $900 pilot (up to 200 PR checks), then Starter $100/mo, Team $200/mo, or Scale $400/mo.",
       },
     },
     {
@@ -61,7 +61,7 @@ const rows = [
   { question: "“Evidence” means", qodo: "Code references and context", solvelang: "Executed run results behind each grade" },
   { question: "Finding labels", qodo: "Category + severity", solvelang: "Verified / failed / unverified" },
   { question: "Can it block a merge", qodo: "No blocking documented", solvelang: "Enforce mode fails the check on failed evidence" },
-  { question: "Price shape", qodo: "Credits at $0.015/credit, packs from $30/mo, credits expire monthly; no permanent free tier", solvelang: "No public price yet; free for public repos" },
+  { question: "Price shape", qodo: "Credits at $0.015/credit, packs from $30/mo, credits expire monthly; no permanent free tier", solvelang: "Free for public repos; private repos: $900 pilot, then $100-$400/mo tiers" },
 ];
 
 export default function VsQodoPage() {
@@ -113,7 +113,7 @@ export default function VsQodoPage() {
             </article>
             <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
               <h3 className="text-lg font-semibold">What does SolveLang Verification cost?</h3>
-              <p className="mt-2 text-sm leading-7 text-muted">Free for public repositories, no card. No public price yet for private repositories.</p>
+              <p className="mt-2 text-sm leading-7 text-muted">Free for public repositories, no card. Private repositories run on the $900 pilot (up to 200 PR checks), then Starter $100/mo, Team $200/mo, or Scale $400/mo.</p>
             </article>
             <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
               <h3 className="text-lg font-semibold">Can verification block a bad merge?</h3>

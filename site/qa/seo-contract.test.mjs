@@ -517,11 +517,11 @@ test("vs/coderabbit page carries the dated review-vs-verification comparison (co
   assert.match(page, /50\+ linters and SAST tools run in sandboxed environments/);
   assert.match(page, /does not run your test suite, and it tests the PR branch, not the combined tree/);
   assert.match(page, /\$24\/dev\/mo annual \(Essentials\) \+ \$0\.25\/file overage/);
-  assert.match(page, /No public price yet; free for public repos/);
+  assert.match(page, /Free for public repos; private repos: \$900 pilot, then \$100-\$400\/mo tiers/);
   assert.match(page, /Is SolveLang Verification a replacement for CodeRabbit\?/);
   assert.match(page, /utm_campaign=vs-coderabbit/);
   assert.match(page, /https:\/\/verify\.solve-lang\.com\/install/);
-  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
 });
 
@@ -536,7 +536,7 @@ test("vs/qodo page carries the dated analysis-vs-execution comparison (commercia
   assert.match(page, /19\.7% unverified, zero false \u201cverified\u201d labels/);
   assert.match(page, /utm_campaign=vs-qodo/);
   assert.match(page, /https:\/\/verify\.solve-lang\.com\/install/);
-  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
 });
 
@@ -578,7 +578,7 @@ test("ai-code-verification page carries the canonical definition and published e
   assert.match(page, /href="\/vs\/coderabbit\/"/);
   assert.match(page, /href="\/vs\/qodo\/"/);
   assert.match(page, /utm_campaign=ai-code-verification/);
-  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
 });
 
@@ -591,7 +591,7 @@ test("github-ai-pr-verification page carries the GitHub install story (commercia
   assert.match(page, /href="\/verify-claude-code-changes\/"/);
   assert.match(page, /href="\/verify-cursor-generated-code\/"/);
   assert.match(page, /utm_campaign=github-ai-pr-verification/);
-  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
 });
 
