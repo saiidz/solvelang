@@ -1910,14 +1910,14 @@ test("services page publishes the free tools, verification, team context and dig
   assert.ok(page.includes('href="/security-scan/"'), "free tools link the security scan");
   assert.ok(page.includes('href="/ci-bill-check/"'), "free tools link the CI bill check");
   assert.ok(page.includes('href="/change-impact-receipt/"'), "free tools link the receipts page");
-  /* verification section: live wording, no price, install + proof + backtest links */
+  /* verification section: live wording, published private-repo prices, install + proof + backtest links */
   assert.ok(page.includes('id="verification-heading"'), "verification section exists");
   assert.ok(page.includes("Live — free for public repositories"), "verification status chip");
   assert.ok(page.includes("live. Install the app on any repository today — free for public repositories, no card required, report-only by default."), "verification honest status wording");
   assert.ok(page.includes("13 real pull requests graded with the unverified share published"), "verification status names the public proof");
-  assert.ok(page.includes("There is no public price yet."), "verification status keeps the no-price fact");
+  assert.ok(page.includes("Private repositories: Pilot $900 (up to 200 PR checks)"), "verification status publishes the private-repo prices");
   const vsection = page.slice(page.indexOf('id="verification-heading"'), page.indexOf('id="status-matrix-heading"'));
-  assert.ok(!vsection.includes("$"), "verification section carries no price");
+  assert.ok(vsection.includes("Pilot $900 (up to 200 PR checks), then Starter $100/mo"), "verification section carries the published prices");
   assert.ok(vsection.includes('href="https://verify.solve-lang.com/install"'), "verification section links the install URL");
   assert.ok(vsection.includes('href="/verification/proof/"'), "verification section links the proof page");
   assert.ok(vsection.includes('href="/verification/backtest/"'), "verification section links the backtest page");

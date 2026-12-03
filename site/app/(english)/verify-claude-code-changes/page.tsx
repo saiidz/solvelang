@@ -41,7 +41,7 @@ const faqJsonLd = {
       name: "What does it cost?",
       acceptedAnswer: {
         "@type": "Answer",
-        text: "Free for public repositories, no card; no public price yet for private repositories.",
+        text: "Free for public repositories, no card; private repositories run on the $900 pilot (up to 200 PR checks), then Starter $100/mo, Team $200/mo, or Scale $400/mo.",
       },
     },
     {
@@ -89,7 +89,7 @@ export default function VerifyClaudeCodeChangesPage() {
             </article>
             <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
               <h3 className="text-lg font-semibold">What does it cost?</h3>
-              <p className="mt-2 text-sm leading-7 text-muted">Free for public repositories, no card; no public price yet for private repositories.</p>
+              <p className="mt-2 text-sm leading-7 text-muted">Free for public repositories, no card; private repositories run on the $900 pilot (up to 200 PR checks), then Starter $100/mo, Team $200/mo, or Scale $400/mo.</p>
             </article>
             <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
               <h3 className="text-lg font-semibold">Which MCP version should I install?</h3>
