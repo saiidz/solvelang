@@ -125,10 +125,12 @@ Important distinction:
 
 ## 7. API access service
 
-The API access subsystem is experimental/test-mode infrastructure. It should not be treated as evidence of a production public API.
+The `api-access` service (`services/api-access/`) now lives in the private `saiidz/solvelang-platform` repository rather than in this repository. It is experimental/test-mode infrastructure and should not be treated as evidence of a production public API.
+
+From a checkout of the private `saiidz/solvelang-platform` repository:
 
 ```bash
-cd ../services/api-access
+cd services/api-access
 npm install --ignore-scripts --no-audit --no-fund
 npm test
 ```
@@ -194,7 +196,7 @@ Start in:
 
 ### Work on API access
 
-Start in:
+The `api-access` service now lives in the private `saiidz/solvelang-platform` repository. In that repository, start in:
 
 - `services/api-access/src/`
 - `services/api-access/test/`

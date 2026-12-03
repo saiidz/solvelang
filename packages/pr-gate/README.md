@@ -106,6 +106,8 @@ A JSON object. Unknown keys are rejected; `version` must be `1`.
 }
 ```
 
+*(Note: `services/api-access/src/**` above is an illustrative glob example; the `api-access` service now lives in the private `saiidz/solvelang-platform` repository.)*
+
 ### Rules
 
 Every rule is grounded only in what the engines compute:
