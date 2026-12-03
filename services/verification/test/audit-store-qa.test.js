@@ -4,11 +4,16 @@
 // stores the record with auditOk false; the error path stores with
 // findings null.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 
 import { createVerificationRunner } from "../src/runner.js";
+
+const WORK_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "verification-audit-qa-"));
+after(() => fs.rmSync(WORK_ROOT, { recursive: true, force: true }));
 
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
@@ -79,7 +84,7 @@ function makeHarness(overrides = {}) {
     onAudit: async (record) => {
       stored.push(record);
     },
-    workRoot: "/tmp/verification-audit-qa",
+    workRoot: WORK_ROOT,
     settleTimeoutMs: 1000,
     settlePollMs: 1,
     sleep: async () => {},
