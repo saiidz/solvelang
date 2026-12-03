@@ -111,7 +111,7 @@ export default function PricingPage() {
       <section className="mx-auto mt-12 max-w-4xl">
         <p className="text-sm leading-6 text-muted">
           Prices are in USD. Runner-minutes prices include tax. Paid priority and provider-backed execution remain
-          separate gates.
+          separate gates. API plans are listed in full on the <Link href="/api-pricing/">API pricing page</Link>.
         </p>
       </section>
     </main>
