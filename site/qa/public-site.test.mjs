@@ -395,7 +395,7 @@ test("services page publishes the full service list with live labels", () => {
   assert.match(page, /\/api-pricing\//);
   assert.match(page, /Merge governance/);
   assert.match(page, /Live status:/);
-  assert.match(page, /no public price and no self-serve signup/);
+  assert.match(page, /Public pricing is live/);
   assert.match(page, /\/process-solution\//);
 });
 
@@ -439,15 +439,15 @@ test("services route is registered for the sitemap and linked in primary navigat
   assert.ok(primaryLinks.some((link) => link.href === "/services/"), "primary navigation links to /services/");
 });
 
-test("process solution page is labeled live with no public price", () => {
+test("process solution page is labeled live with public per-developer pricing", () => {
   const page = read("app/(english)/process-solution/page.tsx");
   assert.match(page, />Live</);
   assert.match(page, /Live status:/);
-  assert.match(page, /no public price and no self-serve signup yet/);
+  assert.match(page, /\$20 per developer\/mo/);
 });
 
 test("process solution and services carry the approved Live status line verbatim", () => {
-  const approved = "Live status:</strong> Process Solution is live. The full governed cycle \u2014 plan, combined tree, battery, land \u2014 is proven end-to-end in production, with the landed tree verified identical to the tested tree and every decision written to the audit log. There is no public price and no self-serve signup yet.";
+  const approved = "Live status:</strong> Process Solution is live. The full governed cycle \u2014 plan, combined tree, battery, land \u2014 is proven end-to-end in production, with the landed tree verified identical to the tested tree and every decision written to the audit log. Public pricing is live \u2014 Regular $20 per developer/mo ($240/yr), Plus $50 per developer/mo ($600/yr) \u2014 with self-serve signup.";
   const ps = read("app/(english)/process-solution/page.tsx");
   const sv = read("app/(english)/services/page.tsx");
   assert.ok(ps.includes(approved), "process solution page carries the approved Live line");
@@ -455,7 +455,7 @@ test("process solution and services carry the approved Live status line verbatim
   assert.doesNotMatch(ps, /Pilot status:|is in pilot/);
   assert.doesNotMatch(sv, /Pilot status:|is in pilot/);
   assert.ok(sv.includes("Process Solution (merge governance)</td><td className=\"py-3 pr-4\">Live</td>"), "matrix row is Live");
-  assert.ok(sv.includes("\u2014 (live)</td><td className=\"py-3\">November 25, 2026</td>"), "matrix row verified November 25, 2026");
+  assert.ok(sv.includes("Yes</td><td className=\"py-3\">November 25, 2026</td>"), "matrix row verified November 25, 2026");
   assert.ok(sv.includes("Published \u2014 v0.5.0"), "matrix MCP row is v0.5.0");
   assert.ok(sv.includes("npx --yes @solvelang/mcp-server@0.5.0"), "matrix MCP row carries the bare 0.5.0 command");
   const data = read("app/(english)/process-solution/process-solution-data.ts");
@@ -1813,7 +1813,7 @@ test("Step 1: /services/ carries the Live/Main/Pilot status matrix verbatim", ()
   assert.ok(matrix.includes("Start with 300 free Standard minutes when you connect GitHub"), "runner minutes row trial line");
   assert.ok(matrix.includes("faster is never free"), "runner minutes row speed line");
   assert.ok(matrix.includes("Developer $49/month (1,000 credits)"), "API plans row");
-  assert.ok(matrix.includes("There is no public price and no self-serve signup yet."), "process solution row boundary");
+  assert.ok(matrix.includes("Public pricing: Regular $20 per developer/mo ($240/yr)"), "process solution row boundary");
   assert.ok(matrix.includes("November 22, 2026"), "matrix verification date");
   assert.doesNotMatch(matrix, /Premium/);
   assert.doesNotMatch(matrix, /44%|24\.8%|token comparison/i);
