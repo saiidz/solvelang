@@ -152,7 +152,10 @@ the protected plan-only removal failed validation before any stack update.
 ## Validation source
 
 The browser schemas in `site/app/studio/core/{types,schema,workspace-schema}.ts`
-are canonical. The API ships generated JavaScript from those exact sources.
-After changing a schema, run `node services/api-access/scripts/generate-studio-schema.mjs`
-with the site dependencies installed. API CI checks source fingerprints and rejects
-stale generated validators. Both runtimes use Zod 4.4.3 for this contract.
+are canonical. The API ships generated JavaScript from those exact sources; the
+`api-access` service (`services/api-access/`) now lives in the private
+`saiidz/solvelang-platform` repository. After changing a schema, run
+`node services/api-access/scripts/generate-studio-schema.mjs` in the private
+`saiidz/solvelang-platform` repository with the site dependencies installed. API
+CI checks source fingerprints and rejects stale generated validators. Both
+runtimes use Zod 4.4.3 for this contract.
