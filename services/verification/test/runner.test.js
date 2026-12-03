@@ -3,12 +3,16 @@
 // the superseded-head path, and the operational-error path (check
 // concludes failure, audit records "error").
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import fs, { existsSync } from "node:fs";
 import { writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 
 import { createVerificationRunner } from "../src/runner.js";
+
+const WORK_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "verification-qa-runs-"));
+after(() => fs.rmSync(WORK_ROOT, { recursive: true, force: true }));
 
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
@@ -90,7 +94,7 @@ function makeHarness(overrides = {}) {
       calls.audits.push(body);
       return { ok: true, decision: { id: "dec_1" } };
     },
-    workRoot: "/tmp/verification-qa-runs",
+    workRoot: WORK_ROOT,
     settleTimeoutMs: 1000,
     settlePollMs: 1,
     sleep: async () => {},
@@ -124,7 +128,7 @@ test("report-only clean run: check succeeds, comment posted, audit written", asy
   assert.equal(calls.audits[0].conclusion, "success");
   assert.equal(calls.audits[0].checkRunId, 4242);
   assert.deepEqual(calls.audits[0].grading, { verified: 4, failed: 0, unverified: 1 });
-  assert.equal(existsSync("/tmp/verification-qa-runs/octo-demo-7-aaaaaaaaaaaa"), false);
+  assert.equal(existsSync(path.join(WORK_ROOT, "octo-demo-7-aaaaaaaaaaaa")), false);
 });
 
 test("enforce + policy failure: the check concludes failure (U2)", async () => {
@@ -230,7 +234,7 @@ test("operational failure after check creation completes the check as failure", 
       harness2.calls.audits.push(body);
       return { ok: true };
     },
-    workRoot: "/tmp/verification-qa-runs",
+    workRoot: WORK_ROOT,
     settleTimeoutMs: 10,
     settlePollMs: 1,
     sleep: async () => {},
