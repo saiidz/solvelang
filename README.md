@@ -380,7 +380,7 @@ These surfaces provide bounded read-only static/system evidence, graph explanati
 
 ### 6. Account/API/Admin foundation
 
-`services/api-access/` and related infrastructure contain API-key, customer-account, authentication, Admin, billing-readiness and priority-readiness paths. Separately verified production evidence records API access, customer password accounts, private Admin and TOTP infrastructure as live. API subscription billing is live, and Runner Minutes purchasing is live on the account pages. Paid priority/provider execution and general managed workflow execution remain off/not established live.
+The `api-access` service (`services/api-access/`, which now lives in the private `saiidz/solvelang-platform` repository) and related infrastructure contain API-key, customer-account, authentication, Admin, billing-readiness and priority-readiness paths. Separately verified production evidence records API access, customer password accounts, private Admin and TOTP infrastructure as live. API subscription billing is live, and Runner Minutes purchasing is live on the account pages. Paid priority/provider execution and general managed workflow execution remain off/not established live.
 
 ### 7. Connected support
 
@@ -457,6 +457,8 @@ npm run test:packed
 ```
 
 ### API/account services
+
+The `api-access` service (`services/api-access/`) now lives in the private `saiidz/solvelang-platform` repository. From a checkout of that repository:
 
 ```bash
 cd services/api-access

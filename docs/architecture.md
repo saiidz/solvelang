@@ -84,7 +84,7 @@ A presentation page does not by itself prove a backend integration is live.
 
 **Experimental / test-mode.**
 
-`services/api-access/` contains AWS SAM infrastructure and Node services for API access, customer accounts, keys, usage/metering, and Stripe-linked subscription behavior.
+The `api-access` service (`services/api-access/`), which now lives in the private `saiidz/solvelang-platform` repository, contains AWS SAM infrastructure and Node services for API access, customer accounts, keys, usage/metering, and Stripe-linked subscription behavior.
 
 This layer should not be described as a production managed workflow runtime.
 
