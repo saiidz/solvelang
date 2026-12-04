@@ -56,7 +56,7 @@ export function traversalProgress(rectTop: number, rectHeight: number, viewportH
 }
 
 export interface Warmth {
-  /** Opacity between the resting 0.35 and the arrived 1. */
+  /** Opacity between the resting 0.75 and the arrived 1. The resting floor keeps step and chip text readable before the scroll-warming reaches it. */
   opacity: number;
   /** True once this part's quarter of the progress is complete. */
   arrived: boolean;
@@ -66,7 +66,7 @@ export interface Warmth {
  *  warms across its own quarter of the overall progress. */
 export function warmth(progress: number, index: number, parts: number = CONTEXT_PARTS): Warmth {
   const local = clamp01(progress * parts - index);
-  return { opacity: 0.35 + 0.65 * local, arrived: local >= 1 };
+  return { opacity: 0.75 + 0.25 * local, arrived: local >= 1 };
 }
 
 /** Sweep-fallback test for one reveal target. */
