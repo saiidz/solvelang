@@ -550,7 +550,7 @@ test("verify-claude-code-changes page carries the agent-PR verification story (c
   assert.match(page, /Can it tell agent PRs from human PRs\?/);
   assert.match(page, /It verifies every PR the same way; the receipt records the run regardless of author\./);
   assert.match(page, /utm_campaign=verify-claude-code-changes/);
-  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
 });
 
@@ -563,7 +563,7 @@ test("verify-cursor-generated-code page carries the generated-code verification 
   assert.match(page, /What if the evidence can\u2019t settle a finding\?/);
   assert.match(page, /in the public backtest that share was 19\.7%, published rather than hidden/);
   assert.match(page, /utm_campaign=verify-cursor-generated-code/);
-  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
 });
 
