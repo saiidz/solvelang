@@ -156,9 +156,11 @@ export function SiteHeader() {
                 </>
               )}
               <Link href="/" onClick={closeMenus} className={linkClass("/", true)} aria-current={normalizePath(pathname) === "/" ? "page" : undefined}>Home</Link>
-              {primaryLinks.map(({ label: linkLabel, href }) => (
-                <Link key={href} href={href} onClick={closeMenus} aria-current={isCurrentLink(pathname, href) ? "page" : undefined} className={linkClass(href, true)}>{linkLabel}</Link>
-              ))}
+              <div className="xl:hidden">
+                {primaryLinks.map(({ label: linkLabel, href }) => (
+                  <Link key={href} href={href} onClick={closeMenus} aria-current={isCurrentLink(pathname, href) ? "page" : undefined} className={linkClass(href, true)}>{linkLabel}</Link>
+                ))}
+              </div>
               <hr className="my-2 border-chrome-line" />
               {toolLinks.map(({ label: linkLabel, href }) => (
                 <Link key={href} href={href} onClick={closeMenus} aria-current={isCurrentLink(pathname, href) ? "page" : undefined} className={linkClass(href, true)}>{linkLabel}</Link>
