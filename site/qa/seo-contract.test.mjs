@@ -85,6 +85,20 @@ test("robots policy allows search crawlers without exposing private paths", () =
   assert.match(robots, /https:\/\/www\.solve-lang\.com\/sitemap\.xml/);
 });
 
+test("legal/admin pages stay out of search: withdraw, refunds and cookie-policy are noindex", () => {
+  // Owner GSC read, Dec 4, 2026: legal/admin pages were eating ~30% of the
+  // site's search impressions. These three carry robots noindex (follow
+  // stays on so crawlers still reach the linked legal pages) and
+  // cookie-policy is out of the sitemap (withdraw/refunds already were).
+  for (const file of ["(english)/cookie-policy/page.tsx", "(english)/refunds/page.tsx", "(english)/withdraw/page.tsx", "ro/withdraw/page.tsx"]) {
+    const source = read(`app/${file}`);
+    assert.match(source, /"?robots"?\s*:\s*\{\s*"?index"?\s*:\s*false/);
+  }
+  assert.match(routes, /segment: "cookie-policy"[^\n]+sitemap: false/);
+  assert.match(routes, /segment: "withdraw"[^\n]+sitemap: false/);
+  assert.match(routes, /segment: "refunds"[^\n]+sitemap: false/);
+});
+
 test("sitemap route registry includes high-value public proof and excludes private or test-mode utilities", () => {
   assert.match(routes, /segment: "status"[^\n]+sitemap: true/);
   assert.match(routes, /segment: "demo\/support-triage"[^\n]+sitemap: true/);
