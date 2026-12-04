@@ -87,15 +87,18 @@ try {
         assert.ok(await evaluate(`document.body.textContent.includes('Current public status') && Array.from(document.querySelectorAll('a[href="/status/"]')).some(a => a.textContent.includes('View system status'))`), "homepage uses canonical status summary");
         assert.ok(await evaluate(`!document.body.textContent.includes('Operational — recent observation')`), "blocked health fetch cannot become green");
         assert.ok(await evaluate(`document.documentElement.scrollWidth <= innerWidth + 1`), `homepage fits ${width}px`);
-        assert.equal(await evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience`), "studio");
+        assert.equal(await evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience`), "runners");
         const homepageScreenshot = await command("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
         writeFileSync(join(output, `homepage-${width}.png`), Buffer.from(homepageScreenshot.data, "base64"));
         await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[1].click()`);
-        await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'repository'`), "Repository experience did not open");
-        assert.equal(await evaluate(`document.querySelector('[data-home-experience] a')?.getAttribute('href')`), "/repository-audit/");
+        await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'verification'`), "Verification experience did not open");
+        assert.equal(await evaluate(`document.querySelector('[data-home-experience] a')?.getAttribute('href')`), "/verification/backtest/");
         await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[2].click()`);
-        await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'preview'`), "Browser preview experience did not open");
-        assert.equal(await evaluate(`document.querySelector('[data-home-experience] a')?.getAttribute('href')`), "/run/");
+        await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'governance'`), "Governance experience did not open");
+        assert.equal(await evaluate(`document.querySelector('[data-home-experience] a')?.getAttribute('href')`), "/process-solution/");
+        await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[3].click()`);
+        await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'studio'`), "Studio experience did not open");
+        assert.equal(await evaluate(`document.querySelector('[data-home-experience] a')?.getAttribute('href')`), "/studio/");
         if (width !== 320) {
           for (const section of ["studio", "solve-context", "evidence", "quickstart"]) {
             await evaluate(`document.getElementById(${JSON.stringify(section)}).scrollIntoView({ behavior: 'instant' })`);
