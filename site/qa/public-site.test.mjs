@@ -73,12 +73,18 @@ test("header has exactly one menu, labelled Menu at every breakpoint, carrying t
   assert.equal((header.match(/data-site-menu="true"/g) || []).length, 1);
   assert.doesNotMatch(header, /SiteAccountMenu/);
   assert.equal(existsSync(new URL("../app/components/SiteAccountMenu.tsx", import.meta.url)), false);
-  // The one menu is labelled "Menu" at every width: no xl "More" variant
-  // and no breakpoint-swapped menu content remain.
+  // The one menu is labelled "Menu" at every width: no xl "More" variant.
+  // (The menu's primary-links block is breakpoint-scoped per the owner
+  // decision recorded below; nothing else in the menu is.)
   assert.match(header, />\s*Menu<span/);
   assert.doesNotMatch(header, />More</);
-  assert.doesNotMatch(header, /xl:hidden/);
   assert.doesNotMatch(header, /hidden xl:inline/);
+  // Owner decision 2026-12-04: on desktop the bar already shows the six
+  // primary links, so the menu must not repeat them there (the "double");
+  // below xl the menu is the only nav and keeps them. Exactly one
+  // xl:hidden is allowed in the header: the menu's primary-links wrapper.
+  assert.equal((header.match(/xl:hidden/g) || []).length, 1);
+  assert.match(header, /<div className="xl:hidden">\s*\{primaryLinks\.map/);
   // Signed-in items appear in order: the signed-in header line, the four
   // account destinations, the site/tool links, and Sign out last.
   const signedInAt = header.indexOf("Signed in as");
