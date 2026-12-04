@@ -69,14 +69,14 @@ export function InteractiveHero() {
       <div className={styles.heroGlow} aria-hidden="true" />
       <div className="relative mx-auto grid max-w-[1440px] gap-6 px-5 pb-20 pt-12 sm:gap-12 sm:px-8 sm:pt-24 lg:min-h-[770px] lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:gap-10 lg:px-10 lg:pb-28 lg:pt-28">
         <div className="max-w-[670px]">
-          <p className={styles.eyebrow} data-hero-line="" style={{ "--i": 0 } as React.CSSProperties}><span className={styles.eyebrowLine} /> WORKFLOW INTELLIGENCE · EVIDENCE FIRST</p>
-          <h1 id="homepage-title" className="mt-5 text-balance text-[clamp(2.65rem,5.6vw,6.5rem)] font-semibold leading-[0.99] tracking-[-0.07em] text-ink sm:mt-7" data-hero-line="" style={{ "--i": 1 } as React.CSSProperties}>See exactly what Solve can do <span className={styles.heroAccent}>— and exactly what it won&apos;t pretend to do.</span></h1>
-          <p className="mt-6 max-w-xl text-lg leading-8 text-[#b9c8db] sm:mt-8 sm:text-xl" data-hero-line="" style={{ "--i": 2 } as React.CSSProperties}>Open a workflow, explore a repository analysis, or try a guided example. Watch Solve work — right now, in your browser.</p>
+          <p className={styles.eyebrow} data-hero-line="" style={{ "--i": 0 } as React.CSSProperties}><span className={styles.eyebrowLine} /> RUNNERS · VERIFICATION · MERGE GOVERNANCE</p>
+          <h1 id="homepage-title" className="mt-5 text-balance text-[clamp(2.65rem,5.6vw,6.5rem)] font-semibold leading-[0.99] tracking-[-0.07em] text-ink sm:mt-7" data-hero-line="" style={{ "--i": 1 } as React.CSSProperties}>CI minutes billed by the second. <span className={styles.heroAccent}>PRs verified against the real tree.</span></h1>
+          <p className="mt-6 max-w-xl text-lg leading-8 text-[#b9c8db] sm:mt-8 sm:text-xl" data-hero-line="" style={{ "--i": 2 } as React.CSSProperties}>GitHub rounds every job up to the full minute — that round-up tax is in every CI bill. SolveLang meters runner minutes per second, and verifies AI-written PRs against the combined tree they land as, with the proof posted on the PR.</p>
           <div className="mt-6 flex flex-wrap items-center gap-4 sm:mt-9" data-hero-line="" style={{ "--i": 3 } as React.CSSProperties}>
-            <Link href="/run/" className={styles.primaryButton}>Try Solve <span aria-hidden="true">↗</span></Link>
-            <Link href="/demo/support-triage/" className={styles.textLink}>Try the guided example <span aria-hidden="true">↗</span></Link>
+            <Link href="/services/" className={styles.primaryButton}>Claim 300 Free Runner Minutes <span aria-hidden="true">↗</span></Link>
+            <Link href="/verification/backtest/" className={styles.textLink}>Backtest Your Repo Free <span aria-hidden="true">↗</span></Link>
           </div>
-          <div className={styles.heroBoundary} data-hero-line="" style={{ "--i": 4 } as React.CSSProperties}><span className={styles.statusDot} /> Browser-safe preview · explicit host boundary · no production execution</div>
+          <div className={styles.heroBoundary} data-hero-line="" style={{ "--i": 4 } as React.CSSProperties}><span className={styles.statusDot} /> 13 real PRs graded · 117 findings · 19.7% unverified, published · 0 false “verified” labels</div>
         </div>
         <div className={styles.heroInteractive} data-hero-panel="">
           <div className={styles.experienceHeader}><span>CHOOSE AN EXPERIENCE</span><span>0{active + 1} / 03</span></div>
