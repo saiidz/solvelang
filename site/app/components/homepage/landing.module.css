@@ -137,8 +137,9 @@
 .studioButton { display: inline-flex; align-items: center; gap: 2rem; margin-top: 3rem; padding: .95rem 1.3rem; border: 1px solid var(--line-strong); border-radius: .4rem; color: var(--ink); font-weight: 700; transition: background .2s; }
 .studioButton:hover { background: var(--panel-alt); }
 .contextStatement { display: flex; align-items: center; flex-wrap: wrap; gap: .65rem; align-self: center; padding: 2rem; border: 1px solid var(--line); border-radius: .7rem; background: var(--panel); box-shadow: 0 22px 55px rgba(10, 40, 70, .08); }
-.contextStatement span { padding: .75rem .85rem; border: 1px solid var(--line-strong); background: var(--panel-alt); color: var(--accent); font-family: var(--font-geist-mono), monospace; font-size: .63rem; font-weight: 700; }
-.contextStatement span:nth-of-type(2), .contextStatement span:nth-of-type(3) { border-color: var(--accent); background: var(--accent-soft); }
+.contextStatement [data-sc-chip] { padding: .75rem .85rem; border: 1px solid var(--line-strong); background: var(--panel-alt); color: var(--accent); font-family: var(--font-geist-mono), monospace; font-size: .63rem; font-weight: 700; }
+.flowUnit { display: inline-flex; align-items: center; gap: .65rem; }
+.contextStatement [data-sc-chip="1"], .contextStatement [data-sc-chip="2"] { border-color: var(--accent); background: var(--accent-soft); }
 .contextStatement i { color: var(--muted); font-style: normal; }
 .contextStages { display: grid; grid-template-columns: repeat(4, minmax(0, 1fr)); margin-top: 4rem; border-top: 1px solid var(--line); }
 .contextStages div { padding: 1.5rem 1.3rem 0 0; border-right: 1px solid var(--line); }

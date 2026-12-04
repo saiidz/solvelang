@@ -815,11 +815,11 @@ test("homepage animation math: pin and traversal progress clamp to the frame", (
 });
 
 test("homepage animation math: context stages warm continuously in quarters", () => {
-  assert.deepEqual(warmth(0, 0), { opacity: 0.35, arrived: false });
+  assert.deepEqual(warmth(0, 0), { opacity: 0.75, arrived: false });
   assert.equal(warmth(0.25, 0).arrived, true);
-  assert.equal(warmth(0.25, 1).opacity, 0.35);
+  assert.equal(warmth(0.25, 1).opacity, 0.75);
   assert.ok(Math.abs(warmth(0.5, 1).opacity - 1) < 1e-9);
-  assert.equal(warmth(0.5, 2).opacity, 0.35);
+  assert.equal(warmth(0.5, 2).opacity, 0.75);
   assert.equal(warmth(1, 3).arrived, true);
   for (let i = 0; i < 4; i += 1) assert.equal(warmth(1, i).opacity, 1);
 });
