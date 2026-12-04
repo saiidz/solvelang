@@ -61,6 +61,15 @@
 .reportPath { display: flex; flex-wrap: wrap; align-items: center; gap: .7rem; margin: .7rem 1.3rem 1.1rem; color: #dbeaff; font-family: var(--font-geist-mono), monospace; font-size: .62rem; }
 .reportPath span:not(:nth-child(2)) { padding: .55rem .7rem; border: 1px solid #365878; background: #183755; }
 .reportPath em { color: #80a3c7; font-size: .5rem; font-style: normal; text-transform: uppercase; }
+.panelRows { display: flex; flex-direction: column; gap: .4rem; padding: .2rem 1.3rem 1.1rem; }
+.panelRow { display: flex; flex-wrap: wrap; align-items: center; gap: .45rem .7rem; padding: .55rem .7rem; border: 1px solid #284661; background: #102944; color: #dbeaff; font-family: var(--font-geist-mono), monospace; font-size: .6rem; }
+.panelRow strong { color: #fff; }
+.panelRight { margin-left: auto; color: #86a5c3; font-size: .55rem; }
+.panelTotal { border-color: #3d7a5c; background: #123528; }
+.chipOk, .chipHold, .chipMute { flex: 0 0 auto; padding: .2rem .5rem; border-radius: 999px; font-size: .5rem; font-weight: 700; letter-spacing: .06em; text-transform: uppercase; }
+.chipOk { background: #14532d; color: #86efac; }
+.chipHold { background: #573d08; color: #fcd34d; }
+.chipMute { background: #26313d; color: #9aa7b4; }
 .previewFile { display: flex; align-items: center; gap: .5rem; padding: .8rem 1rem; border-bottom: 1px solid #25405c; color: #dbe8f7; font-family: var(--font-geist-mono), monospace; font-size: .6rem; }
 .previewFile span:last-child { margin-left: auto; color: #7697ba; font-size: .48rem; }
 .previewFileDot { width: .38rem; height: .38rem; border-radius: 50%; background: #84c9aa; }
