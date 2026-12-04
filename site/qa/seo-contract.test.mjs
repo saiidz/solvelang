@@ -212,7 +212,7 @@ test("llms job protection section states the guarantees and links the page", () 
 test("llms.txt follows the llmstxt.org structure", () => {
   // H1 first, then a blockquote summary (the two elements the previous
   // free-prose file lacked when PageSpeed flagged it, Nov 15 2026).
-  assert.match(llms, /^# SolveLang\n\n> SolveLang is a readable, explainable workflow language/);
+  assert.match(llms, /^# SolveLang\n\n> SolveLang provides per-second GitHub Actions runner minutes/);
   // Resource entries are markdown links with a one-line description,
   // never bare URLs after a colon.
   assert.match(llms, /^- \[Website\]\(https:\/\/www\.solve-lang\.com\/\): /m);

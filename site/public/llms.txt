@@ -1,8 +1,10 @@
 # SolveLang
 
-> SolveLang is a readable, explainable workflow language designed for AI-assisted business processes.
+> SolveLang provides per-second GitHub Actions runner minutes, AI PR verification, and merge governance for GitHub teams, built on its own readable workflow language and evidence-first tooling.
 
-SolveLang is an open-source language and workflow intelligence product. The Rust CLI is the canonical runtime for supported `.solve` workflows. Workflow Intelligence Studio provides local-first deterministic analysis. The browser preview uses a pinned WebAssembly safe-core build with host side effects denied, not the full hosted runtime.
+SolveLang's commercial products, all live and priced on https://www.solve-lang.com/pricing/: Runner Minutes — prepaid GitHub Actions runner minutes on fresh Linux machines, metered per second (Standard $0.004/min: 5,000 for $20, 25,000 for $100, 100,000 for $400; 300 free Standard minutes on first GitHub connect). AI PR Verification — graded verification of pull requests against the combined tree, proof posted on the PR (free for public repositories; private repositories: a $900 one-time engagement covering up to 200 PR checks, then Starter $100/mo, Team $200/mo, Scale $400/mo). Merge Governance (Process Solution) — governed merge automation with binding rules and kill switches (Regular $20 per developer/mo, Plus $50 per developer/mo, self-serve signup). Team Context (Solve Context) — a shared, versioned context index for a team's repositories ($8 per active seat/mo).
+
+The foundation layer is a readable, explainable workflow language designed for AI-assisted business processes, shipped as an open-source language and workflow intelligence product. The Rust CLI is the canonical runtime for supported `.solve` workflows. Workflow Intelligence Studio provides local-first deterministic analysis. The browser preview uses a pinned WebAssembly safe-core build with host side effects denied, not the full hosted runtime.
 
 SolveLang also fixes code. The Repo Fix Audit is a $399 one-time audit of one JavaScript/TypeScript repository: a graded report of every recipe finding, plus one fix pull request applying the four deterministic autofix classes — license headers, import organization, lint formatting, and error-message wording. Security, dependency, and code-review findings are reported, never auto-fixed. The published SolveLang MCP server is v0.5.0 with 32 tools.
 
@@ -10,7 +12,8 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 
 ## Canonical resources
 
-- [Website](https://www.solve-lang.com/): SolveLang home — the language, the tools, and what is live today
+- [Website](https://www.solve-lang.com/): SolveLang home — the products, the tools, and what is live today
+- [Pricing](https://www.solve-lang.com/pricing/): Every product line on one page — runner minutes, verification, merge governance, team context, API access, and services, with the verified public prices
 - [About and maturity](https://www.solve-lang.com/about/): What SolveLang is, its maturity, and its boundaries
 - [Resources](https://www.solve-lang.com/resources/): Public examples, documentation, and reference material
 - [Browser preview](https://www.solve-lang.com/run/): Run supported SolveLang behavior in the browser-safe core preview
