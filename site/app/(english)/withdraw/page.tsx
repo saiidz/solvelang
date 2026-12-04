@@ -7,6 +7,7 @@ export const metadata: Metadata = {
   title: "Withdrawal Request",
   description: "Submit a SolveLang Workflow Preflight withdrawal request for review.",
   alternates: alternatesForRoute("withdraw"),
+  robots: { index: false, follow: true },
 };
 
 export default function WithdrawPage() {

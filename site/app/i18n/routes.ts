@@ -9,7 +9,7 @@ export const publicRoutes = [
   { segment: "terms", classification: "localizable-public", sitemap: true },
   { segment: "refund-policy", classification: "localizable-public", sitemap: true },
   { segment: "privacy-policy", classification: "english-only-technical", sitemap: true },
-  { segment: "cookie-policy", classification: "english-only-technical", sitemap: true },
+  { segment: "cookie-policy", classification: "english-only-technical", sitemap: false },
   { segment: "data-processing", classification: "english-only-technical", sitemap: true },
   { segment: "subprocessors", classification: "english-only-technical", sitemap: true },
   { segment: "acceptable-use", classification: "english-only-technical", sitemap: true },
