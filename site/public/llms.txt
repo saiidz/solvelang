@@ -16,6 +16,7 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [Pricing](https://www.solve-lang.com/pricing/): Every product line on one page — runner minutes, verification, merge governance, team context, API access, and services, with the verified public prices
 - [About and maturity](https://www.solve-lang.com/about/): What SolveLang is, its maturity, and its boundaries
 - [Resources](https://www.solve-lang.com/resources/): Public examples, documentation, and reference material
+- [Blog](https://www.solve-lang.com/blog/): Straight answers to the questions developers actually ask about CI costs, flaky tests, runner economics, MCP setup, and reviewing AI-generated code
 - [Browser preview](https://www.solve-lang.com/run/): Run supported SolveLang behavior in the browser-safe core preview
 - [Workflow status](https://www.solve-lang.com/status/): Public status and component boundaries
 - [Workflow audit preview](https://www.solve-lang.com/audit/): Rule-based workflow audit preview

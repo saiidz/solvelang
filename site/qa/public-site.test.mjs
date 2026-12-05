@@ -2229,6 +2229,9 @@ test("blog: index, post template, RSS feed, and sitemap registration", () => {
     assert.match(routes, new RegExp(`segment: "blog/${slug}"[^\\n]+sitemap: true`), `post ${slug} is registered for the sitemap`);
   }
 
+  const nav = read("app/components/site-navigation.ts");
+  assert.ok(nav.includes({ label: Blog, href: /blog/ }), "primary navigation links the blog");
+
   const feed = read("app/(english)/blog/feed.xml/route.ts");
   assert.ok(feed.includes("application/rss+xml"), "RSS feed route serves the RSS content type");
 });

@@ -5,6 +5,7 @@ export const primaryLinks = [
   { label: "Solve Context (MCP)", href: "/mcp/" },
   { label: "Pricing", href: "/pricing/" },
   { label: "Docs", href: "/docs/" },
+  { label: "Blog", href: "/blog/" },
 ] as const;
 
 export const toolLinks = [
