@@ -169,7 +169,7 @@ export type LiveCenterRun = {
 };
 
 export type LiveCenterRunnerView = {
-  busy: { name: string; jobName: string; workflowName: string }[];
+  busy: { name: string; jobName: string; workflowName: string; startedAt: string }[];
   runningUnassigned: number;
   queuedJobs: { name: string; workflowName: string }[];
   busyCount: number;
@@ -180,6 +180,15 @@ export type LiveCenterFleetRunner = {
   name: string;
   status: "online" | "offline";
   busy: boolean;
+  // Job-proven state, derived in normalizeLiveCenterBoard from the
+  // board's own job map: GitHub's busy flag also reads busy for
+  // runners sitting between jobs, so the flag alone is never shown
+  // as "working". working is true exactly when an in-progress job
+  // names this runner; jobName/startedAt describe that job.
+  working: boolean;
+  jobName: string;
+  workflowName: string;
+  startedAt: string;
 };
 
 export type LiveCenterFleetView = {
@@ -724,6 +733,10 @@ function normalizeFleet(raw: unknown): LiveCenterFleetView {
         name: asText(r.name),
         status: r.status === "online" ? ("online" as const) : ("offline" as const),
         busy: r.busy === true,
+        working: false,
+        jobName: "",
+        workflowName: "",
+        startedAt: "",
       };
     })
     .filter((r) => r.name);
@@ -744,7 +757,7 @@ export function deriveRunnerView(runs: LiveCenterRun[]): LiveCenterRunnerView {
     for (const job of run.jobs) {
       if (job.rawStatus === "in_progress") {
         if (job.runnerName) {
-          busy.push({ name: job.runnerName, jobName: job.name, workflowName: run.workflowName });
+          busy.push({ name: job.runnerName, jobName: job.name, workflowName: run.workflowName, startedAt: job.startedAt });
         } else {
           runningUnassigned += 1;
         }
@@ -1199,6 +1212,31 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
   });
   const runners = deriveRunnerView(runs);
   const fleet = normalizeFleet(board.fleet);
+  // Fleet truth comes from the job map, not GitHub's busy flag: a
+  // fleet runner is working exactly when an in-progress job names
+  // it, and the fleet's working count is the job-proven busy count.
+  if (fleet.available) {
+    const busyByName = new Map(runners.busy.map((entry) => [entry.name, entry]));
+    for (const entry of fleet.runners) {
+      const held = busyByName.get(entry.name);
+      if (held) {
+        entry.working = true;
+        entry.jobName = held.jobName;
+        entry.workflowName = held.workflowName;
+        entry.startedAt = held.startedAt;
+      }
+    }
+    fleet.busy = runners.busyCount;
+    // One-table order: working first (longest-running at the top),
+    // then free machines by name, then offline by name.
+    const rank = (entry: (typeof fleet.runners)[number]) =>
+      entry.working ? 0 : entry.status === "online" ? 1 : 2;
+    fleet.runners.sort((a, b) => {
+      if (rank(a) !== rank(b)) return rank(a) - rank(b);
+      if (a.working && b.working) return a.startedAt.localeCompare(b.startedAt);
+      return a.name.localeCompare(b.name);
+    });
+  }
 
   const activity: LiveCenterActivityRow[] = [];
   for (const item of asArray(board.activity ?? board.runs)) {

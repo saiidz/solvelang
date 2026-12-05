@@ -593,19 +593,41 @@ test("the board page proves the session before fetching the board and handles th
 test("normalizeLiveCenterBoard maps an available fleet payload", () => {
   const view = normalizeLiveCenterBoard({
     fleet: {
-      available: true, total: 3, online: 2, busy: 1,
+      available: true, total: 4, online: 3, busy: 2,
       runners: [
         { name: "ORACLE-1", status: "online", busy: true },
         { name: "MAC-1", status: "online", busy: false },
+        { name: "WIN-9", status: "online", busy: true },
         { name: "OLD-1", status: "offline", busy: false },
       ],
     },
+    runs: [
+      {
+        workflowName: "Hosted CI",
+        status: "in_progress",
+        jobs: [
+          { name: "shard 1", status: "in_progress", runnerName: "ORACLE-1", startedAt: "2026-09-27T11:15:00Z" },
+          { name: "shard 2", status: "queued", runnerName: "", startedAt: "" },
+        ],
+      },
+    ],
   });
   assert.equal(view.fleet.available, true);
-  assert.equal(view.fleet.total, 3);
-  assert.equal(view.fleet.online, 2);
+  assert.equal(view.fleet.total, 4);
+  assert.equal(view.fleet.online, 3);
+  // The working count is job-proven (one in-progress job names a
+  // runner), never the payload's busy-flag count of 2.
   assert.equal(view.fleet.busy, 1);
-  assert.deepEqual(view.fleet.runners.map((r) => r.name), ["ORACLE-1", "MAC-1", "OLD-1"]);
+  assert.deepEqual(view.fleet.runners.map((r) => r.name), ["ORACLE-1", "MAC-1", "WIN-9", "OLD-1"]);
+  const byName = new Map(view.fleet.runners.map((r) => [r.name, r]));
+  // A job names ORACLE-1: working, with the job and its start time.
+  assert.equal(byName.get("ORACLE-1")?.working, true);
+  assert.equal(byName.get("ORACLE-1")?.jobName, "shard 1");
+  assert.equal(byName.get("ORACLE-1")?.startedAt, "2026-09-27T11:15:00Z");
+  // WIN-9 is flagged busy by GitHub but holds no job: not working.
+  assert.equal(byName.get("WIN-9")?.working, false);
+  assert.equal(byName.get("MAC-1")?.working, false);
+  assert.equal(byName.get("OLD-1")?.working, false);
 });
 
 test("normalizeLiveCenterBoard keeps the fleet unavailable without the block", () => {

@@ -166,19 +166,85 @@ export function LiveCenterRuns({ board }: { board: LiveCenterBoardView }) {
   );
 }
 
+// Elapsed time on a job, in the board's plain style: "under a
+// minute", "42 min", "1 h 05 min". An unparseable start yields "".
+function formatElapsed(startedAt: string): string {
+  const start = Date.parse(startedAt);
+  if (!Number.isFinite(start)) return "";
+  const minutes = Math.max(0, Math.floor((Date.now() - start) / 60000));
+  if (minutes < 1) return "under a minute";
+  if (minutes < 60) return `${minutes} min`;
+  const hours = Math.floor(minutes / 60);
+  const rest = minutes % 60;
+  return rest === 0 ? `${hours} h` : `${hours} h ${String(rest).padStart(2, "0")} min`;
+}
+
+const RUNNERS_PER_PAGE = 60;
+// Owner-ruled Dec 5, 2026: the waiting section shows at most 30
+// shards; anything beyond that is counted in one line under it.
+const WAITING_SHARDS_SHOWN = 30;
+
+function usePager(total: number) {
+  const [page, setPage] = useState(1);
+  const pages = Math.max(1, Math.ceil(total / RUNNERS_PER_PAGE));
+  const current = Math.min(page, pages);
+  return {
+    current,
+    pages,
+    start: (current - 1) * RUNNERS_PER_PAGE,
+    setPage,
+  };
+}
+
+function LcPager({
+  pager,
+  total,
+  unit,
+}: {
+  pager: ReturnType<typeof usePager>;
+  total: number;
+  unit: string;
+}) {
+  if (pager.pages <= 1) return null;
+  const from = pager.start + 1;
+  const to = Math.min(total, pager.start + RUNNERS_PER_PAGE);
+  const button =
+    "inline-block rounded-full border border-line bg-panel px-3 py-1 text-sm text-body transition hover:bg-panel-alt disabled:opacity-40";
+  return (
+    <div className="mt-3 flex flex-wrap items-center gap-2">
+      <button type="button" className={button} disabled={pager.current <= 1} onClick={() => pager.setPage(pager.current - 1)}>
+        ← Previous
+      </button>
+      <span className="text-sm text-muted">
+        Page {pager.current} of {pager.pages} · showing {from}–{to} of {total} {unit}
+      </span>
+      <button type="button" className={button} disabled={pager.current >= pager.pages} onClick={() => pager.setPage(pager.current + 1)}>
+        Next →
+      </button>
+    </div>
+  );
+}
+
 export function LiveCenterRunners({ board }: { board: LiveCenterBoardView }) {
   const { runners } = board;
-  const runningJobs = useMemo(() => {
-    const rows: { name: string; workflowName: string; runnerName: string }[] = [];
-    for (const run of board.runs) {
-      for (const job of run.jobs) {
-        if (job.rawStatus === "in_progress") {
-          rows.push({ name: job.name, workflowName: run.workflowName, runnerName: job.runnerName });
-        }
-      }
-    }
-    return rows;
-  }, [board.runs]);
+  const allRows: {
+    name: string;
+    status: "online" | "offline";
+    working: boolean;
+    jobName: string;
+    workflowName: string;
+    startedAt: string;
+  }[] = board.fleet.available
+    ? board.fleet.runners
+    : runners.busy.map((entry) => ({
+        name: entry.name,
+        status: "online" as const,
+        working: true,
+        jobName: entry.jobName,
+        workflowName: entry.workflowName,
+        startedAt: entry.startedAt,
+      }));
+  const tablePager = usePager(allRows.length);
 
   return (
     <section aria-label="Runners" className="space-y-4">
@@ -191,41 +257,56 @@ export function LiveCenterRunners({ board }: { board: LiveCenterBoardView }) {
       </p>
 
       <div className={LC_PANEL}>
-        <h3 className="font-semibold text-ink">Working now</h3>
-        {runners.busy.length === 0 && runningJobs.length === 0 ? (
+        <h3 className="font-semibold text-ink">All runners</h3>
+        {board.fleet.available ? (
+          <p className="mt-1 max-w-3xl text-sm text-muted">
+            <strong className="text-body">
+              {board.fleet.total} registered · {board.fleet.online} online · {board.fleet.busy} working now
+            </strong>{" "}
+            — every machine GitHub holds for this repository, in one table: what each working
+            runner is doing and how long it has been on it, which machines are free, and which
+            are offline. Working is proven by the jobs themselves, never by GitHub&rsquo;s busy
+            flag.
+          </p>
+        ) : (
+          <p className="mt-1 max-w-3xl text-sm text-muted">
+            The runners the current jobs prove are working. When a check starts, the runner
+            doing the work appears here with the job it is on.
+          </p>
+        )}
+        {allRows.length === 0 ? (
           <p className="mt-2 text-sm text-muted">
-            No job is running at this moment, so no runner is reporting as busy. When a check
-            starts, the runner doing the work appears here with the job it is on.
+            No job is running at this moment, so no runner is reporting as busy.
           </p>
         ) : (
           <ul className="mt-2 divide-y divide-line">
-            {runners.busy.map((entry) => (
-              <li key={`${entry.name}-${entry.jobName}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-                <span aria-hidden="true" className="inline-block h-2 w-2 shrink-0 rounded-full bg-success" />
+            {allRows.slice(tablePager.start, tablePager.start + RUNNERS_PER_PAGE).map((entry) => (
+              <li key={entry.name} className="lc-enter flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
+                <span
+                  aria-hidden="true"
+                  className={`inline-block h-2 w-2 shrink-0 rounded-full ${entry.working ? "lc-pulse-dot bg-success" : entry.status === "online" ? "bg-accent" : "bg-muted"}`}
+                />
                 <span className="font-mono text-sm font-semibold text-ink">{entry.name}</span>
                 <span className="text-sm text-muted">
-                  working now — {entry.jobName} ({entry.workflowName})
+                  {entry.working
+                    ? `working now — ${entry.jobName} (${entry.workflowName})${formatElapsed(entry.startedAt) ? ` · ${formatElapsed(entry.startedAt)}` : ""}`
+                    : entry.status === "online"
+                      ? "online — free"
+                      : "offline"}
                 </span>
               </li>
             ))}
           </ul>
         )}
-
-        {runningJobs.length > 0 ? (
-          <>
-            <h3 className="mt-5 font-semibold text-ink">Jobs running</h3>
-            <ul className="mt-2 divide-y divide-line">
-              {runningJobs.map((job, index) => (
-                <li key={`${job.name}-${index}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-                  <span aria-hidden="true" className="lc-spin inline-block text-warning">◐</span>
-                  <span className="min-w-0 break-words text-sm font-medium text-body">{job.name}</span>
-                  <span className="inline-block rounded-full border border-line bg-panel px-2 py-0.5 text-[11px] text-body">
-                    Running{job.runnerName ? ` · ${job.runnerName}` : " · runner not reported yet"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
+        <LcPager pager={tablePager} total={allRows.length} unit="runners" />
+        {!board.fleet.available ? (
+          <p className="mt-3 max-w-3xl text-sm text-muted">
+            Seeing every machine in your fleet — including the ones sitting idle right now — needs
+            one more GitHub permission: <strong className="text-body">Repository Administration, read-only</strong>.
+            Until it is granted, this page can only show the runners GitHub reports on current jobs.
+            No runner is being hidden from you by SolveLang; GitHub simply does not report idle
+            machines without that permission.
+          </p>
         ) : null}
 
         <h3 className="mt-5 font-semibold text-ink">Waiting for a runner</h3>
@@ -235,7 +316,7 @@ export function LiveCenterRunners({ board }: { board: LiveCenterBoardView }) {
           </p>
         ) : (
           <ul className="mt-2 divide-y divide-line">
-            {runners.queuedJobs.map((job, index) => (
+            {runners.queuedJobs.slice(0, WAITING_SHARDS_SHOWN).map((job, index) => (
               <li key={`${job.name}-${index}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
                 <span aria-hidden="true" className="text-muted">○</span>
                 <span className="min-w-0 break-words text-sm font-medium text-body">{job.name}</span>
@@ -247,42 +328,11 @@ export function LiveCenterRunners({ board }: { board: LiveCenterBoardView }) {
             ))}
           </ul>
         )}
-      </div>
-
-      <div className={board.fleet.available ? LC_PANEL : "rounded-2xl border border-dashed border-line bg-panel p-4 sm:p-5"}>
-        <h3 className="font-semibold text-ink">Your full runner fleet</h3>
-        {board.fleet.available ? (
-          <>
-            <p className="mt-1 max-w-3xl text-sm text-muted">
-              <strong className="text-body">
-                {board.fleet.total} registered · {board.fleet.online} online · {board.fleet.busy} working now
-              </strong>{" "}
-              — every machine GitHub holds for this repository, including the ones sitting idle.
-            </p>
-            <ul className="mt-2 divide-y divide-line">
-              {board.fleet.runners.map((entry) => (
-                <li key={entry.name} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
-                  <span
-                    aria-hidden="true"
-                    className={`inline-block h-2 w-2 shrink-0 rounded-full ${entry.busy ? "bg-success" : entry.status === "online" ? "bg-accent" : "bg-muted"}`}
-                  />
-                  <span className="font-mono text-sm font-semibold text-ink">{entry.name}</span>
-                  <span className="text-sm text-muted">
-                    {entry.busy ? "working now" : entry.status === "online" ? "online — free" : "offline"}
-                  </span>
-                </li>
-              ))}
-            </ul>
-          </>
-        ) : (
-          <p className="mt-1 max-w-3xl text-sm text-muted">
-            Seeing every machine in your fleet — including the ones sitting idle right now — needs
-            one more GitHub permission: <strong className="text-body">Repository Administration, read-only</strong>.
-            Until it is granted, this page can only show the runners GitHub reports on current jobs,
-            which is everything above. No runner is being hidden from you by SolveLang; GitHub
-            simply does not report idle machines without that permission.
+        {runners.queuedJobs.length > WAITING_SHARDS_SHOWN ? (
+          <p className="mt-2 text-sm text-muted">
+            …and {runners.queuedJobs.length - WAITING_SHARDS_SHOWN} more shards waiting.
           </p>
-        )}
+        ) : null}
       </div>
     </section>
   );
