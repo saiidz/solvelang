@@ -36,6 +36,18 @@ const SNAPSHOT = {
     { type: "blocked", pr: 102, waitingOn: "Failing checks: Hosted CI - required gate" },
     { type: "blocked", pr: 102, waitingOn: "Merge conflicts with the base branch — waiting on the author to resolve them" },
   ],
+  // One in-progress job naming the busy runner: since Dec 5, 2026
+  // the fleet's working count is proven by the job map, so the
+  // fixture carries the job that proves SOLVELANG-ORACLE-CI-1 busy.
+  activity: [
+    {
+      workflowName: "Hosted CI",
+      status: "in_progress",
+      jobs: [
+        { name: "shard 1", status: "in_progress", runnerName: "SOLVELANG-ORACLE-CI-1", startedAt: "2026-11-10T03:40:00Z" },
+      ],
+    },
+  ],
   fleet: {
     available: true,
     total: 3,

@@ -685,11 +685,17 @@ test("live center overview carries the queue panel with per-PR progress rows", (
   assert.match(board, /showPosition \/>/);
 });
 
-test("the runners view renders the registered fleet when the payload carries it", () => {
+test("the runners view renders every runner in one table when the payload carries the fleet", () => {
   const runs = read("app/account/live-center/LiveCenterRuns.tsx");
-  assert.match(runs, /Your full runner fleet/);
+  // Owner-ruled Dec 5, 2026: one table for all runners (working,
+  // free, offline), 60 rows per page, and the waiting section shows
+  // at most 30 shards.
+  assert.match(runs, /All runners/);
   assert.match(runs, /board\.fleet\.available/);
-  assert.match(runs, /board\.fleet\.runners\.map/);
+  assert.match(runs, /board\.fleet\.runners/);
+  assert.match(runs, /allRows\.slice\(tablePager\.start/);
+  assert.match(runs, /RUNNERS_PER_PAGE = 60/);
+  assert.match(runs, /WAITING_SHARDS_SHOWN = 30/);
   assert.match(runs, /Repository Administration, read-only/);
 });
 
