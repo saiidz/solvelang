@@ -6,6 +6,7 @@ export const metadata: Metadata = {
   title: "SolveLang Refund Policy",
   description: "SolveLang refund terms, eligibility, and consumer information live on the Refund Policy page.",
   alternates: { canonical: "https://www.solve-lang.com/refund-policy/" },
+  robots: { index: false, follow: true },
 };
 
 export default function RefundsPage() {

@@ -73,12 +73,18 @@ test("header has exactly one menu, labelled Menu at every breakpoint, carrying t
   assert.equal((header.match(/data-site-menu="true"/g) || []).length, 1);
   assert.doesNotMatch(header, /SiteAccountMenu/);
   assert.equal(existsSync(new URL("../app/components/SiteAccountMenu.tsx", import.meta.url)), false);
-  // The one menu is labelled "Menu" at every width: no xl "More" variant
-  // and no breakpoint-swapped menu content remain.
+  // The one menu is labelled "Menu" at every width: no xl "More" variant.
+  // (The menu's primary-links block is breakpoint-scoped per the owner
+  // decision recorded below; nothing else in the menu is.)
   assert.match(header, />\s*Menu<span/);
   assert.doesNotMatch(header, />More</);
-  assert.doesNotMatch(header, /xl:hidden/);
   assert.doesNotMatch(header, /hidden xl:inline/);
+  // Owner decision 2026-12-04: on desktop the bar already shows the six
+  // primary links, so the menu must not repeat them there (the "double");
+  // below xl the menu is the only nav and keeps them. Exactly one
+  // xl:hidden is allowed in the header: the menu's primary-links wrapper.
+  assert.equal((header.match(/xl:hidden/g) || []).length, 1);
+  assert.match(header, /<div className="xl:hidden">\s*\{primaryLinks\.map/);
   // Signed-in items appear in order: the signed-in header line, the four
   // account destinations, the site/tool links, and Sign out last.
   const signedInAt = header.indexOf("Signed in as");
@@ -247,17 +253,21 @@ test("homepage carries the Runner Minutes section and the fifth chooser card", (
   assert.ok(section.includes('href="/solutions/job-protection/"'), "section links to job protection");
   assert.ok(section.includes("How it works"), "services link label");
   assert.ok(section.includes("The guarantees"), "job protection link label");
-  /* the chooser: renumbered eyebrow and seven cards, the fifth is Runner Minutes */
+  /* the chooser: renumbered eyebrow and nine cards, the fifth is Runner Minutes */
   assert.ok(landing.includes("07 / START WITH SOLVE"), "chooser eyebrow renumbered");
   assert.ok(!landing.includes("06 / START WITH SOLVE"), "old chooser eyebrow is gone");
   const chooser = landing.slice(landing.indexOf('id="quickstart"'), landing.indexOf("styles.finalSection"));
   const cards = chooser.match(/<article data-reveal/g) ?? [];
-  assert.equal(cards.length, 7, "chooser has seven cards");
+  assert.equal(cards.length, 9, "chooser has nine cards");
   assert.ok(chooser.includes("<span>05 / PREPAID RUNNER MINUTES</span>"), "fifth card title line");
   assert.ok(chooser.includes("<h3>Runner Minutes</h3>"), "fifth card heading");
   assert.ok(chooser.includes("Run your GitHub Actions on SolveLang machines. Prepaid minutes, metered per second, on fresh machines created per job."), "fifth card body");
   assert.ok(chooser.includes('href="/services/"'), "fifth card links to services");
   assert.ok(chooser.includes("See Runner Minutes"), "fifth card link label");
+  assert.ok(chooser.includes("<span>08 / REPO FIX AUDIT \u2014 LIVE</span>"), "eighth card title line");
+  assert.ok(chooser.includes("<h3>SolveLang fixes code</h3>"), "eighth card heading");
+  assert.ok(chooser.includes("$399 once."), "eighth card states the audit price");
+  assert.ok(chooser.includes('href="/repo-fix-audit/"'), "eighth card links to the audit page");
 });
 
 const {
@@ -391,7 +401,7 @@ test("services page publishes the full service list with live labels", () => {
   assert.match(page, /\/api-pricing\//);
   assert.match(page, /Merge governance/);
   assert.match(page, /Live status:/);
-  assert.match(page, /no public price and no self-serve signup/);
+  assert.match(page, /Public pricing is live/);
   assert.match(page, /\/process-solution\//);
 });
 
@@ -435,15 +445,15 @@ test("services route is registered for the sitemap and linked in primary navigat
   assert.ok(primaryLinks.some((link) => link.href === "/services/"), "primary navigation links to /services/");
 });
 
-test("process solution page is labeled live with no public price", () => {
+test("process solution page is labeled live with public per-developer pricing", () => {
   const page = read("app/(english)/process-solution/page.tsx");
   assert.match(page, />Live</);
   assert.match(page, /Live status:/);
-  assert.match(page, /no public price and no self-serve signup yet/);
+  assert.match(page, /\$20 per developer\/mo/);
 });
 
 test("process solution and services carry the approved Live status line verbatim", () => {
-  const approved = "Live status:</strong> Process Solution is live. The full governed cycle \u2014 plan, combined tree, battery, land \u2014 is proven end-to-end in production, with the landed tree verified identical to the tested tree and every decision written to the audit log. There is no public price and no self-serve signup yet.";
+  const approved = "Live status:</strong> Process Solution is live. The full governed cycle \u2014 plan, combined tree, battery, land \u2014 is proven end-to-end in production, with the landed tree verified identical to the tested tree and every decision written to the audit log. Public pricing is live \u2014 Regular $20 per developer/mo ($240/yr), Plus $50 per developer/mo ($600/yr) \u2014 with self-serve signup.";
   const ps = read("app/(english)/process-solution/page.tsx");
   const sv = read("app/(english)/services/page.tsx");
   assert.ok(ps.includes(approved), "process solution page carries the approved Live line");
@@ -451,7 +461,7 @@ test("process solution and services carry the approved Live status line verbatim
   assert.doesNotMatch(ps, /Pilot status:|is in pilot/);
   assert.doesNotMatch(sv, /Pilot status:|is in pilot/);
   assert.ok(sv.includes("Process Solution (merge governance)</td><td className=\"py-3 pr-4\">Live</td>"), "matrix row is Live");
-  assert.ok(sv.includes("\u2014 (live)</td><td className=\"py-3\">November 25, 2026</td>"), "matrix row verified November 25, 2026");
+  assert.ok(sv.includes("Yes</td><td className=\"py-3\">November 25, 2026</td>"), "matrix row verified November 25, 2026");
   assert.ok(sv.includes("Published \u2014 v0.5.0"), "matrix MCP row is v0.5.0");
   assert.ok(sv.includes("npx --yes @solvelang/mcp-server@0.5.0"), "matrix MCP row carries the bare 0.5.0 command");
   const data = read("app/(english)/process-solution/process-solution-data.ts");
@@ -675,11 +685,17 @@ test("live center overview carries the queue panel with per-PR progress rows", (
   assert.match(board, /showPosition \/>/);
 });
 
-test("the runners view renders the registered fleet when the payload carries it", () => {
+test("the runners view renders every runner in one table when the payload carries the fleet", () => {
   const runs = read("app/account/live-center/LiveCenterRuns.tsx");
-  assert.match(runs, /Your full runner fleet/);
+  // Owner-ruled Dec 5, 2026: one table for all runners (working,
+  // free, offline), 60 rows per page, and the waiting section shows
+  // at most 30 shards.
+  assert.match(runs, /All runners/);
   assert.match(runs, /board\.fleet\.available/);
-  assert.match(runs, /board\.fleet\.runners\.map/);
+  assert.match(runs, /board\.fleet\.runners/);
+  assert.match(runs, /allRows\.slice\(tablePager\.start/);
+  assert.match(runs, /RUNNERS_PER_PAGE = 60/);
+  assert.match(runs, /WAITING_SHARDS_SHOWN = 30/);
   assert.match(runs, /Repository Administration, read-only/);
 });
 
@@ -811,11 +827,11 @@ test("homepage animation math: pin and traversal progress clamp to the frame", (
 });
 
 test("homepage animation math: context stages warm continuously in quarters", () => {
-  assert.deepEqual(warmth(0, 0), { opacity: 0.35, arrived: false });
+  assert.deepEqual(warmth(0, 0), { opacity: 0.75, arrived: false });
   assert.equal(warmth(0.25, 0).arrived, true);
-  assert.equal(warmth(0.25, 1).opacity, 0.35);
+  assert.equal(warmth(0.25, 1).opacity, 0.75);
   assert.ok(Math.abs(warmth(0.5, 1).opacity - 1) < 1e-9);
-  assert.equal(warmth(0.5, 2).opacity, 0.35);
+  assert.equal(warmth(0.5, 2).opacity, 0.75);
   assert.equal(warmth(1, 3).arrived, true);
   for (let i = 0; i < 4; i += 1) assert.equal(warmth(1, i).opacity, 1);
 });
@@ -1809,7 +1825,7 @@ test("Step 1: /services/ carries the Live/Main/Pilot status matrix verbatim", ()
   assert.ok(matrix.includes("Start with 300 free Standard minutes when you connect GitHub"), "runner minutes row trial line");
   assert.ok(matrix.includes("faster is never free"), "runner minutes row speed line");
   assert.ok(matrix.includes("Developer $49/month (1,000 credits)"), "API plans row");
-  assert.ok(matrix.includes("There is no public price and no self-serve signup yet."), "process solution row boundary");
+  assert.ok(matrix.includes("Public pricing: Regular $20 per developer/mo ($240/yr)"), "process solution row boundary");
   assert.ok(matrix.includes("November 22, 2026"), "matrix verification date");
   assert.doesNotMatch(matrix, /Premium/);
   assert.doesNotMatch(matrix, /44%|24\.8%|token comparison/i);
@@ -1906,14 +1922,14 @@ test("services page publishes the free tools, verification, team context and dig
   assert.ok(page.includes('href="/security-scan/"'), "free tools link the security scan");
   assert.ok(page.includes('href="/ci-bill-check/"'), "free tools link the CI bill check");
   assert.ok(page.includes('href="/change-impact-receipt/"'), "free tools link the receipts page");
-  /* verification section: live wording, no price, install + proof + backtest links */
+  /* verification section: live wording, published private-repo prices, install + proof + backtest links */
   assert.ok(page.includes('id="verification-heading"'), "verification section exists");
   assert.ok(page.includes("Live — free for public repositories"), "verification status chip");
   assert.ok(page.includes("live. Install the app on any repository today — free for public repositories, no card required, report-only by default."), "verification honest status wording");
   assert.ok(page.includes("13 real pull requests graded with the unverified share published"), "verification status names the public proof");
-  assert.ok(page.includes("There is no public price yet."), "verification status keeps the no-price fact");
+  assert.ok(page.includes("Private repositories: Pilot $900 (up to 200 PR checks)"), "verification status publishes the private-repo prices");
   const vsection = page.slice(page.indexOf('id="verification-heading"'), page.indexOf('id="status-matrix-heading"'));
-  assert.ok(!vsection.includes("$"), "verification section carries no price");
+  assert.ok(vsection.includes("Pilot $900 (up to 200 PR checks), then Starter $100/mo"), "verification section carries the published prices");
   assert.ok(vsection.includes('href="https://verify.solve-lang.com/install"'), "verification section links the install URL");
   assert.ok(vsection.includes('href="/verification/proof/"'), "verification section links the proof page");
   assert.ok(vsection.includes('href="/verification/backtest/"'), "verification section links the backtest page");
@@ -2134,4 +2150,94 @@ test("commercial batch: proof hero, homepage verification CTA (public-site)", ()
   assert.ok(landing.includes('href="https://verify.solve-lang.com/install"'), "homepage card 07 links the install with the absolute URL");
   assert.ok(landing.includes("Verify your repository free"), "homepage card 07 audit CTA label");
   assert.ok(!landing.includes('href="/install"'), "no site-relative install path anywhere on the homepage");
+});
+
+test("PR Clear preview: page, route, chooser card, catalog row — and no price, no checkout", () => {
+  // Route + sitemap registration, the same registry pattern as the audit page.
+  const routes = read("app/i18n/routes.ts");
+  assert.ok(routes.includes('segment: "pr-clear"'), "pr-clear route registered for the sitemap");
+
+  // The page exists, carries its canonical, and states the discipline.
+  const page = read("app/(english)/pr-clear/page.tsx");
+  assert.ok(page.includes("https://www.solve-lang.com/pr-clear/"), "pr-clear canonical URL");
+  assert.ok(page.includes("SolveLang PR Clear — preview"), "pr-clear eyebrow");
+  assert.ok(page.includes("Your PR queue, cleared — reviewed by Muse, merged only on proof."), "pr-clear headline");
+  assert.ok(page.includes("Every pull request is read in full"), "pr-clear read discipline");
+  assert.ok(page.includes("merges only on recorded proof"), "pr-clear merge rule");
+  assert.ok(page.includes("never merges without the full battery, finished green"), "pr-clear fence rule");
+  assert.ok(page.includes("PR Clear is not a zero-CI service"), "pr-clear is not sold as zero-CI");
+  assert.ok(page.includes("PR Clear does not run on customer repositories today"), "pr-clear states the not-proven boundary");
+  assert.ok(page.includes("Preview — spec'd offering. No public price."), "pr-clear status line");
+
+  // Preview discipline: no price figure anywhere on the page, and no
+  // checkout surface — no checkout path, component, or CTA. (The status
+  // line's own words "No checkout." are the prepared copy, not a surface.)
+  assert.doesNotMatch(page, /\$\s?\d/, "pr-clear page carries no price string");
+  assert.doesNotMatch(page, /\/checkout|Checkout/, "pr-clear page carries no checkout reference");
+
+  // Chooser card 09 links the preview.
+  const landing = read("app/components/homepage/LandingPage.tsx");
+  assert.ok(landing.includes("<span>09 / PR CLEAR — PREVIEW</span>"), "ninth chooser card is the PR Clear preview");
+  assert.ok(landing.includes("<h3>Your PR queue, cleared</h3>"), "ninth card heading");
+  assert.ok(landing.includes('href="/pr-clear/"'), "ninth card links to the pr-clear page");
+  assert.ok(landing.includes("See the PR Clear preview"), "ninth card link label");
+
+  // The services catalog row is present with its preview status.
+  const services = read("app/(english)/services/page.tsx");
+  assert.ok(services.includes("SolveLang PR Clear — Read, Fix, Merge"), "services catalog names PR Clear");
+  assert.ok(services.includes("Preview — spec&apos;d offering"), "services catalog states the preview status");
+  assert.ok(services.includes("There is no public price and no booking yet."), "services catalog states the boundary");
+
+  // llms.txt lists the preview under canonical resources and Planned —
+  // never under Working today.
+  const llms = read("public/llms.txt");
+  assert.ok(llms.includes("- [PR Clear — Read, Fix, Merge (preview)](https://www.solve-lang.com/pr-clear/)"), "llms canonical resources list the pr-clear preview");
+  const planned = llms.split("## Planned")[1].split("## ")[0];
+  assert.ok(planned.includes("PR Clear"), "llms Planned section names PR Clear");
+  const workingToday = llms.split("## Working today")[1].split("## ")[0];
+  assert.ok(!workingToday.includes("PR Clear"), "llms does not claim PR Clear under Working today");
+});
+
+test("blog: index, post template, RSS feed, and sitemap registration", () => {
+  const routes = read("app/i18n/routes.ts");
+  assert.match(routes, /segment: "blog"[^\n]+sitemap: true/, "blog route registered for the sitemap");
+
+  const posts = read("app/blog/posts.ts");
+  for (const slug of [
+    "why-tests-pass-locally-but-fail-in-ci",
+    "what-is-a-flaky-test",
+    "github-actions-cost-per-minute",
+    "hosted-vs-self-hosted-runners",
+    "add-mcp-server-to-claude-code",
+    "how-to-review-ai-generated-code",
+  ]) {
+    assert.ok(posts.includes(`slug: "${slug}"`), `post ${slug} is in the typed blog data`);
+  }
+
+  const index = read("app/(english)/blog/page.tsx");
+  assert.ok(index.includes("blogPosts"), "blog index renders from the typed post data");
+  assert.ok(index.includes("https://www.solve-lang.com/blog/"), "blog index carries its canonical URL");
+  assert.ok(index.includes("/blog/feed.xml"), "blog index links the RSS feed");
+
+  const template = read("app/(english)/blog/[slug]/page.tsx");
+  assert.ok(template.includes("generateStaticParams"), "post pages are statically generated");
+  assert.ok(template.includes("BlogPosting"), "post pages emit Article (BlogPosting) schema");
+  assert.ok(template.includes("FAQPage"), "post pages emit FAQ schema");
+
+  for (const slug of [
+    "why-tests-pass-locally-but-fail-in-ci",
+    "what-is-a-flaky-test",
+    "github-actions-cost-per-minute",
+    "hosted-vs-self-hosted-runners",
+    "add-mcp-server-to-claude-code",
+    "how-to-review-ai-generated-code",
+  ]) {
+    assert.match(routes, new RegExp(`segment: "blog/${slug}"[^\\n]+sitemap: true`), `post ${slug} is registered for the sitemap`);
+  }
+
+  const nav = read("app/components/site-navigation.ts");
+  assert.ok(nav.includes("label: \"Blog\", href: \"/blog/\""), "primary navigation links the blog");
+
+  const feed = read("app/(english)/blog/feed.xml/route.ts");
+  assert.ok(feed.includes("application/rss+xml"), "RSS feed route serves the RSS content type");
 });

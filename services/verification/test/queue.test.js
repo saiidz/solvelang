@@ -5,9 +5,11 @@
 // finding and say plainly that the combined tree was never verified
 // until this run.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 
 import {
   buildQueueGateRoute,
@@ -18,6 +20,8 @@ import { createVerificationRunner } from "../src/runner.js";
 
 const HEAD = "c".repeat(40);
 const BASE = "b".repeat(40);
+const WORK_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "verification-queue-runs-"));
+after(() => fs.rmSync(WORK_ROOT, { recursive: true, force: true }));
 
 test("merge_group trigger parsing", () => {
   const payload = {
@@ -140,7 +144,7 @@ function makeQueueHarness(overrides = {}) {
       calls.audits.push(body);
       return { ok: true, decision: { id: "dec_q" } };
     },
-    workRoot: "/tmp/verification-queue-runs",
+    workRoot: WORK_ROOT,
     settleTimeoutMs: 1000,
     settlePollMs: 1,
     sleep: async () => {},

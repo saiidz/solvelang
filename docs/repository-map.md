@@ -11,7 +11,7 @@ solvelang/
 ├── examples/                # Executable and scenario examples
 ├── docs/                    # Product, runtime, strategy, demo, and business documentation
 ├── site/                    # Website, browser preview, Studio, account UI
-├── services/api-access/     # Experimental/test-mode API access and billing infrastructure
+├── services/                # Supporting services (`api-access` moved to private `saiidz/solvelang-platform` repo)
 ├── packages/                # Shared or supporting package code
 ├── plugins/                 # Plugin-related project work
 ├── schemas/                 # Shared schemas/contracts
@@ -71,7 +71,7 @@ Key entry points:
 - `language-reference.md` — current executable syntax.
 - `runtime-safety.md` — hardened execution and capability boundaries.
 - `examples/` — portfolio-ready business workflow narratives.
-- `product/` — Studio/product specifications and related technical design.
+- `product/` — currently holds only `server-audit-v0.md` (Server Audit v0 product specification).
 
 Documentation should distinguish Working today, Preview, Experimental, and Planned behavior.
 
@@ -109,11 +109,11 @@ Studio-generated `.solve` output should be treated as a preliminary draft and va
 
 Do not infer public production API maturity from the presence of account screens.
 
-## `services/api-access/` — API access infrastructure
+## `services/api-access/` — API access infrastructure (moved)
 
-**Status:** Experimental/test-mode.
+**Status:** Moved to the private `saiidz/solvelang-platform` repository; experimental/test-mode infrastructure.
 
-Contains:
+The `api-access` service (`services/api-access/`) no longer lives in this repository — it now lives in the private `saiidz/solvelang-platform` repository. It contains:
 
 - Node.js service logic
 - API-key/account/subscription behavior
@@ -123,7 +123,7 @@ Contains:
 - AWS SAM infrastructure
 - unit/regression tests
 
-Key locations:
+Key locations in the private `saiidz/solvelang-platform` repository:
 
 ```text
 services/api-access/src/
@@ -176,7 +176,7 @@ Current repository naming is mixed because the project has evolved. For new work
 - prefer descriptive lowercase kebab-case Markdown filenames;
 - use existing Rust naming conventions in `solvec`;
 - follow existing TypeScript/React conventions in `site`;
-- preserve established service naming in `services/api-access` unless a focused refactor justifies a rename;
+- preserve established service naming in `services/api-access` (now in the private `saiidz/solvelang-platform` repository) unless a focused refactor justifies a rename;
 - do not rename directories merely to create visual symmetry.
 
 ## Before moving files
@@ -206,8 +206,8 @@ A cosmetic move alone is not enough.
 | add business/demo narrative | `docs/examples/` |
 | change website | `site/app/` |
 | change Studio | `site/app/studio/` |
-| change API auth/billing/usage | `services/api-access/` |
-| change AWS API resources | `services/api-access/template.yaml` |
+| change API auth/billing/usage | `services/api-access/` (private `saiidz/solvelang-platform` repo) |
+| change AWS API resources | `services/api-access/template.yaml` (private `saiidz/solvelang-platform` repo) |
 | change maturity claims | relevant product docs |
 
 ## Related docs

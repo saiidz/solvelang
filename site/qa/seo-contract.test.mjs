@@ -71,6 +71,9 @@ test("robots policy allows search crawlers without exposing private paths", () =
     "PerplexityBot",
     "GPTBot",
     "ClaudeBot",
+    "CCBot",
+    "Applebot-Extended",
+    "Bytespider",
   ]) {
     assert.match(robots, new RegExp(crawler.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
@@ -80,6 +83,20 @@ test("robots policy allows search crawlers without exposing private paths", () =
   }
 
   assert.match(robots, /https:\/\/www\.solve-lang\.com\/sitemap\.xml/);
+});
+
+test("legal/admin pages stay out of search: withdraw, refunds and cookie-policy are noindex", () => {
+  // Owner GSC read, Dec 4, 2026: legal/admin pages were eating ~30% of the
+  // site's search impressions. These three carry robots noindex (follow
+  // stays on so crawlers still reach the linked legal pages) and
+  // cookie-policy is out of the sitemap (withdraw/refunds already were).
+  for (const file of ["(english)/cookie-policy/page.tsx", "(english)/refunds/page.tsx", "(english)/withdraw/page.tsx", "ro/withdraw/page.tsx"]) {
+    const source = read(`app/${file}`);
+    assert.match(source, /"?robots"?\s*:\s*\{\s*"?index"?\s*:\s*false/);
+  }
+  assert.match(routes, /segment: "cookie-policy"[^\n]+sitemap: false/);
+  assert.match(routes, /segment: "withdraw"[^\n]+sitemap: false/);
+  assert.match(routes, /segment: "refunds"[^\n]+sitemap: false/);
 });
 
 test("sitemap route registry includes high-value public proof and excludes private or test-mode utilities", () => {
@@ -110,10 +127,48 @@ test("llms convenience map stays public-only and truth-labeled", () => {
 
 test("llms states Process Solution merge governance as live, never pilot", () => {
   assert.ok(
-    llms.includes("- [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, with no public price and no self-serve signup"),
+    llms.includes("- [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, priced per developer (Regular $20/mo, Plus $50/mo) with self-serve signup"),
     "llms.txt Services entry states Process Solution as live",
   );
   assert.doesNotMatch(llms, /pilot/i);
+});
+
+test("llms canonical resources list the money and proof pages", () => {
+  assert.ok(
+    llms.includes("- [Verification proof](https://www.solve-lang.com/verification/proof/):"),
+    "llms.txt lists the verification proof page",
+  );
+  assert.ok(
+    llms.includes("- [Verification backtest](https://www.solve-lang.com/verification/backtest/):"),
+    "llms.txt lists the verification backtest page",
+  );
+  assert.ok(
+    llms.includes("- [Repo Fix Audit](https://www.solve-lang.com/repo-fix-audit/):"),
+    "llms.txt lists the Repo Fix Audit page",
+  );
+  assert.ok(
+    llms.includes("- [Repo Fix Audit](https://www.solve-lang.com/repo-fix-audit/): $399 once"),
+    "llms.txt states the Repo Fix Audit price as $399",
+  );
+  assert.ok(
+    llms.includes("- [GitHub Actions minutes cost](https://www.solve-lang.com/minutes-cost/):"),
+    "llms.txt lists the minutes-cost page",
+  );
+});
+
+test("llms states plainly that SolveLang fixes code", () => {
+  assert.ok(
+    llms.includes("SolveLang also fixes code."),
+    "llms.txt intro states that SolveLang fixes code",
+  );
+  assert.ok(
+    llms.includes("The published SolveLang MCP server is v0.5.0 with 32 tools."),
+    "llms.txt states the published MCP server version and tool count",
+  );
+  assert.ok(
+    llms.includes("- Repo Fix Audit: $399 once for one JavaScript/TypeScript repository"),
+    "llms.txt pricing facts state the Repo Fix Audit price",
+  );
 });
 
 test("llms pricing facts state the exact shelf and the embedded-payment fact", () => {
@@ -171,7 +226,7 @@ test("llms job protection section states the guarantees and links the page", () 
 test("llms.txt follows the llmstxt.org structure", () => {
   // H1 first, then a blockquote summary (the two elements the previous
   // free-prose file lacked when PageSpeed flagged it, Nov 15 2026).
-  assert.match(llms, /^# SolveLang\n\n> SolveLang is a readable, explainable workflow language/);
+  assert.match(llms, /^# SolveLang\n\n> SolveLang provides per-second GitHub Actions runner minutes/);
   // Resource entries are markdown links with a one-line description,
   // never bare URLs after a colon.
   assert.match(llms, /^- \[Website\]\(https:\/\/www\.solve-lang\.com\/\): /m);
@@ -276,7 +331,7 @@ test("process-solution page carries the FAQ block with approved status language 
   assert.match(page, /How is Process Solution different from GitHub\u2019s merge queue\?/);
   assert.match(page, /bisects the batch, ejects only the guilty PR with its reason, and lands the rest/);
   assert.match(page, /What does it cost\?/);
-  assert.match(page, /There is no public price and no self-serve signup yet\. Process Solution is live and onboarding a small number of design-partner teams\./);
+  assert.match(page, /Regular is \$20 per developer\/mo \(\$240\/yr\) and Plus is \$50 per developer\/mo \(\$600\/yr\), with self-serve signup on SolveLang\u2019s own checkout page\. Process Solution is live and onboarding teams today\./);
   assert.match(page, /Does my code leave my infrastructure\?/);
   assert.match(page, /never a checkout/);
   assert.match(page, /Process Solution is live\. The full governed cycle \u2014 plan, combined tree, battery, land/);
@@ -312,10 +367,6 @@ test("the bill check sends the persisted campaign and the API logs it additively
   const app = read("app/ci-bill-check/CiBillCheckApp.tsx");
   assert.match(app, /readFirstTouchCampaign\(\)/);
   assert.match(app, /\.\.\.\(campaign \? \{ campaign \} : \{\}\)/);
-  const service = fs.readFileSync(path.resolve(here, "../../services/api-access/src/ci-bill-check.js"), "utf8");
-  assert.match(service, /export function normalizeCampaignTag/);
-  assert.match(service, /\.\.\.\(campaign \? \{ campaign \} : \{\}\)/);
-  assert.match(service, /log\("served", slug, campaign\)/);
 });
 test("runson-alternative page carries RunsOn own dated figures (SEO Phase 1 #7c)", () => {
   const routes = read("app/i18n/routes.ts");
@@ -480,11 +531,11 @@ test("vs/coderabbit page carries the dated review-vs-verification comparison (co
   assert.match(page, /50\+ linters and SAST tools run in sandboxed environments/);
   assert.match(page, /does not run your test suite, and it tests the PR branch, not the combined tree/);
   assert.match(page, /\$24\/dev\/mo annual \(Essentials\) \+ \$0\.25\/file overage/);
-  assert.match(page, /No public price yet; free for public repos/);
+  assert.match(page, /Free for public repos; private repos: \$900 pilot, then \$100-\$400\/mo tiers/);
   assert.match(page, /Is SolveLang Verification a replacement for CodeRabbit\?/);
   assert.match(page, /utm_campaign=vs-coderabbit/);
   assert.match(page, /https:\/\/verify\.solve-lang\.com\/install/);
-  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
 });
 
@@ -499,7 +550,7 @@ test("vs/qodo page carries the dated analysis-vs-execution comparison (commercia
   assert.match(page, /19\.7% unverified, zero false \u201cverified\u201d labels/);
   assert.match(page, /utm_campaign=vs-qodo/);
   assert.match(page, /https:\/\/verify\.solve-lang\.com\/install/);
-  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
 });
 
@@ -513,7 +564,7 @@ test("verify-claude-code-changes page carries the agent-PR verification story (c
   assert.match(page, /Can it tell agent PRs from human PRs\?/);
   assert.match(page, /It verifies every PR the same way; the receipt records the run regardless of author\./);
   assert.match(page, /utm_campaign=verify-claude-code-changes/);
-  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
 });
 
@@ -526,7 +577,7 @@ test("verify-cursor-generated-code page carries the generated-code verification 
   assert.match(page, /What if the evidence can\u2019t settle a finding\?/);
   assert.match(page, /in the public backtest that share was 19\.7%, published rather than hidden/);
   assert.match(page, /utm_campaign=verify-cursor-generated-code/);
-  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
 });
 
@@ -541,7 +592,7 @@ test("ai-code-verification page carries the canonical definition and published e
   assert.match(page, /href="\/vs\/coderabbit\/"/);
   assert.match(page, /href="\/vs\/qodo\/"/);
   assert.match(page, /utm_campaign=ai-code-verification/);
-  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
 });
 
@@ -554,7 +605,7 @@ test("github-ai-pr-verification page carries the GitHub install story (commercia
   assert.match(page, /href="\/verify-claude-code-changes\/"/);
   assert.match(page, /href="\/verify-cursor-generated-code\/"/);
   assert.match(page, /utm_campaign=github-ai-pr-verification/);
-  assert.doesNotMatch(page, /\$100|\$200|\$400/);
+  assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
 });
 
@@ -583,4 +634,10 @@ test("llms.txt carries the commercial verification entries, public-only and trut
   assert.ok(llms.includes("- [Verify Cursor-generated code](https://www.solve-lang.com/verify-cursor-generated-code/): Verification for Cursor-generated pull requests"), "llms Cursor entry");
   assert.ok(llms.includes("- [SolveLang Verification vs CodeRabbit](https://www.solve-lang.com/vs/coderabbit/): Review vs verification, side by side from each product's own pages"), "llms CodeRabbit entry");
   assert.ok(llms.includes("- [SolveLang Verification vs Qodo](https://www.solve-lang.com/vs/qodo/): Analysis vs execution, side by side from each product's own pages"), "llms Qodo entry");
+});
+
+test("seo contract stays inside the site tree (api-access service lives in the platform repo)", () => {
+  const contract = fs.readFileSync(path.resolve(here, "seo-contract.test.mjs"), "utf8");
+  const movedTree = "services/" + "api-access";
+  assert.equal(contract.includes(movedTree), false);
 });

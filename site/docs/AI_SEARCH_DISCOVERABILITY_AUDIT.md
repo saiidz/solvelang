@@ -99,7 +99,7 @@ Added a Next.js `robots.ts` policy that:
 - preserves exclusions for `/account`, `/api`, `/checkout`, and `/success`;
 - applies the same private-path exclusions to search-oriented Google/Bing/OpenAI/Anthropic/Perplexity crawler groups;
 - references the canonical sitemap;
-- does not silently create a GPTBot or ClaudeBot model-training policy.
+- explicitly allows GPTBot, ClaudeBot, CCBot, Applebot-Extended, and Bytespider as model-training crawlers (owner decision settled 2026-12-02), with the same private-path exclusions as search crawlers.
 
 Updated the sitemap route registry to include `/status/` and the canonical support-triage demo while keeping private and transactional routes excluded.
 
@@ -186,7 +186,7 @@ No `lastmod` value is invented where a reliable maintained page-update date is u
 
 Repository policy allows search-oriented crawlers to public pages and preserves private-path exclusions. Production CDN/WAF behavior still requires post-deploy verification because repository code cannot prove that a hosting provider will not issue a challenge or rate limit to a legitimate crawler.
 
-No model-training opt-in/opt-out policy was changed. That remains an owner policy decision.
+Owner decision SETTLED 2026-12-02: public pages explicitly ALLOW both search bots AND model-training bots. `site/app/robots.ts` now names GPTBot, ClaudeBot, CCBot, Applebot-Extended, and Bytespider alongside the search bots (OAI-SearchBot, ChatGPT-User, Claude-SearchBot, Claude-User, PerplexityBot), with identical private-path exclusions; `site/docs/SEARCH_ENGINE_SETUP.md` records the decision.
 
 ## Privacy protections preserved
 
@@ -203,7 +203,7 @@ A repository SEO contract is added to verify:
 - benchmark prompt count and uniqueness;
 - search crawler groups;
 - private-path exclusions;
-- no silent GPTBot/ClaudeBot training policy change;
+- explicit training-crawler allow (GPTBot, ClaudeBot, CCBot, Applebot-Extended, Bytespider) per the settled 2026-12-02 owner decision;
 - `/status/` and canonical demo sitemap inclusion;
 - account/checkout/success sitemap exclusion;
 - llms.txt does not link private account/checkout/API-secret surfaces.
@@ -229,7 +229,7 @@ Production must not be considered validated if the build fails.
 - server/CDN crawler log review;
 - structured-data validation against deployed HTML;
 - analytics/referral configuration if desired;
-- owner decision on model-training crawlers;
+- owner decision on model-training crawlers (SETTLED 2026-12-02: allow both search and training bots);
 - IndexNow key and notification flow only if the owner chooses to implement it.
 
 ## Risks

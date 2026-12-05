@@ -55,7 +55,9 @@ npm run dev
 
 ### API access service
 
-This subsystem is experimental/test-mode infrastructure. Do not deploy it as part of ordinary contribution validation.
+The `api-access` service (`services/api-access/`) now lives in the private `saiidz/solvelang-platform` repository rather than in this repository. This subsystem is experimental/test-mode infrastructure; do not deploy it as part of ordinary contribution validation.
+
+From a checkout of the private `saiidz/solvelang-platform` repository:
 
 ```bash
 cd services/api-access
@@ -84,8 +86,8 @@ sam build --template template.yaml
 | Business workflow examples | `docs/examples/` and `examples/` |
 | Website/browser preview | `site/app/` |
 | Studio | `site/app/studio/` and related core modules |
-| API key/subscription test infrastructure | `services/api-access/` |
-| AWS SAM resources for API access | `services/api-access/template.yaml` |
+| API key/subscription test infrastructure | `services/api-access/` (private `saiidz/solvelang-platform` repo) |
+| AWS SAM resources for API access | `services/api-access/template.yaml` (private `saiidz/solvelang-platform` repo) |
 
 See `docs/repository-map.md` for more context.
 
@@ -141,7 +143,7 @@ A website presentation must not imply that a demonstration flow is an integrated
 
 ## API access changes
 
-Minimum local validation:
+The `api-access` service (`services/api-access/`) now lives in the private `saiidz/solvelang-platform` repository. Minimum local validation from that repository:
 
 ```bash
 cd services/api-access

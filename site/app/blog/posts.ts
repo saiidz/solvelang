@@ -1,0 +1,327 @@
+export type BlogSection = {
+  heading: string;
+  paragraphs: string[];
+};
+
+export type BlogFaq = {
+  question: string;
+  answer: string;
+};
+
+export type BlogPost = {
+  slug: string;
+  title: string;
+  question: string;
+  description: string;
+  category: string;
+  datePublished: string;
+  dateModified: string;
+  intro: string[];
+  sections: BlogSection[];
+  faq: BlogFaq[];
+  sources: { label: string; url: string }[];
+};
+
+export const blogPosts: BlogPost[] = [
+  {
+    slug: "why-tests-pass-locally-but-fail-in-ci",
+    title: "Why do my tests pass locally but fail in CI?",
+    question: "Why do my tests pass locally but fail in CI?",
+    description:
+      "The short answer: your laptop and the CI runner are different computers in almost every way that matters — CPU, memory, caches, environment, and timing. Here is how to find which difference is failing your build.",
+    category: "CI",
+    datePublished: "2026-12-04",
+    dateModified: "2026-12-04",
+    intro: [
+      "Your laptop is warm: dependencies installed months ago, caches full, 32 GB of RAM, a filesystem that remembers everything. A private-repository GitHub Actions runner is close to the opposite — the standard Linux runner has 2 vCPU and about 8 GB of memory, starts from a clean image, and was born roughly ninety seconds before your job started. A test suite that passes on the first machine and fails on the second is not haunted. It is telling you which hidden assumption your tests were making.",
+    ],
+    sections: [
+      {
+        heading: "The usual differences, in the order they usually bite",
+        paragraphs: [
+          "Resources come first. Tests that run in parallel on your machine can exhaust memory or CPU on a 2-vCPU runner, and the failure often appears in an unrelated test that happened to be running when the pressure peaked. Timeouts tuned on a fast laptop fail on a loaded shared runner for the same reason.",
+          "Environment comes second. Environment variables you exported once and forgot, a .env file that is not committed, a database seeded on your machine but empty in CI, a different Node, Python, or JDK patch version, a different timezone or locale — each one produces failures that look random until you diff the two environments side by side.",
+          "State and ordering come third. Tests that pass in one order and fail in another are sharing state: a file, a table, a global, a port. Locally you run them in the order that works; CI sharding or a different runner changes the order and the sharing shows up.",
+          "The filesystem is a quiet fourth. Linux CI is case-sensitive and your Mac or Windows checkout may not be, so an import that resolves locally fails remotely. Line endings, file permissions, and paths built with backslashes fail the same way.",
+        ],
+      },
+      {
+        heading: "How to find which one it is",
+        paragraphs: [
+          "Read the first failure, not the loudest one. In a resource or ordering failure, later failures are usually debris. Then reproduce in a clean environment locally: a fresh clone, a container, or CI's own debug logging — if it passes in a clean local environment too, the difference is the runner's size or timing, not the code.",
+          "The most useful single habit: when a test fails in CI and passes locally, write down the difference that caused it before you fix it. Teams that keep that list discover their failures cluster into two or three causes, and those causes are fixable once — in the test setup, not in a hundred individual tests.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        question: "Should I just re-run the CI job when this happens?",
+        answer:
+          "A re-run tells you one thing: whether the failure repeats. If it goes green with no code change, you are looking at flakiness or resource pressure, not a code bug — and the re-run has hidden the evidence. Capture the failing logs first, then re-run.",
+      },
+      {
+        question: "Why does it fail only sometimes in CI?",
+        answer:
+          "Intermittent CI-only failures usually mean timing, shared state, or runner load: the test depends on something that is usually fast enough or usually free. The fix is to remove the dependency — wait on a condition instead of a sleep, isolate the state — not to raise the timeout until it stops complaining.",
+      },
+    ],
+    sources: [
+      {
+        label: "GitHub Docs — GitHub-hosted runners reference (runner sizes and images)",
+        url: "https://docs.github.com/en/actions/reference/runners/github-hosted-runners",
+      },
+    ],
+  },
+  {
+    slug: "what-is-a-flaky-test",
+    title: "What is a flaky test?",
+    question: "What is a flaky test, and how do I tell if a failure is flaky?",
+    description:
+      "A flaky test is one that passes and fails on the same code with no change in between. The definition that matters, how to spot one in GitHub Actions, and why the flip rate is the number to watch.",
+    category: "Testing",
+    datePublished: "2026-12-04",
+    dateModified: "2026-12-04",
+    intro: [
+      "A flaky test is a test that produces different results on the same code: it fails, you re-run it with no change, and it passes. That is the whole definition, and it is stricter than it sounds — a test that fails because the code is broken is not flaky, and a test that fails because the environment changed is telling you something different. The flaky one fails because of something inside the test's own timing, ordering, or shared state.",
+    ],
+    sections: [
+      {
+        heading: "How much flakiness is normal?",
+        paragraphs: [
+          "More than most teams expect. Google has reported that around 16% of its tests show some level of flakiness, and that roughly 84% of transitions from pass to fail involve a flaky test — figures from Google's own testing blog that are widely quoted because Google's test volume makes them hard to dismiss. At that scale, flakiness is not a discipline problem. It is a property of large test suites that has to be measured and managed.",
+          "The measurement that matters is the flip rate: how often a test changes result across runs on unchanged code. A flip rate above about 2% is a strong flakiness signal — the test is spending real CI time and real developer trust. Below that, a test may still be flaky, but the cost of hunting it usually exceeds the cost of living with it.",
+        ],
+      },
+      {
+        heading: "How to tell if a failure is flaky",
+        paragraphs: [
+          "The test is simple: re-run the exact same commit. If it passes with no code change, the failure was flaky by definition. GitHub Actions makes this visible — a job that succeeds on a later attempt shows run_attempt greater than 1, and a pattern of second-attempt greens across your history is a map of your flaky tests.",
+          "What not to do is treat 'probably flaky' as a diagnosis. A failure that repeats on the same commit is a real failure even if the test is also flaky sometimes. Flaky is a conclusion you reach from a green re-run on identical code, not a guess you make to keep the day moving.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        question: "Is a test that fails only in CI flaky?",
+        answer:
+          "Not necessarily. A test can fail deterministically in CI and pass deterministically locally because the environments differ — resources, versions, filesystem. That is an environment bug, not flakiness. Flaky means the same environment gives different answers on the same code.",
+      },
+      {
+        question: "Should flaky tests be deleted?",
+        answer:
+          "Quarantine first, with an expiry date: move the test out of the blocking path, keep it running and reported, and fix or delete it by the deadline. Deleting on sight loses whatever coverage the test was providing; leaving it in the gate teaches the team that red means nothing.",
+      },
+    ],
+    sources: [
+      {
+        label: "Google Testing Blog — Flaky Tests at Google and How We Mitigate Them",
+        url: "https://testing.googleblog.com/2016/05/flaky-tests-at-google-and-how-we.html",
+      },
+    ],
+  },
+  {
+    slug: "github-actions-cost-per-minute",
+    title: "How much does GitHub Actions cost per minute?",
+    question: "How much does GitHub Actions cost per minute?",
+    description:
+      "GitHub Actions per-minute rates by operating system — Linux $0.006, Windows $0.010, macOS $0.062 for standard runners — plus larger-runner rates, the included dollar allowances, and why the rounding matters as much as the rate.",
+    category: "Costs",
+    datePublished: "2026-12-04",
+    dateModified: "2026-12-04",
+    intro: [
+      "For standard GitHub-hosted runners on private repositories, the published per-minute rates are: Linux (2-core) $0.006 per minute, Windows (2-core) $0.010 per minute, and macOS $0.062 per minute. The macOS number is the one to stare at: a macOS minute costs roughly ten Linux minutes, and both draw from the same included allowance.",
+    ],
+    sections: [
+      {
+        heading: "The full rate picture",
+        paragraphs: [
+          "Larger runners cost more per minute and are limited to Team and Enterprise plans: a 4-core Linux runner runs about $0.012 per minute and an 8-core about $0.022. Whether they save money depends on whether your job actually finishes proportionally faster — a job that is I/O-bound pays double to wait at the same speed.",
+          "Plans now express included usage as a dollar allowance rather than raw minutes: roughly $12 of compute on Free, $18 on Pro and Team, and $300 on Enterprise, per GitHub's current billing model. Because the allowance is denominated in dollars, the operating-system mix decides how far it goes — the same allowance buys about ten times more Linux time than macOS time.",
+          "Two mechanics matter as much as the rates. Billing rounds each job up to the whole minute, so a 20-second job costs a full minute. And minutes are charged while the runner works, including dependency installs and cache misses — the part of the job nobody thinks of as 'the tests'.",
+        ],
+      },
+      {
+        heading: "What this means in practice",
+        paragraphs: [
+          "Most Actions bills are not decided by the test suite. They are decided by how many jobs run, on which operating systems, with how much setup repeated in each. A workflow that fans out to thirty jobs pays thirty setups and thirty round-ups. Cutting the bill usually means fewer, better-cached jobs — and moving anything macOS-shaped that does not strictly need macOS.",
+          "It is also the comparison point for alternatives: any runner service, hosted or self-hosted, is competing against $0.006 per Linux minute with per-minute rounding. SolveLang's Runner Minutes, for reference, meter per second with a ten-second minimum at $0.004 per minute on the standard ladder — the rounding difference alone is worth checking against your own job-length distribution before you compare headline rates.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        question: "Are GitHub Actions minutes free for public repositories?",
+        answer:
+          "Standard GitHub-hosted runners are free for public repositories. Private repositories draw from the plan's included allowance and then bill per minute at the published rates.",
+      },
+      {
+        question: "Why is macOS so much more expensive?",
+        answer:
+          "GitHub prices macOS runners at roughly ten times the Linux rate — $0.062 against $0.006 per minute. Any workflow that runs macOS jobs out of habit rather than necessity is usually the single largest line on the bill.",
+      },
+    ],
+    sources: [
+      {
+        label: "GitHub Docs — About billing for GitHub Actions (per-minute rates)",
+        url: "https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions",
+      },
+    ],
+  },
+  {
+    slug: "hosted-vs-self-hosted-runners",
+    title: "Hosted vs self-hosted runners: which is actually cheaper?",
+    question: "Hosted or self-hosted runners — which is actually cheaper?",
+    description:
+      "The sticker price lies. Hosted runners charge per minute and need no operations; self-hosted runners use your hardware and your time. The break-even is utilisation plus ops time — here is how to compute yours.",
+    category: "Runners",
+    datePublished: "2026-12-04",
+    dateModified: "2026-12-04",
+    intro: [
+      "Hosted runners have a price you can read: $0.006 per Linux minute, billed per started minute, nothing to maintain. Self-hosted runners have a price you have to build: the hardware or VM, the electricity or cloud bill, the patching, and the hours of whoever gets paged when a runner dies at 2 a.m. Which is cheaper depends almost entirely on two numbers — how busy the runners are, and how much operations time they consume.",
+    ],
+    sections: [
+      {
+        heading: "The break-even math",
+        paragraphs: [
+          "A self-hosted runner that sits idle is pure cost; a hosted runner that sits idle does not exist. High, steady utilisation is what makes self-hosting win: if your fleet is busy most of the working day, the per-minute hosted bill for the same work usually exceeds the cost of the machines. Spiky usage — a few heavy hours around merges, quiet the rest of the time — favours hosted, because you rent the peak instead of owning it.",
+          "The second term is operations time, and it is the one teams undercount. Self-hosted runners need image updates, disk cleanup, credential rotation, and someone who notices when they silently stop picking up jobs. On public repositories there is also a security term: GitHub itself warns against self-hosted runners on public repos, because a fork pull request can run arbitrary code on your machine.",
+        ],
+      },
+      {
+        heading: "The fee that isn't (yet)",
+        paragraphs: [
+          "One more wrinkle for the spreadsheet: in December 2025 GitHub announced a $0.002-per-minute platform fee for self-hosted runners, scheduled for March 2026 — then postponed it, with no new date announced. Self-hosted is still free of per-minute charges today, but 'free' is a policy that has already moved once, and a cost model built entirely on it should carry that as a stated risk.",
+          "There is also a middle option that did not exist a few years ago: managed runner services that run your jobs on their fleet and meter more finely than GitHub does. SolveLang's Runner Minutes are one — per-second metering with a ten-second minimum on hardware you never patch. Whether the middle wins depends on the same two numbers: your utilisation curve and your honest ops hourly rate.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        question: "Are self-hosted runners free?",
+        answer:
+          "There is no per-minute charge today. GitHub announced a $0.002-per-minute fee in December 2025 and then postponed it without a new date. The runners still cost whatever the machines and the maintenance time cost.",
+      },
+      {
+        question: "When does self-hosting clearly win?",
+        answer:
+          "When utilisation is high and steady, jobs are long (so per-minute rounding hurts), and someone already owns the machines as part of their job. When any of the three is missing, hosted or managed runners usually win on total cost.",
+      },
+    ],
+    sources: [
+      {
+        label: "GitHub Docs — About self-hosted runners (including the public-repository security warning)",
+        url: "https://docs.github.com/en/actions/concepts/runners/about-self-hosted-runners",
+      },
+    ],
+  },
+  {
+    slug: "add-mcp-server-to-claude-code",
+    title: "How do I add an MCP server to Claude Code?",
+    question: "How do I add an MCP server to Claude Code?",
+    description:
+      "The one command — claude mcp add — plus the three config scopes, how to verify the server connected, how remote HTTP servers and OAuth work, and the safety check to run before adding any server.",
+    category: "MCP",
+    datePublished: "2026-12-04",
+    dateModified: "2026-12-04",
+    intro: [
+      "One command adds a local MCP server to Claude Code: claude mcp add, the server's name, two dashes, and the command that starts the server. For example, to add a server that runs over npx: claude mcp add my-server -- npx -y my-mcp-server. Everything after the double dash is the command Claude Code will run, exactly as your shell would.",
+    ],
+    sections: [
+      {
+        heading: "Scopes: where the config lives",
+        paragraphs: [
+          "Claude Code has three scopes, and picking the wrong one is the most common reason a server 'disappears'. Local scope (the default) writes to your user config, ~/.claude.json, and applies to you in one project. Project scope writes .mcp.json in the repository root — the file you commit so the whole team gets the same servers, and the one Claude Code asks you to approve before first use. User scope applies to every project on your machine.",
+          "Note that Claude Code and Claude Desktop use different configuration files. Desktop reads claude_desktop_config.json and needs a full quit and restart to notice changes; editing that file does nothing for Claude Code, and vice versa. Half of all 'my MCP server isn't showing up' reports are this file mix-up.",
+        ],
+      },
+      {
+        heading: "Verify, and remote servers",
+        paragraphs: [
+          "Verify with claude mcp list from the shell, or /mcp inside a session — both show the configured servers and whether they connected. A server that is listed but not connected usually failed to start: run its command by hand and read the error, which is almost always a PATH or missing-runtime problem.",
+          "Remote servers use HTTP instead of a local command: claude mcp add --transport http my-server https://example.com/mcp. If the server needs OAuth, the /mcp panel inside a session walks the sign-in flow. Environment variables for a server go in its config entry — remember they are stored in plain text in the config file, so treat ~/.claude.json and .mcp.json as files that can hold secrets.",
+        ],
+      },
+      {
+        heading: "The safety check before you add anything",
+        paragraphs: [
+          "An MCP server runs with your permissions and its tools become instructions your agent will follow. The OWASP MCP Top 10 lists tool poisoning — malicious or later-changed tool descriptions that steer the agent — as a core risk, and measurements of public remote servers have found a large share accepting connections with no authentication at all. Add servers the way you would install software: from publishers you can identify, pinned where possible, with the smallest scope that works.",
+          "SolveLang's own MCP server follows that shape: it is published as @solvelang/mcp-server and listed in the official MCP registry under io.github.saiidz/solvelang, so the listing, the package, and the source all point at the same publisher.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        question: "Why isn't my MCP server showing up?",
+        answer:
+          "Check the scope first — a server added with local scope only exists in the project where you added it — then the file: Claude Code reads ~/.claude.json and .mcp.json, not the Desktop app's config. Finally, start the server's command by hand; a server that cannot start cannot connect.",
+      },
+      {
+        question: "Do I need to restart Claude Code after adding a server?",
+        answer:
+          "Servers added with claude mcp add are picked up by new sessions. A running session may need /mcp to reconnect or a restart to see config changes, and project-scope servers ask for approval before their first use.",
+      },
+    ],
+    sources: [
+      {
+        label: "Claude Code Docs — Connect Claude Code to tools via MCP",
+        url: "https://docs.claude.com/en/docs/claude-code/mcp",
+      },
+      {
+        label: "OWASP — MCP Top 10",
+        url: "https://owasp.org/www-project-mcp-top-10/",
+      },
+    ],
+  },
+  {
+    slug: "how-to-review-ai-generated-code",
+    title: "How do I review AI-generated code before merging?",
+    question: "How do I review AI-generated code before merging?",
+    description:
+      "AI made writing code fast and reading it the bottleneck — review time is up far more than merge volume. A review method for AI-written changes: run the checks, break the code, verify every dependency exists, and read the files agents skip.",
+    category: "Code review",
+    datePublished: "2026-12-04",
+    dateModified: "2026-12-04",
+    intro: [
+      "The bottleneck moved. Faros's 2026 engineering data (22,000 developers) found merges per developer up 16.2% with AI assistance, while median time in review rose 441.5%. Teams are not short of code; they are short of verified code. Reviewing an AI-written change with the habits built for human-written changes misses the failure modes that are specific to generated code.",
+    ],
+    sections: [
+      {
+        heading: "The failure modes that are actually new",
+        paragraphs: [
+          "Invented dependencies. A USENIX Security 2025 study of AI package recommendations found that about 19.7% of recommended packages did not exist — 205,474 unique hallucinated package names across the models tested. An attacker who registers one of those names owns everyone who installs it. Every new dependency in an AI-written change gets checked against the real registry, by hand, once.",
+          "Plausible insecurity. Veracode's testing of AI-generated code across more than 100 models found a security flaw introduced in 45% of cases. Generated code tends to be idiomatic and readable, which is exactly what makes its flaws easy to skim past — the review has to include the security questions a linter cannot answer: where does input cross a trust boundary, and what proves it is safe?",
+          "Tests that freeze the bug. When the same model writes the code and the tests, the tests can encode the same misunderstanding. The counter-move is cheap: break the code on purpose — change a boundary, invert a condition — and watch whether any test notices. A test suite that stays green while the behaviour changes is decoration.",
+        ],
+      },
+      {
+        heading: "A working review order",
+        paragraphs: [
+          "Start with the files agents skim: build scripts, lockfiles, CI workflows, and anything that runs at install time. Then run the repository's own checks against the change as it will land — the combined tree, not the branch in isolation — and treat any finding the checks cannot confirm as unverified rather than fine. Read the diff last, with the run evidence in hand; it is a much shorter read when you know which claims are already proven.",
+          "That order is the one SolveLang Verification is built around: run the repo's own checks on the combined tree and grade every finding verified, failed, or unverified. Across its first 13 verified pull requests and 117 findings, 19.7% of findings graded unverified and none graded falsely verified — the unverified bucket is the point. It is the part of the review a human should spend their time on, instead of re-checking what a machine already proved.",
+        ],
+      },
+    ],
+    faq: [
+      {
+        question: "Can I trust AI code that passes all tests?",
+        answer:
+          "Passing tests prove the code does what the tests check. When the tests were generated with the code, they may check the wrong thing. Break the code deliberately and confirm the tests fail; then the green run means something.",
+      },
+      {
+        question: "What is the one check with the highest return?",
+        answer:
+          "Verify that every newly introduced dependency actually exists and belongs to the publisher you expect. Hallucinated package names are measurable, common across models, and directly exploitable — and the check takes under a minute per package.",
+      },
+    ],
+    sources: [
+      {
+        label: "Veracode — AI-generated code security research",
+        url: "https://www.veracode.com/blog/ai-generated-code-security/",
+      },
+    ],
+  },
+];
+
+export function getBlogPost(slug: string): BlogPost | undefined {
+  return blogPosts.find((post) => post.slug === slug);
+}

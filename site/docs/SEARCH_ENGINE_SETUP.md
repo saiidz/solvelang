@@ -84,7 +84,7 @@ If Cloudflare, AWS WAF, hosting bot protection, or rate limiting is enabled:
 
 ## Search versus model-training crawler policy
 
-Search visibility and model-training policy are separate decisions.
+Owner decision SETTLED 2026-12-02: solve-lang.com public pages explicitly ALLOW both search bots AND model-training bots. Search visibility and model-training policy remain separately documented, but both are allow.
 
 Search-oriented crawlers relevant to this project include:
 
@@ -96,7 +96,15 @@ Search-oriented crawlers relevant to this project include:
 - Claude-User where applicable
 - PerplexityBot
 
-Training-policy crawlers such as GPTBot and ClaudeBot are intentionally **not given new project-specific allow/deny rules by this implementation** because no explicit owner training policy is recorded. The owner should make that decision separately. Do not change training policy merely to pursue search visibility.
+Training crawlers explicitly allowed alongside the search bots (same public access, same private-path exclusions):
+
+- GPTBot
+- ClaudeBot
+- CCBot
+- Applebot-Extended
+- Bytespider
+
+Do not change training policy merely to pursue search visibility; the allow above is the recorded owner decision, not an SEO tactic.
 
 ## Canonical and redirect verification
 

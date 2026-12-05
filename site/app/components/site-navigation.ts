@@ -1,21 +1,25 @@
 export const primaryLinks = [
-  { label: "Audit", href: "/audit/" },
-  { label: "Support demo", href: "/demo/support-triage/" },
-  { label: "Browser preview", href: "/run/" },
-  { label: "Studio", href: "/studio/" },
-  { label: "Services", href: "/services/" },
+  { label: "Runners", href: "/services/" },
+  { label: "Verification", href: "/ai-code-verification/" },
+  { label: "Merge Governance", href: "/process-solution/" },
+  { label: "Solve Context (MCP)", href: "/mcp/" },
+  { label: "Pricing", href: "/pricing/" },
   { label: "Docs", href: "/docs/" },
-  { label: "Resources", href: "/resources/" },
-  { label: "Status", href: "/status/" },
+  { label: "Blog", href: "/blog/" },
 ] as const;
 
 export const toolLinks = [
   { label: "Workflow preflight", href: "/check/" },
   { label: "Repository audit", href: "/repository-audit/" },
   { label: "Server audit", href: "/server-audit/" },
+  { label: "Studio", href: "/studio/" },
+  { label: "Browser preview", href: "/run/" },
+  { label: "Support demo", href: "/demo/support-triage/" },
+  { label: "Audit", href: "/audit/" },
+  { label: "Resources", href: "/resources/" },
+  { label: "Status", href: "/status/" },
   { label: "About SolveLang", href: "/about/" },
   { label: "API plans", href: "/api-pricing/" },
-  { label: "Process Solution", href: "/process-solution/" },
 ] as const;
 
 export function normalizePath(pathname: string | null): string {

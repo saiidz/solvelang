@@ -6,9 +6,9 @@ The dormant production customer-priority foundation is deployed, but queue proce
 
 ## Provider adapter
 
-The provider adapter defines the narrow boundary that a future reviewed provider integration must satisfy before it can be wired into a worker.
+The provider adapter defines the narrow boundary that a future reviewed provider integration must satisfy before it can be wired into a worker. The `api-access` service (`services/api-access/`) now lives in the private `saiidz/solvelang-platform` repository.
 
-`services/api-access/src/customer-priority-provider-adapter.js`:
+In the private `saiidz/solvelang-platform` repository, `services/api-access/src/customer-priority-provider-adapter.js`:
 
 - uses a server-owned provider identifier;
 - accepts an explicitly injected executor function only;
@@ -22,7 +22,7 @@ The provider adapter defines the narrow boundary that a future reviewed provider
 
 ## SolveLang-owned report contract
 
-`services/api-access/src/customer-priority-report.js` keeps report ownership inside SolveLang instead of making customer retrieval depend on provider-side response retention.
+`services/api-access/src/customer-priority-report.js` (in the private `saiidz/solvelang-platform` repository) keeps report ownership inside SolveLang instead of making customer retrieval depend on provider-side response retention.
 
 The contract:
 
@@ -38,7 +38,7 @@ The public workload policy already caps provider output at 1,000 output tokens p
 
 ## Credential isolation contract
 
-`services/api-access/src/customer-priority-provider-credentials.js` prepares a reference-only AWS Secrets Manager boundary without reading any live secret itself.
+`services/api-access/src/customer-priority-provider-credentials.js` (in the private `saiidz/solvelang-platform` repository) prepares a reference-only AWS Secrets Manager boundary without reading any live secret itself.
 
 The contract:
 
@@ -56,7 +56,7 @@ No Secrets Manager SDK client or IAM permission is added by this contract. A lat
 
 These contracts do **not**:
 
-- wire `executeCustomerJob` into `priority-worker-handler.js`;
+- wire `executeCustomerJob` into `priority-worker-handler.js` (now in `saiidz/solvelang-platform` under `services/api-access/src/`);
 - select a provider;
 - add a provider SDK or network request;
 - create a Secrets Manager secret;

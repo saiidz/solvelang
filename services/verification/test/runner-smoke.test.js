@@ -7,11 +7,16 @@
 // blocking evidence (enforce concludes failure); the audit record
 // and the check summary carry the billed smoke entry.
 import assert from "node:assert/strict";
+import fs from "node:fs";
 import { writeFile } from "node:fs/promises";
+import os from "node:os";
 import path from "node:path";
-import test from "node:test";
+import test, { after } from "node:test";
 
 import { createSmokeRunner, createVerificationRunner } from "../src/runner.js";
+
+const WORK_ROOT = fs.mkdtempSync(path.join(os.tmpdir(), "verification-smoke-runs-"));
+after(() => fs.rmSync(WORK_ROOT, { recursive: true, force: true }));
 
 const HEAD = "a".repeat(40);
 const BASE = "b".repeat(40);
@@ -93,7 +98,7 @@ function makeHarness(overrides = {}) {
       calls.audits.push(body);
       return { ok: true, decision: { id: "dec_1" } };
     },
-    workRoot: "/tmp/verification-smoke-runs",
+    workRoot: WORK_ROOT,
     settleTimeoutMs: 1000,
     settlePollMs: 1,
     sleep: async () => {},
@@ -178,7 +183,12 @@ test("smoke times out: failed evidence", async () => {
 
 // --- The real factory -------------------------------------------------
 
-test("createSmokeRunner: a healthy command passes with its output", async () => {
+const SMOKE_SHELL_SKIP =
+  process.platform === "win32"
+    ? "Runtime smoke shell (sh -c) is a Linux-container deployment feature"
+    : false;
+
+test("createSmokeRunner: a healthy command passes with its output", { skip: SMOKE_SHELL_SKIP }, async () => {
   const runSmoke = createSmokeRunner();
   const result = await runSmoke({
     root: "/tmp",
@@ -190,7 +200,7 @@ test("createSmokeRunner: a healthy command passes with its output", async () => 
   assert.match(result.output, /ready/);
 });
 
-test("createSmokeRunner: a startup-breaking command reports its exit code", async () => {
+test("createSmokeRunner: a startup-breaking command reports its exit code", { skip: SMOKE_SHELL_SKIP }, async () => {
   const runSmoke = createSmokeRunner();
   const result = await runSmoke({
     root: "/tmp",
@@ -201,7 +211,7 @@ test("createSmokeRunner: a startup-breaking command reports its exit code", asyn
   assert.equal(result.timedOut, false);
 });
 
-test("createSmokeRunner: the child environment is scrubbed of service credentials", async () => {
+test("createSmokeRunner: the child environment is scrubbed of service credentials", { skip: SMOKE_SHELL_SKIP }, async () => {
   process.env.VERIFICATION_MGOV_ADMIN_TOKEN = "must-not-leak";
   try {
     const runSmoke = createSmokeRunner();
@@ -217,7 +227,7 @@ test("createSmokeRunner: the child environment is scrubbed of service credential
   }
 });
 
-test("createSmokeRunner: a hanging command is stopped at the timeout", async () => {
+test("createSmokeRunner: a hanging command is stopped at the timeout", { skip: SMOKE_SHELL_SKIP }, async () => {
   const runSmoke = createSmokeRunner();
   const result = await runSmoke({
     root: "/tmp",

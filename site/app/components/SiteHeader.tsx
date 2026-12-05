@@ -127,6 +127,7 @@ export function SiteHeader() {
           ))}
         </div>
         <div className="flex min-w-0 items-center gap-2">
+          <Link href="/services/" className="hidden whitespace-nowrap rounded-xl bg-accent px-4 py-2.5 text-sm font-semibold text-white sm:inline-flex hover:opacity-90 focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent">Start Free</Link>
           <div className="hidden sm:block"><Suspense fallback={<span className="inline-block w-12" />}><LanguageSelector current={defaultLocale} /></Suspense></div>
           <details key={route} className="group relative" data-site-menu="true">
             <summary className="cursor-pointer list-none whitespace-nowrap rounded-xl border border-chrome-line px-4 py-2.5 text-sm font-semibold hover:bg-chrome-hover focus-visible:outline focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-accent [&::-webkit-details-marker]:hidden">
@@ -155,9 +156,11 @@ export function SiteHeader() {
                 </>
               )}
               <Link href="/" onClick={closeMenus} className={linkClass("/", true)} aria-current={normalizePath(pathname) === "/" ? "page" : undefined}>Home</Link>
-              {primaryLinks.map(({ label: linkLabel, href }) => (
-                <Link key={href} href={href} onClick={closeMenus} aria-current={isCurrentLink(pathname, href) ? "page" : undefined} className={linkClass(href, true)}>{linkLabel}</Link>
-              ))}
+              <div className="xl:hidden">
+                {primaryLinks.map(({ label: linkLabel, href }) => (
+                  <Link key={href} href={href} onClick={closeMenus} aria-current={isCurrentLink(pathname, href) ? "page" : undefined} className={linkClass(href, true)}>{linkLabel}</Link>
+                ))}
+              </div>
               <hr className="my-2 border-chrome-line" />
               {toolLinks.map(({ label: linkLabel, href }) => (
                 <Link key={href} href={href} onClick={closeMenus} aria-current={isCurrentLink(pathname, href) ? "page" : undefined} className={linkClass(href, true)}>{linkLabel}</Link>

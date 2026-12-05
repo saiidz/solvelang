@@ -27,6 +27,27 @@ jobs:
         working-directory: services/entitlements
     steps:
       - uses: actions/checkout@v4
+      - name: Check out the private entitlements source
+        uses: actions/checkout@v4
+        with:
+          repository: saiidz/solvelang-platform
+          ref: main
+          ssh-key: ${{ secrets.PLATFORM_PRIVATE_REPO_DEPLOY_KEY }}
+          path: private-src
+      - name: Assemble the entitlements source from the private repo
+        working-directory: ${{ github.workspace }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          # Phase 3 (M2): services/entitlements lives in the private
+          # platform repo. Replace this checkout's copy with the private
+          # source so the deploy (tests, SAM build, stack deploy) always
+          # runs the private tree. The public copy is removed once
+          # production verifies from the private source.
+          rm -rf services/entitlements
+          cp -r private-src/services/entitlements services/entitlements
+          test -f services/entitlements/template.yaml
+          test -f services/entitlements/package.json
       - uses: actions/setup-node@v4
         with:
           node-version: 22
