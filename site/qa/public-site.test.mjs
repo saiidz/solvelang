@@ -2218,8 +2218,16 @@ test("blog: index, post template, RSS feed, and sitemap registration", () => {
   assert.ok(template.includes("BlogPosting"), "post pages emit Article (BlogPosting) schema");
   assert.ok(template.includes("FAQPage"), "post pages emit FAQ schema");
 
-  const seo = read("app/i18n/seo.ts");
-  assert.ok(seo.includes("blogPosts"), "sitemap appends the blog post entries");
+  for (const slug of [
+    "why-tests-pass-locally-but-fail-in-ci",
+    "what-is-a-flaky-test",
+    "github-actions-cost-per-minute",
+    "hosted-vs-self-hosted-runners",
+    "add-mcp-server-to-claude-code",
+    "how-to-review-ai-generated-code",
+  ]) {
+    assert.match(routes, new RegExp(`segment: "blog/${slug}"[^\\n]+sitemap: true`), `post ${slug} is registered for the sitemap`);
+  }
 
   const feed = read("app/(english)/blog/feed.xml/route.ts");
   assert.ok(feed.includes("application/rss+xml"), "RSS feed route serves the RSS content type");

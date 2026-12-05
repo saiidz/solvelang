@@ -1,7 +1,6 @@
 import type { MetadataRoute } from "next";
 import { defaultLocale, locales, type LocaleDefinition } from "./locales";
 import { pathForLocale, publicRoutes, type PublicRouteSegment } from "./routes";
-import { blogPosts } from "../blog/posts";
 
 const origin = "https://www.solve-lang.com";
 
@@ -30,7 +29,7 @@ export function alternatesForRoute(
 
 export function sitemapEntries(registry: readonly LocaleDefinition[] = locales): MetadataRoute.Sitemap {
   const reviewed = registry.filter((locale) => locale.publicationState === "reviewed");
-  const entries = publicRoutes.flatMap((route) => {
+  return publicRoutes.flatMap((route) => {
     if (!route.sitemap) return [];
     const routeLocales = route.classification === "localizable-public" ? reviewed : [defaultLocale];
     return routeLocales.map((locale) => ({
@@ -42,11 +41,4 @@ export function sitemapEntries(registry: readonly LocaleDefinition[] = locales):
         : undefined,
     }));
   });
-  const blogEntries: MetadataRoute.Sitemap = blogPosts.map((post) => ({
-    url: `${origin}/blog/${post.slug}/`,
-    lastModified: post.dateModified,
-    changeFrequency: "monthly" as const,
-    priority: 0.7,
-  }));
-  return [...entries, ...blogEntries];
 }
