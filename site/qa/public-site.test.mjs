@@ -2191,3 +2191,44 @@ test("PR Clear preview: page, route, chooser card, catalog row — and no price,
   const workingToday = llms.split("## Working today")[1].split("## ")[0];
   assert.ok(!workingToday.includes("PR Clear"), "llms does not claim PR Clear under Working today");
 });
+
+test("blog: index, post template, RSS feed, and sitemap registration", () => {
+  const routes = read("app/i18n/routes.ts");
+  assert.match(routes, /segment: "blog"[^\n]+sitemap: true/, "blog route registered for the sitemap");
+
+  const posts = read("app/blog/posts.ts");
+  for (const slug of [
+    "why-tests-pass-locally-but-fail-in-ci",
+    "what-is-a-flaky-test",
+    "github-actions-cost-per-minute",
+    "hosted-vs-self-hosted-runners",
+    "add-mcp-server-to-claude-code",
+    "how-to-review-ai-generated-code",
+  ]) {
+    assert.ok(posts.includes(`slug: "${slug}"`), `post ${slug} is in the typed blog data`);
+  }
+
+  const index = read("app/(english)/blog/page.tsx");
+  assert.ok(index.includes("blogPosts"), "blog index renders from the typed post data");
+  assert.ok(index.includes("https://www.solve-lang.com/blog/"), "blog index carries its canonical URL");
+  assert.ok(index.includes("/blog/feed.xml"), "blog index links the RSS feed");
+
+  const template = read("app/(english)/blog/[slug]/page.tsx");
+  assert.ok(template.includes("generateStaticParams"), "post pages are statically generated");
+  assert.ok(template.includes("BlogPosting"), "post pages emit Article (BlogPosting) schema");
+  assert.ok(template.includes("FAQPage"), "post pages emit FAQ schema");
+
+  for (const slug of [
+    "why-tests-pass-locally-but-fail-in-ci",
+    "what-is-a-flaky-test",
+    "github-actions-cost-per-minute",
+    "hosted-vs-self-hosted-runners",
+    "add-mcp-server-to-claude-code",
+    "how-to-review-ai-generated-code",
+  ]) {
+    assert.match(routes, new RegExp(`segment: "blog/${slug}"[^\\n]+sitemap: true`), `post ${slug} is registered for the sitemap`);
+  }
+
+  const feed = read("app/(english)/blog/feed.xml/route.ts");
+  assert.ok(feed.includes("application/rss+xml"), "RSS feed route serves the RSS content type");
+});
