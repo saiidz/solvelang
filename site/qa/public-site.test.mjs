@@ -2230,7 +2230,7 @@ test("blog: index, post template, RSS feed, and sitemap registration", () => {
   }
 
   const nav = read("app/components/site-navigation.ts");
-  assert.ok(nav.includes({ label: Blog, href: /blog/ }), "primary navigation links the blog");
+  assert.ok(nav.includes("label: \"Blog\", href: \"/blog/\""), "primary navigation links the blog");
 
   const feed = read("app/(english)/blog/feed.xml/route.ts");
   assert.ok(feed.includes("application/rss+xml"), "RSS feed route serves the RSS content type");
