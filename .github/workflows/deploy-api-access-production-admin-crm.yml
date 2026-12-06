@@ -133,24 +133,26 @@ jobs:
           crm_enabled="$(jq -r '[.Stacks[0].Parameters[]? | select(.ParameterKey == "AdminCrmEnabled") | .ParameterValue] | first // "false"' <<<"$stack")"
           billing_enabled="$(jq -r '[.Stacks[0].Parameters[]? | select(.ParameterKey == "SubscriptionBillingEnabled") | .ParameterValue] | first // empty' <<<"$stack")"
           [[ -n "$totp_kms" ]] || totp_kms="$DISABLED_TOTP_KMS_ARN"
+          echo "Captured production feature state: ApiAccessEnabled='${api_enabled}' CustomerAccountsEnabled='${accounts_enabled}' SubscriptionBillingEnabled='${billing_enabled}' CustomerTotpEnabled='${totp_enabled}' AdminCrmEnabled='${crm_enabled}' CustomerTotpKmsKeyArn='${totp_kms}'"
 
-          [[ "$api_enabled" == true ]]
-          [[ "$accounts_enabled" == true ]]
-          [[ "$billing_enabled" == false ]]
-          [[ "$totp_enabled" == true || "$totp_enabled" == false ]]
-          [[ "$crm_enabled" == true || "$crm_enabled" == false ]]
-          [[ "$totp_kms" =~ ^arn:[a-z0-9-]+:kms:[a-z0-9-]+:[0-9]{12}:key/.+$ ]]
+          [[ "$api_enabled" == true ]] || { echo "FEATURE STATE MISMATCH: ApiAccessEnabled expected 'true', stack has '${api_enabled:-<empty>}'." >&2; exit 1; }
+          [[ "$accounts_enabled" == true ]] || { echo "FEATURE STATE MISMATCH: CustomerAccountsEnabled expected 'true', stack has '${accounts_enabled:-<empty>}'." >&2; exit 1; }
+          [[ "$billing_enabled" == false ]] || { echo "FEATURE STATE MISMATCH: SubscriptionBillingEnabled expected 'false', stack has '${billing_enabled:-<empty>}'." >&2; exit 1; }
+          [[ "$totp_enabled" == true || "$totp_enabled" == false ]] || { echo "FEATURE STATE MISMATCH: CustomerTotpEnabled expected 'true' or 'false', stack has '${totp_enabled:-<empty>}'." >&2; exit 1; }
+          [[ "$crm_enabled" == true || "$crm_enabled" == false ]] || { echo "FEATURE STATE MISMATCH: AdminCrmEnabled expected 'true' or 'false', stack has '${crm_enabled:-<empty>}'." >&2; exit 1; }
+          [[ "$totp_kms" =~ ^arn:[a-z0-9-]+:kms:[a-z0-9-]+:[0-9]{12}:key/.+$ ]] || { echo "FEATURE STATE MISMATCH: CustomerTotpKmsKeyArn is not a KMS key ARN: '${totp_kms}'." >&2; exit 1; }
           if [[ "$totp_enabled" == true ]]; then
             [[ "$totp_kms" != "$DISABLED_TOTP_KMS_ARN" ]] || { echo "Enabled TOTP has no real KMS key." >&2; exit 1; }
             account_id="$(aws sts get-caller-identity --query Account --output text)"
             [[ "$totp_kms" == "arn:aws:kms:${AWS_REGION}:${account_id}:key/"* ]] || { echo "TOTP KMS key must belong to the production account and region." >&2; exit 1; }
             key_metadata="$(aws kms describe-key --key-id "$totp_kms" --output json)"
-            jq -e '.KeyMetadata.KeyState == "Enabled" and .KeyMetadata.KeyManager == "CUSTOMER" and .KeyMetadata.KeySpec == "SYMMETRIC_DEFAULT" and .KeyMetadata.KeyUsage == "ENCRYPT_DECRYPT" and .KeyMetadata.MultiRegion == false' <<<"$key_metadata" >/dev/null
-            aws kms get-key-rotation-status --key-id "$totp_kms" --query KeyRotationEnabled --output text | grep -qx True
+            jq -e '.KeyMetadata.KeyState == "Enabled" and .KeyMetadata.KeyManager == "CUSTOMER" and .KeyMetadata.KeySpec == "SYMMETRIC_DEFAULT" and .KeyMetadata.KeyUsage == "ENCRYPT_DECRYPT" and .KeyMetadata.MultiRegion == false' <<<"$key_metadata" >/dev/null || { echo "FEATURE STATE MISMATCH: TOTP KMS key metadata check failed. KeyMetadata: $(jq -c '.KeyMetadata | {KeyState, KeyManager, KeySpec, KeyUsage, MultiRegion}' <<<"$key_metadata")" >&2; exit 1; }
+            rotation="$(aws kms get-key-rotation-status --key-id "$totp_kms" --query KeyRotationEnabled --output text)"
+            [[ "$rotation" == True ]] || { echo "FEATURE STATE MISMATCH: TOTP KMS key rotation expected 'True', got '${rotation}'." >&2; exit 1; }
           fi
 
           health="$(curl --fail --silent --show-error -H "x-solvelang-admin-secret: $API_ACCESS_ADMIN_SECRET" "$api_base/admin/status")"
-          jq -e --argjson totp "$totp_enabled" '.status == "ok" and .enabled == true and .customerAccountsEnabled == true and .customerTotpEnabled == $totp and .subscriptionBillingEnabled == false' <<<"$health" >/dev/null
+          jq -e --argjson totp "$totp_enabled" '.status == "ok" and .enabled == true and .customerAccountsEnabled == true and .customerTotpEnabled == $totp and .subscriptionBillingEnabled == false' <<<"$health" >/dev/null || { echo "FEATURE STATE MISMATCH: /admin/status disagrees with the expected production state (expected customerTotpEnabled=${totp_enabled}). /admin/status returned: ${health}" >&2; exit 1; }
 
           {
             echo "api_base=$api_base"
@@ -238,13 +240,13 @@ jobs:
           stack="$(aws cloudformation describe-stacks --stack-name "$STACK_NAME" --output json)"
           crm_enabled="$(jq -r '[.Stacks[0].Parameters[]? | select(.ParameterKey == "AdminCrmEnabled") | .ParameterValue] | first // empty' <<<"$stack")"
           billing_enabled="$(jq -r '[.Stacks[0].Parameters[]? | select(.ParameterKey == "SubscriptionBillingEnabled") | .ParameterValue] | first // empty' <<<"$stack")"
-          [[ "$crm_enabled" == true ]]
-          [[ "$billing_enabled" == false ]]
+          [[ "$crm_enabled" == true ]] || { echo "VERIFY MISMATCH: AdminCrmEnabled expected 'true' after deploy, stack has '${crm_enabled:-<empty>}'." >&2; exit 1; }
+          [[ "$billing_enabled" == false ]] || { echo "VERIFY MISMATCH: SubscriptionBillingEnabled expected 'false' after deploy, stack has '${billing_enabled:-<empty>}'." >&2; exit 1; }
           aws cloudformation describe-stack-resource --stack-name "$STACK_NAME" --logical-resource-id AdminCrmTable --output json \
             | jq -e '.StackResourceDetail.ResourceType == "AWS::DynamoDB::Table" and (.StackResourceDetail.PhysicalResourceId | length > 0)' >/dev/null
 
           health="$(curl --fail --silent --show-error -H "x-solvelang-admin-secret: $API_ACCESS_ADMIN_SECRET" "$API_BASE/admin/status")"
-          jq -e --argjson totp "$PRESERVED_TOTP_ENABLED" '.status == "ok" and .enabled == true and .customerAccountsEnabled == true and .customerTotpEnabled == $totp and .subscriptionBillingEnabled == false' <<<"$health" >/dev/null
+          jq -e --argjson totp "$PRESERVED_TOTP_ENABLED" '.status == "ok" and .enabled == true and .customerAccountsEnabled == true and .customerTotpEnabled == $totp and .subscriptionBillingEnabled == false' <<<"$health" >/dev/null || { echo "VERIFY MISMATCH: /admin/status disagrees with the expected post-deploy state (expected customerTotpEnabled=${PRESERVED_TOTP_ENABLED}). /admin/status returned: ${health}" >&2; exit 1; }
 
           http_status="$(curl --proto '=https' --tlsv1.2 --silent --show-error --connect-timeout 10 --max-time 30 \
             --get --data-urlencode 'accountId=invalid' \
