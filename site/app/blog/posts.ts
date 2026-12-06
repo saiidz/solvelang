@@ -8,6 +8,14 @@ export type BlogFaq = {
   answer: string;
 };
 
+export type BlogCta = {
+  eyebrow: string;
+  heading: string;
+  body: string;
+  linkLabel: string;
+  href: string;
+};
+
 export type BlogPost = {
   slug: string;
   title: string;
@@ -19,6 +27,7 @@ export type BlogPost = {
   intro: string[];
   sections: BlogSection[];
   faq: BlogFaq[];
+  cta: BlogCta;
   sources: { label: string; url: string }[];
 };
 
@@ -31,7 +40,7 @@ export const blogPosts: BlogPost[] = [
       "The short answer: your laptop and the CI runner are different computers in almost every way that matters — CPU, memory, caches, environment, and timing. Here is how to find which difference is failing your build.",
     category: "CI",
     datePublished: "2026-12-04",
-    dateModified: "2026-12-04",
+    dateModified: "2026-12-05",
     intro: [
       "Your laptop is warm: dependencies installed months ago, caches full, 32 GB of RAM, a filesystem that remembers everything. A private-repository GitHub Actions runner is close to the opposite — the standard Linux runner has 2 vCPU and about 8 GB of memory, starts from a clean image, and was born roughly ninety seconds before your job started. A test suite that passes on the first machine and fails on the second is not haunted. It is telling you which hidden assumption your tests were making.",
     ],
@@ -65,6 +74,13 @@ export const blogPosts: BlogPost[] = [
           "Intermittent CI-only failures usually mean timing, shared state, or runner load: the test depends on something that is usually fast enough or usually free. The fix is to remove the dependency — wait on a condition instead of a sleep, isolate the state — not to raise the timeout until it stops complaining.",
       },
     ],
+    cta: {
+      eyebrow: "SolveLang Verification",
+      heading: "Get the failure found, not guessed at",
+      body: "Verification runs your repository's own checks against the tree as it will actually land and grades every finding verified, failed, or unverified — so a CI-only failure comes back with evidence, not opinions. Free for public repositories; the private-repo pilot is $900 one-time for up to 200 PR checks.",
+      linkLabel: "Start with the Verification pilot",
+      href: "/verification/pilot/",
+    },
     sources: [
       {
         label: "GitHub Docs — GitHub-hosted runners reference (runner sizes and images)",
@@ -80,7 +96,7 @@ export const blogPosts: BlogPost[] = [
       "A flaky test is one that passes and fails on the same code with no change in between. The definition that matters, how to spot one in GitHub Actions, and why the flip rate is the number to watch.",
     category: "Testing",
     datePublished: "2026-12-04",
-    dateModified: "2026-12-04",
+    dateModified: "2026-12-05",
     intro: [
       "A flaky test is a test that produces different results on the same code: it fails, you re-run it with no change, and it passes. That is the whole definition, and it is stricter than it sounds — a test that fails because the code is broken is not flaky, and a test that fails because the environment changed is telling you something different. The flaky one fails because of something inside the test's own timing, ordering, or shared state.",
     ],
@@ -112,6 +128,13 @@ export const blogPosts: BlogPost[] = [
           "Quarantine first, with an expiry date: move the test out of the blocking path, keep it running and reported, and fix or delete it by the deadline. Deleting on sight loses whatever coverage the test was providing; leaving it in the gate teaches the team that red means nothing.",
       },
     ],
+    cta: {
+      eyebrow: "SolveLang Verification",
+      heading: "Every failure, graded: verified, failed, or unverified",
+      body: "That grading is the product. SolveLang Verification re-runs your checks on the combined tree and separates real failures from noise, with the unverified ones named instead of waved through. Free for public repositories; private repos start with a $900 pilot covering up to 200 PR checks.",
+      linkLabel: "See the Verification pilot",
+      href: "/verification/pilot/",
+    },
     sources: [
       {
         label: "Google Testing Blog — Flaky Tests at Google and How We Mitigate Them",
@@ -127,7 +150,7 @@ export const blogPosts: BlogPost[] = [
       "GitHub Actions per-minute rates by operating system — Linux $0.006, Windows $0.010, macOS $0.062 for standard runners — plus larger-runner rates, the included dollar allowances, and why the rounding matters as much as the rate.",
     category: "Costs",
     datePublished: "2026-12-04",
-    dateModified: "2026-12-04",
+    dateModified: "2026-12-05",
     intro: [
       "For standard GitHub-hosted runners on private repositories, the published per-minute rates are: Linux (2-core) $0.006 per minute, Windows (2-core) $0.010 per minute, and macOS $0.062 per minute. The macOS number is the one to stare at: a macOS minute costs roughly ten Linux minutes, and both draw from the same included allowance.",
     ],
@@ -160,6 +183,13 @@ export const blogPosts: BlogPost[] = [
           "GitHub prices macOS runners at roughly ten times the Linux rate — $0.062 against $0.006 per minute. Any workflow that runs macOS jobs out of habit rather than necessity is usually the single largest line on the bill.",
       },
     ],
+    cta: {
+      eyebrow: "SolveLang Runner Minutes",
+      heading: "Pay for seconds, not rounded-up minutes",
+      body: "Runner Minutes meter per second with a ten-second minimum at $0.004 per minute — 5,000 minutes for $20, 25,000 for $100, 100,000 for $400 — against GitHub's $0.006 with whole-minute rounding on every job. Start with 300 free Standard minutes (once per GitHub account), or price your own recent runs first with the free CI Bill Check.",
+      linkLabel: "See Runner Minutes pricing",
+      href: "/pricing/",
+    },
     sources: [
       {
         label: "GitHub Docs — About billing for GitHub Actions (per-minute rates)",
@@ -175,11 +205,20 @@ export const blogPosts: BlogPost[] = [
       "The sticker price lies. Hosted runners charge per minute and need no operations; self-hosted runners use your hardware and your time. The break-even is utilisation plus ops time — here is how to compute yours.",
     category: "Runners",
     datePublished: "2026-12-04",
-    dateModified: "2026-12-04",
+    dateModified: "2026-12-05",
     intro: [
       "Hosted runners have a price you can read: $0.006 per Linux minute, billed per started minute, nothing to maintain. Self-hosted runners have a price you have to build: the hardware or VM, the electricity or cloud bill, the patching, and the hours of whoever gets paged when a runner dies at 2 a.m. Which is cheaper depends almost entirely on two numbers — how busy the runners are, and how much operations time they consume.",
     ],
     sections: [
+      {
+        heading: "The comparison in numbers",
+        paragraphs: [
+          "GitHub's published hosted rates (November 2026): Linux $0.006 per minute on the standard 2-core runner, $0.012 on 4-core, $0.022 on 8-core, $0.042 on 16-core; Windows 2-core $0.010; macOS $0.062. At 100,000 minutes a month, the hosted bill alone comes to $600 (2-core), $1,200 (4-core), $2,200 (8-core), or $4,200 (16-core) — and a macOS minute costs roughly ten Linux minutes for the same wall-clock minute.",
+          "An independent break-even analysis, priced at the 30 November 2026 list rates with engineering time counted on the self-hosted side, puts the crossover at roughly 83,000 minutes a month. At 45,000 minutes, hosted cost $540 against $789 for the self-hosted fleet — hosted wins. At 150,000 minutes, hosted cost $1,800 against $1,315 — self-hosted wins. At 420,000 minutes, $5,040 against $3,061. Below the crossover you are paying for machines that sit idle; above it you are paying GitHub's margin on every minute.",
+          "The third column is managed runners — per-minute pricing with no fleet to patch. Published rates: Blacksmith $0.004 per minute for a 2-vCPU runner, Namespace $0.003 per minute of overage, Depot $0.006 per minute. SolveLang's Runner Minutes are $0.004 per minute, with a metering difference that matters on short jobs: GitHub rounds every job up to the whole minute, while Runner Minutes meter per second with a ten-second minimum. A 20-second job bills as a full minute on GitHub and as 20 seconds here — across thousands of short jobs, the rounding gap can outweigh the rate gap.",
+          "Utilisation is what moves the self-hosted column: the same analysis found a self-hosted machine at a 45% duty cycle delivering minutes at about $0.0043 each, against $0.012 for the hosted 4-core. At low utilisation the maths inverts, because the machine bills for every hour it exists while hosted bills only for the minutes jobs actually run.",
+        ],
+      },
       {
         heading: "The break-even math",
         paragraphs: [
@@ -206,11 +245,35 @@ export const blogPosts: BlogPost[] = [
         answer:
           "When utilisation is high and steady, jobs are long (so per-minute rounding hurts), and someone already owns the machines as part of their job. When any of the three is missing, hosted or managed runners usually win on total cost.",
       },
+      {
+        question: "How much do managed runner services charge per minute?",
+        answer:
+          "Published Linux rates cluster between $0.003 and $0.006 per minute: Namespace lists $0.003 per minute of overage, Blacksmith and SolveLang Runner Minutes $0.004, Depot $0.006 — against GitHub's $0.006 for the standard 2-core runner. Metering differs too: GitHub rounds each job up to the whole minute, while SolveLang meters per second with a ten-second minimum.",
+      },
     ],
+    cta: {
+      eyebrow: "SolveLang Runner Minutes",
+      heading: "The middle option is a service we sell",
+      body: "Runner Minutes run your jobs on our fleet at $0.004 per minute, metered per second with a ten-second minimum — no machines to patch, no idle fleet to feed. Packs run 5,000 minutes for $20, 25,000 for $100, and 100,000 for $400, and every GitHub account starts with 300 free Standard minutes (once per account).",
+      linkLabel: "Try Runner Minutes",
+      href: "/pricing/",
+    },
     sources: [
       {
         label: "GitHub Docs — About self-hosted runners (including the public-repository security warning)",
         url: "https://docs.github.com/en/actions/concepts/runners/about-self-hosted-runners",
+      },
+      {
+        label: "GitHub Docs — About billing for GitHub Actions (per-minute rates)",
+        url: "https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions",
+      },
+      {
+        label: "DEV — GitHub Actions self-hosted runners vs hosted minutes: the 83,000-minute break-even",
+        url: "https://dev.to/_d9e0e8cf1d78750485f339/github-actions-self-hosted-runners-vs-hosted-minutes-the-83000-minute-break-even-on-digitalocean-9eh",
+      },
+      {
+        label: "Qovery — Skip GitHub Actions minutes: ARC on EKS, managed runners, or Qovery",
+        url: "https://www.qovery.com/blog/github-actions-minutes-arc-eks-vs-managed-runners-vs-qovery",
       },
     ],
   },
@@ -222,7 +285,7 @@ export const blogPosts: BlogPost[] = [
       "The one command — claude mcp add — plus the three config scopes, how to verify the server connected, how remote HTTP servers and OAuth work, and the safety check to run before adding any server.",
     category: "MCP",
     datePublished: "2026-12-04",
-    dateModified: "2026-12-04",
+    dateModified: "2026-12-05",
     intro: [
       "One command adds a local MCP server to Claude Code: claude mcp add, the server's name, two dashes, and the command that starts the server. For example, to add a server that runs over npx: claude mcp add my-server -- npx -y my-mcp-server. Everything after the double dash is the command Claude Code will run, exactly as your shell would.",
     ],
@@ -261,6 +324,13 @@ export const blogPosts: BlogPost[] = [
           "Servers added with claude mcp add are picked up by new sessions. A running session may need /mcp to reconnect or a restart to see config changes, and project-scope servers ask for approval before their first use.",
       },
     ],
+    cta: {
+      eyebrow: "SolveLang MCP Server",
+      heading: "Add a server you can check",
+      body: "SolveLang's MCP server is free: 32 tools covering verification, runner minutes, and merge governance, published as @solvelang/mcp-server and listed in the official MCP registry under io.github.saiidz/solvelang — the listing, the package, and the source all point at the same publisher.",
+      linkLabel: "Get the SolveLang MCP server",
+      href: "/mcp/",
+    },
     sources: [
       {
         label: "Claude Code Docs — Connect Claude Code to tools via MCP",
@@ -280,7 +350,7 @@ export const blogPosts: BlogPost[] = [
       "AI made writing code fast and reading it the bottleneck — review time is up far more than merge volume. A review method for AI-written changes: run the checks, break the code, verify every dependency exists, and read the files agents skip.",
     category: "Code review",
     datePublished: "2026-12-04",
-    dateModified: "2026-12-04",
+    dateModified: "2026-12-05",
     intro: [
       "The bottleneck moved. Faros's 2026 engineering data (22,000 developers) found merges per developer up 16.2% with AI assistance, while median time in review rose 441.5%. Teams are not short of code; they are short of verified code. Reviewing an AI-written change with the habits built for human-written changes misses the failure modes that are specific to generated code.",
     ],
@@ -313,6 +383,13 @@ export const blogPosts: BlogPost[] = [
           "Verify that every newly introduced dependency actually exists and belongs to the publisher you expect. Hallucinated package names are measurable, common across models, and directly exploitable — and the check takes under a minute per package.",
       },
     ],
+    cta: {
+      eyebrow: "SolveLang Verification",
+      heading: "Let the checks speak first",
+      body: "Verification runs your repo's own checks on the combined tree and grades every finding, so your review time goes to the unverified remainder — the part that actually needs a human. Free for public repositories; the private-repo pilot is $900 one-time for up to 200 PR checks.",
+      linkLabel: "Start with the Verification pilot",
+      href: "/verification/pilot/",
+    },
     sources: [
       {
         label: "Veracode — AI-generated code security research",
