@@ -27,6 +27,12 @@ test("navigation uses the shared account menu and unique internal destinations",
   assert.match(header, /Sign out/);
   assert.match(header, /\/account\/live-center\//);
   assert.match(header, />Live Center</);
+  // The header's primary call to action follows the session: signed-in visitors
+  // get a Dashboard button to the account home, signed-out visitors get Start Free.
+  assert.match(header, /signedIn \? \(\s*<Link href="\/account\/"/);
+  assert.match(header, />Dashboard<\/Link>/);
+  assert.match(header, /<Link href="\/services\/"/);
+  assert.match(header, />Start Free<\/Link>/);
   assert.match(read("app/(english)/account/api-keys/page.tsx"), /\/account\/live-center\//);
   const links = [...primaryLinks, ...toolLinks];
   assert.equal(new Set(links.map((link) => link.href)).size, links.length);
@@ -88,10 +94,13 @@ test("header has exactly one menu, labelled Menu at every breakpoint, carrying t
   // Signed-in items appear in order: the signed-in header line, the four
   // account destinations, the site/tool links, and Sign out last.
   const signedInAt = header.indexOf("Signed in as");
-  const accountHomeAt = header.indexOf('href="/account/"');
-  const apiAccountAt = header.indexOf('href="/account/api-keys/"');
-  const liveCenterAt = header.indexOf('href="/account/live-center/"');
-  const buyMinutesAt = header.indexOf('href="/account/runner-minutes-checkout/"');
+  // The account destinations are looked up inside the menu (after the
+  // signed-in line): the header's Dashboard call to action also links to
+  // /account/ and sits earlier in the file, outside the menu.
+  const accountHomeAt = header.indexOf('href="/account/"', signedInAt);
+  const apiAccountAt = header.indexOf('href="/account/api-keys/"', signedInAt);
+  const liveCenterAt = header.indexOf('href="/account/live-center/"', signedInAt);
+  const buyMinutesAt = header.indexOf('href="/account/runner-minutes-checkout/"', signedInAt);
   const toolLinksAt = header.indexOf("toolLinks.map");
   const signOutAt = header.indexOf(': "Sign out"}');
   for (const at of [signedInAt, accountHomeAt, apiAccountAt, liveCenterAt, buyMinutesAt, toolLinksAt, signOutAt]) assert.notEqual(at, -1);
