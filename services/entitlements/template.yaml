@@ -198,7 +198,7 @@ Resources:
         Sourcemap: false
         Format: cjs
     Properties:
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x
       Handler: src/handler.handler
       CodeUri: .
       MemorySize: 256
@@ -279,7 +279,7 @@ Resources:
         Sourcemap: false
         Format: cjs
     Properties:
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x
       Handler: src/confirmation-worker.handler
       CodeUri: .
       MemorySize: 256
@@ -319,7 +319,7 @@ Resources:
         Sourcemap: false
         Format: cjs
     Properties:
-      Runtime: nodejs22.x
+      Runtime: nodejs24.x
       Handler: src/confirmation-dispatcher.handler
       CodeUri: .
       MemorySize: 256
