@@ -240,6 +240,23 @@ test("module routes proxy to the reviewed upstream paths with whitelisted query 
 
   await application(event("GET", "/accounting", { cookies, query: { email: operatorEmail, ignored: "x" } }));
   assert.match(calls[2], /\/internal\/admin\/accounting\?email=op%40example.com$/);
+
+  await application(event("GET", "/metrics", { cookies, query: { limit: "30", ignored: "x" } }));
+  assert.match(calls[3], /\/internal\/admin\/metrics\?limit=30$/);
+
+  await application(event("GET", "/metrics/day", { cookies, query: { date: "2026-12-05" } }));
+  assert.match(calls[4], /\/internal\/admin\/metrics\/day\?date=2026-12-05$/);
+});
+
+test("metrics routes require a signed session like every other module route", async () => {
+  const application = app();
+  const denied = await application(event("GET", "/metrics", { query: { limit: "30" } }));
+  assert.equal(denied.statusCode, 401);
+  assert.equal(JSON.parse(denied.body).code, "admin_session_required");
+
+  const deniedDay = await application(event("GET", "/metrics/day", { query: { date: "2026-12-05" } }));
+  assert.equal(deniedDay.statusCode, 401);
+  assert.equal(JSON.parse(deniedDay.body).code, "admin_session_required");
 });
 
 test("template no longer wires any password hash into the gateway function", async () => {
