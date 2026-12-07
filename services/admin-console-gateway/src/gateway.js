@@ -313,6 +313,12 @@ export function createAdminConsoleGateway({
       if (method === "GET" && path === "/balances") {
         return await proxy(event, "GET", "/internal/admin/balances", false);
       }
+      if (method === "GET" && path === "/metrics") {
+        return await proxy(event, "GET", `/internal/admin/metrics${queryString(event?.queryStringParameters, ["limit"])}`, false);
+      }
+      if (method === "GET" && path === "/metrics/day") {
+        return await proxy(event, "GET", `/internal/admin/metrics/day${queryString(event?.queryStringParameters, ["date"])}`, false);
+      }
       if (method === "GET" && path === "/accounting") {
         return await proxy(event, "GET", `/internal/admin/accounting${queryString(event?.queryStringParameters, ["accountId", "email", "username"])}`, false);
       }

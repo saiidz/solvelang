@@ -211,6 +211,252 @@
     }
   });
 
+  // --- Business module ---------------------------------------------------
+  //
+  // Reads the daily metrics snapshot through the gateway
+  // (GET /metrics -> /internal/admin/metrics). The page never
+  // queries Stripe or the ledger at render time. Before the first
+  // snapshot the read answers 404 metrics_not_ready and the section
+  // renders the pending state instead of figures.
+
+  // Curated sales-pipeline record (build brief, Dec 5 2026): the
+  // outreach state is NOT in AWS today, so v1 shows the wave-3
+  // batch state from this record. The desk updates these entries
+  // by hand as the sales motion moves; nothing here is computed.
+  const SALES_PIPELINE = [
+    { name: "InflectAI", meta: "Outreach sent Dec 5, 2026", due: "Follow-up due Dec 9" },
+    { name: "Aeon Karaoke", meta: "Outreach sent Dec 5, 2026", due: "Follow-up due Dec 9" },
+    { name: "Ostorlab", meta: "Outreach sent Dec 5, 2026", due: "Follow-up due Dec 9" },
+  ];
+  const SALES_PIPELINE_HINT = "Wave 3 · Batch 1";
+
+  const MONTHS = ["Jan", "Feb", "Mar", "Apr", "May", "Jun", "Jul", "Aug", "Sep", "Oct", "Nov", "Dec"];
+
+  function usd(cents) {
+    const value = Number(cents || 0) / 100;
+    const rendered = Number.isInteger(value) ? String(value) : value.toFixed(2);
+    return `$${rendered}`;
+  }
+
+  function dayLabel(value) {
+    const text = String(value || "").slice(0, 10);
+    const parts = text.split("-").map(Number);
+    if (parts.length !== 3 || parts.some(Number.isNaN)) return text;
+    return `${MONTHS[parts[1] - 1]} ${parts[2]}, ${parts[0]}`;
+  }
+
+  function bizPill(text, kind) {
+    return el("span", text, `biz-pill biz-pill-${kind}`);
+  }
+
+  function bizKpi(label, value, unit, note) {
+    const card = el("div", "", "biz-kpi");
+    card.append(el("p", label, "biz-kpi-label"));
+    const rendered = el("p", "", "biz-kpi-value");
+    rendered.append(document.createTextNode(String(value)));
+    if (unit) rendered.append(el("span", ` ${unit}`, "biz-kpi-unit"));
+    card.append(rendered, el("p", note, "biz-kpi-note"));
+    return card;
+  }
+
+  function bizPanel(title, hint) {
+    const panel = el("section", "", "biz-panel");
+    const head = el("div", "", "biz-panel-head");
+    head.append(el("h3", title));
+    if (hint) head.append(el("span", hint, "biz-hint"));
+    panel.append(head);
+    return panel;
+  }
+
+  function bizPendingState() {
+    const block = el("div", "", "biz-history-empty");
+    block.append(
+      el("p", "First snapshot pending", "biz-history-title"),
+      el("p", "The daily snapshot job has not run yet. When it does, this page fills with the current snapshot and one history row per day — no backfilled or estimated numbers.", "biz-history-text"),
+    );
+    return block;
+  }
+
+  function bizCustomers(metrics) {
+    const panel = bizPanel("Customers", `${metrics.customersTotal} on file · ${metrics.activeCustomersExternal} external`);
+    const customers = Array.isArray(metrics.customers) ? metrics.customers : [];
+    if (!customers.length) {
+      const body = el("div", "", "biz-panel-body");
+      body.append(el("p", "No customers on file.", "subtle"));
+      panel.append(body);
+      return panel;
+    }
+    const table = el("table", "", "biz-table");
+    const thead = el("thead");
+    const headRow = el("tr");
+    for (const label of ["Customer", "Type", "Status", "On file since"]) headRow.append(el("th", label));
+    thead.append(headRow);
+    const tbody = el("tbody");
+    for (const customer of customers) {
+      const row = el("tr");
+      const who = el("td");
+      who.append(el("span", customer.email || "", "biz-who"));
+      const type = el("td");
+      const kind = customer.kind === "owner" ? "owner" : customer.kind === "canary" ? "canary" : "external";
+      type.append(bizPill(kind === "owner" ? "Owner" : kind === "canary" ? "Canary" : "External", kind));
+      const status = el("td");
+      status.append(customer.hasActiveSubscription ? bizPill("Subscribed", "on") : bizPill("No subscription", "paused"));
+      row.append(who, type, status, el("td", dayLabel(customer.createdAt)));
+      tbody.append(row);
+    }
+    table.append(thead, tbody);
+    panel.append(table);
+    return panel;
+  }
+
+  function bizRunners(metrics) {
+    const totals = metrics.tenantTotals || { total: 0, paused: 0, totalMinuteBalance: 0 };
+    const panel = bizPanel("Runner balances", "Ledger");
+    const rows = el("div", "", "biz-stat-rows");
+    const statusRow = el("div", "", "biz-stat-row");
+    statusRow.append(el("span", "Tenant status", "biz-stat-k"));
+    const statusValue = el("span", "", "biz-stat-v");
+    if (!totals.total) statusValue.append(document.createTextNode("No tenants"));
+    else if (totals.paused === totals.total) statusValue.append(bizPill("All paused", "paused"));
+    else if (!totals.paused) statusValue.append(bizPill("None paused", "on"));
+    else statusValue.append(document.createTextNode(`${totals.paused} of ${totals.total} paused`));
+    statusRow.append(statusValue);
+    const balanceRow = el("div", "", "biz-stat-row");
+    balanceRow.append(el("span", "Total balance", "biz-stat-k"), el("span", `${totals.totalMinuteBalance} min`, "biz-stat-v"));
+    const tenantsRow = el("div", "", "biz-stat-row");
+    tenantsRow.append(el("span", "Tenants", "biz-stat-k"), el("span", String(totals.total), "biz-stat-v"));
+    rows.append(statusRow, balanceRow, tenantsRow);
+    panel.append(rows);
+    // Per-tenant rows: id, balance, paused mark. Purchased/used
+    // minutes are not rendered — the snapshot stores 0 for both
+    // (the ledger read exposes balances + pause state only).
+    for (const tenant of metrics.tenants || []) {
+      const section = el("div", "", "tenant");
+      const heading = el("h3", `${tenant.tenant || tenant.accountId} `);
+      if (tenant.paused) heading.append(el("span", "PAUSED", "badge"));
+      section.append(heading, el("p", `${tenant.minuteBalance} min balance`, "subtle"));
+      panel.append(section);
+    }
+    return panel;
+  }
+
+  function bizPipeline() {
+    const panel = bizPanel("Sales pipeline", SALES_PIPELINE_HINT);
+    const list = el("ul", "", "biz-pipeline-list");
+    for (const item of SALES_PIPELINE) {
+      const entry = el("li", "", "biz-pipe-item");
+      entry.append(
+        el("span", item.name, "biz-pipe-name"),
+        el("span", item.meta, "biz-pipe-meta"),
+        el("span", item.due, "biz-pipe-due"),
+      );
+      list.append(entry);
+    }
+    panel.append(list);
+    return panel;
+  }
+
+  function bizHistory(days) {
+    const panel = bizPanel("Daily history", "Snapshots");
+    if (!days.length) {
+      const block = el("div", "", "biz-history-empty");
+      block.append(
+        el("p", "Not ready yet", "biz-history-title"),
+        el("p", "History begins the day the daily snapshot job runs for the first time. Each run adds one row per day — no backfilled or estimated numbers.", "biz-history-text"),
+      );
+      panel.append(block);
+      return panel;
+    }
+    const table = el("table", "", "biz-table");
+    const thead = el("thead");
+    const headRow = el("tr");
+    for (const label of ["Date", "Customers", "MRR", "Sales", "Balances"]) headRow.append(el("th", label));
+    thead.append(headRow);
+    const tbody = el("tbody");
+    for (const day of days) {
+      const m = day.metrics || {};
+      const row = el("tr");
+      row.append(
+        el("td", dayLabel(day.date)),
+        el("td", String(m.activeCustomersExternal ?? 0)),
+        el("td", usd(m.mrrExternalUsdCents)),
+        el("td", usd(m.salesAllTime?.netCents)),
+        el("td", `${m.tenantTotals?.totalMinuteBalance ?? 0} min`),
+      );
+      tbody.append(row);
+    }
+    table.append(thead, tbody);
+    panel.append(table);
+    return panel;
+  }
+
+  function renderBusiness(payload) {
+    const box = $("business-results");
+    box.replaceChildren();
+    const { current, days } = payload;
+    const metrics = current.metrics || {};
+
+    box.append(el("p", `Snapshot ${dayLabel(current.date)} · computed ${String(current.computedAt || "").replace("T", " ").slice(0, 19)} UTC`, "subtle"));
+
+    const byStatus = metrics.subscriptionsByStatus || {};
+    const byProduct = metrics.subscriptionsByProduct || {};
+    const productNote = Object.entries(byProduct).map(([name, count]) => `${name}: ${count}`).join(" · ");
+    const kpis = el("section", "", "biz-kpis");
+    kpis.append(
+      bizKpi(
+        "Active customers",
+        metrics.activeCustomersExternal ?? 0,
+        "external",
+        metrics.activeCustomersExternal
+          ? `${metrics.customersTotal} on file · ${metrics.activeCustomersTotal} with active subscriptions.`
+          : `${metrics.customersTotal} on file — all owner and canary accounts.`,
+      ),
+      bizKpi(
+        "MRR — external",
+        usd(metrics.mrrExternalUsdCents),
+        "",
+        metrics.mrrExternalUsdCents
+          ? `All-customer MRR ${usd(metrics.mrrUsdCents)}.`
+          : "No external customer is paying a subscription yet.",
+      ),
+      bizKpi(
+        "Sales — all time",
+        usd(metrics.salesAllTime?.netCents),
+        "",
+        `Last 30 days ${usd(metrics.salesLast30d?.netCents)}.${metrics.salesAllTime?.refundedCents ? ` Refunded ${usd(metrics.salesAllTime.refundedCents)} all time.` : ""}`,
+      ),
+      bizKpi(
+        "Active subscriptions",
+        byStatus.active ?? 0,
+        "",
+        productNote || "No subscriptions.",
+      ),
+    );
+    box.append(kpis);
+
+    const gridA = el("div", "", "biz-grid");
+    gridA.append(bizCustomers(metrics), bizRunners(metrics));
+    box.append(gridA);
+
+    const gridB = el("div", "", "biz-grid");
+    gridB.append(bizPipeline(), bizHistory(Array.isArray(days) ? days : []));
+    box.append(gridB);
+  }
+
+  $("business-load").addEventListener("click", async () => {
+    const box = $("business-results");
+    box.replaceChildren(el("p", "Loading business…", "subtle"));
+    try {
+      renderBusiness(await request("/metrics?limit=30"));
+    } catch (error) {
+      if (error.code === "metrics_not_ready") {
+        box.replaceChildren(bizPendingState());
+      } else {
+        box.replaceChildren(el("p", error.message, "error"));
+      }
+    }
+  });
+
   // --- Sign-in -----------------------------------------------------------
 
   $("login-form").addEventListener("submit", async (event) => {
