@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { serveStaticAsset } from "./statics.js";
 
 export const ADMIN_COOKIE = "__Host-solvelang-admin";
 export const ADMIN_SESSION_SECONDS = 8 * 60 * 60;
@@ -157,8 +158,15 @@ function queryString(input = {}, keys) {
 
 function route(event) {
   const path = (event?.rawPath ?? "/").replace(/\/$/, "") || "/";
-  const prefix = "/admin-gateway";
-  return path.startsWith(prefix) ? path.slice(prefix.length) || "/" : path;
+  // The console's data API is mounted at /admin/gateway (console at
+  // solve-lang.com/admin); the legacy /admin-gateway mount is kept
+  // for backward compatibility during the transition. Both strip to
+  // the same internal routes.
+  for (const prefix of ["/admin/gateway", "/admin-gateway"]) {
+    if (path === prefix) return "/";
+    if (path.startsWith(`${prefix}/`)) return path.slice(prefix.length);
+  }
+  return path;
 }
 
 function guardedAccessMutation(event) {
@@ -227,6 +235,24 @@ export function createAdminConsoleGateway({
   return async function handle(event) {
     try {
       const method = event?.requestContext?.http?.method ?? "GET";
+      // The gateway also serves the console's static assets itself
+      // (see statics.js), mounted under /admin on the console origin:
+      // /admin and /admin/<asset> are the page (GET/HEAD, no session —
+      // the login page must load before a session exists); the data
+      // API lives under /admin/gateway (legacy mount: /admin-gateway).
+      // Anything else is a 404, and only the two gateway mounts reach
+      // the session-guarded routes below, so a bare data path (e.g.
+      // /metrics or /admin/metrics) can never be proxied.
+      const rawPath = (event?.rawPath ?? "/").replace(/\/$/, "") || "/";
+      const isGatewayPath = rawPath === "/admin/gateway" || rawPath.startsWith("/admin/gateway/")
+        || rawPath === "/admin-gateway" || rawPath.startsWith("/admin-gateway/");
+      if (!isGatewayPath) {
+        if ((method === "GET" || method === "HEAD") && (rawPath === "/admin" || rawPath.startsWith("/admin/"))) {
+          const asset = serveStaticAsset(rawPath.slice("/admin".length) || "/", method);
+          if (asset) return asset;
+        }
+        return response(responseOrigin(event), 404, { error: "Not found.", code: "not_found" });
+      }
       const path = route(event);
       if (method === "OPTIONS") return response(responseOrigin(event), 204, {});
 

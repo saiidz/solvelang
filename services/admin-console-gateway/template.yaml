@@ -81,6 +81,34 @@ Resources:
       RouteKey: 'ANY /admin-gateway/{proxy+}'
       Target: !Sub integrations/${AdminGatewayIntegration}
 
+  # The console mount: /admin on the main domain (solve-lang.com/admin,
+  # the CRS way — a path, not a subdomain). The www CloudFront
+  # distribution forwards /admin* to this API (a deploy-time desk step,
+  # not part of this template); the gateway function serves the
+  # console's static assets under /admin and its data API under
+  # /admin/gateway (src/gateway.js + src/statics.js). Route selection
+  # is per-path-segment, so these routes never shadow the legacy
+  # /admin-gateway/{proxy+} route above, which stays in place for
+  # backward compatibility during the transition.
+  AdminGatewayAdminRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Condition: GatewayEnabled
+    Properties:
+      ApiId: !Ref AdminGatewayApi
+      RouteKey: 'ANY /admin/{proxy+}'
+      Target: !Sub integrations/${AdminGatewayIntegration}
+
+  # A greedy {proxy+} label needs at least one path segment, so the
+  # console root (/admin itself) gets its own route to the same
+  # integration.
+  AdminGatewayAdminRootRoute:
+    Type: AWS::ApiGatewayV2::Route
+    Condition: GatewayEnabled
+    Properties:
+      ApiId: !Ref AdminGatewayApi
+      RouteKey: 'ANY /admin'
+      Target: !Sub integrations/${AdminGatewayIntegration}
+
   AdminGatewayStage:
     Type: AWS::ApiGatewayV2::Stage
     Condition: GatewayEnabled
@@ -113,3 +141,7 @@ Outputs:
   AdminGatewayBaseUrl:
     Condition: GatewayEnabled
     Value: !Sub https://${AdminGatewayApi}.execute-api.${AWS::Region}.amazonaws.com/admin-gateway
+  AdminConsoleUrl:
+    Condition: GatewayEnabled
+    Description: The console is served at solve-lang.com/admin once the www CloudFront distribution forwards /admin* to this API (deploy-time desk step).
+    Value: https://www.solve-lang.com/admin
