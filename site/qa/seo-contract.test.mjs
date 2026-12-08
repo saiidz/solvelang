@@ -78,7 +78,7 @@ test("robots policy allows search crawlers without exposing private paths", () =
     assert.match(robots, new RegExp(crawler.replace(/[.*+?^${}()|[\]\\]/g, "\\$&")));
   }
 
-  for (const privatePath of ["/account", "/api", "/checkout", "/success"]) {
+  for (const privatePath of ["/account", "/api/", "/checkout", "/success"]) {
     assert.ok(robots.includes(`\"${privatePath}\"`), `robots must exclude ${privatePath}`);
   }
 
