@@ -307,3 +307,34 @@ test("allowlist rejects non-HTTPS entries at startup", () => {
     /Admin origin must use HTTPS/,
   );
 });
+
+test("GET routes accept an allowlisted Referer when Origin is absent (browsers omit Origin on same-origin GETs)", async () => {
+  const application = app();
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
+  const token = cookieToken(login);
+  const cookies = [`${ADMIN_COOKIE}=${token}`];
+
+  // No Origin + allowlisted Referer: the data GET is proxied.
+  const proxied = await application({ ...event("GET", "/customers"), headers: { origin: undefined, referer: `${origin}/admin` }, cookies });
+  assert.equal(proxied.statusCode, 200);
+
+  // No Origin + foreign Referer: denied.
+  const evilReferer = await application({ ...event("GET", "/customers"), headers: { origin: undefined, referer: "https://evil.example.com/" }, cookies });
+  assert.equal(evilReferer.statusCode, 403);
+  assert.equal(JSON.parse(evilReferer.body).code, "origin_denied");
+
+  // No Origin + no Referer: denied.
+  const noSignals = await application({ ...event("GET", "/customers"), headers: { origin: undefined }, cookies });
+  assert.equal(noSignals.statusCode, 403);
+  assert.equal(JSON.parse(noSignals.body).code, "origin_denied");
+
+  // GET /session with no Origin + allowlisted Referer: normal answer.
+  const session = await application({ ...event("GET", "/session"), headers: { origin: undefined, referer: `${origin}/admin` }, cookies });
+  assert.equal(session.statusCode, 200);
+  assert.equal(JSON.parse(session.body).authenticated, true);
+
+  // POST login with no Origin stays denied, even with a good Referer.
+  const loginNoOrigin = await application(event("POST", "/session/login", { headers: { origin: undefined, referer: `${origin}/admin` }, body: { email: operatorEmail, password } }));
+  assert.equal(loginNoOrigin.statusCode, 403);
+  assert.equal(JSON.parse(loginNoOrigin.body).code, "origin_denied");
+});

@@ -131,11 +131,29 @@ function parseAdminOrigins(adminOrigin) {
 }
 
 function assertOrigin(event, adminOrigins) {
-  if (!adminOrigins.includes(header(event, "origin"))) {
-    const error = new Error("origin_denied");
-    error.statusCode = 403;
-    throw error;
+  const presented = header(event, "origin");
+  if (presented) {
+    if (adminOrigins.includes(presented)) return;
+  } else if (String(event?.requestContext?.http?.method ?? "").toUpperCase() === "GET") {
+    // Browsers do not send an Origin header on same-origin GET
+    // fetches, so a console data GET arrives with no Origin at all.
+    // For GET only, fall back to the Referer header's origin — the
+    // second standard browser signal — checked against the same
+    // allowlist. Non-GET requests with no Origin stay denied, and a
+    // present-but-unlisted Origin is denied above, never rescued by
+    // a Referer.
+    const referer = header(event, "referer");
+    let refererOrigin;
+    try {
+      refererOrigin = referer ? new URL(referer).origin : undefined;
+    } catch {
+      refererOrigin = undefined;
+    }
+    if (adminOrigins.includes(refererOrigin)) return;
   }
+  const error = new Error("origin_denied");
+  error.statusCode = 403;
+  throw error;
 }
 
 function sessionCookie(token) {
