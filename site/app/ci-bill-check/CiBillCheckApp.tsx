@@ -38,7 +38,7 @@ function TypedMinutesEstimator() {
   return (
     <div className="mb-8 rounded-3xl border border-line bg-panel p-6">
       <h2 className="text-xl font-semibold text-ink">Estimate from your bill&apos;s minutes</h2>
-      <p className="mt-2 text-sm leading-6 text-muted">Type the minutes from your own GitHub bill - the whole minutes GitHub billed you for, by operating system. The GitHub figure prices those minutes on GitHub&apos;s <a href="/minutes-cost/" className="font-semibold text-accent">January 2026 rate card</a> (Linux bash.006/min, Windows bash.010/min, macOS bash.062/min). The SolveLang figure is those same minutes at SolveLang Standard&apos;s bash.004/min, metered per second. This is an estimate from your invoice numbers, computed here in your browser - nothing is sent anywhere. Typed minutes are already whole billed minutes, so this mode measures no rounding: for your measured rounding number, run the real-runs check below, which prices your repository&apos;s actual job seconds.</p>
+      <p className="mt-2 text-sm leading-6 text-muted">Type the minutes from your own GitHub bill - the whole minutes GitHub billed you for, by operating system. The GitHub figure prices those minutes on GitHub&apos;s <a href="/minutes-cost/" className="font-semibold text-accent">January 2026 rate card</a> (Linux $0.006/min, Windows $0.010/min, macOS $0.062/min). The SolveLang figure is those same minutes at SolveLang Standard&apos;s $0.004/min, metered per second. This is an estimate from your invoice numbers, computed here in your browser - nothing is sent anywhere. Typed minutes are already whole billed minutes, so this mode measures no rounding: for your measured rounding number, run the real-runs check below, which prices your repository&apos;s actual job seconds.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         <div>
           <label className="block text-sm font-medium text-ink" htmlFor="typed-linux">Linux minutes</label>
@@ -55,7 +55,7 @@ function TypedMinutesEstimator() {
       </div>
       <div className="mt-4 space-y-2 text-sm leading-6 text-ink">
         <p>GitHub&apos;s bill for these minutes: Linux {formatUsd(estimate.github.linuxUsd)} + Windows {formatUsd(estimate.github.windowsUsd)} + macOS {formatUsd(estimate.github.macosUsd)} = {formatUsd(estimate.github.totalUsd)}.</p>
-        <p>The same {estimate.totalMinutes.toLocaleString("en-US")} minutes on SolveLang Standard at bash.004/min metered per second: {formatUsd(estimate.solvelangStandardUsd)}.</p>
+        <p>The same {estimate.totalMinutes.toLocaleString("en-US")} minutes on SolveLang Standard at $0.004/min metered per second: {formatUsd(estimate.solvelangStandardUsd)}.</p>
         <p>Difference on these typed minutes: {formatUsd(estimate.differenceUsd)} - before any rounding is counted. Your rounding number is measured, not typed: the real-runs check below reads it from your actual jobs.</p>
       </div>
       <p className="mt-3 text-sm leading-6 text-muted">Rates: {TYPED_RATES_PROVENANCE}</p>
