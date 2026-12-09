@@ -323,10 +323,14 @@ test("GET routes accept an allowlisted Referer when Origin is absent (browsers o
   assert.equal(evilReferer.statusCode, 403);
   assert.equal(JSON.parse(evilReferer.body).code, "origin_denied");
 
-  // No Origin + no Referer: denied.
+  // No Origin + no Referer: proxied. This is the console's own real
+  // shape — the page's no-referrer meta strips Referer and browsers
+  // omit Origin on same-origin GETs — and the check runs behind the
+  // session gate, whose __Host SameSite=Strict cookie no cross-site
+  // request can carry. (Was "denied" until Dec 8, when exactly this
+  // case turned out to be every data call the console makes.)
   const noSignals = await application({ ...event("GET", "/customers"), headers: { origin: undefined }, cookies });
-  assert.equal(noSignals.statusCode, 403);
-  assert.equal(JSON.parse(noSignals.body).code, "origin_denied");
+  assert.equal(noSignals.statusCode, 200);
 
   // GET /session with no Origin + allowlisted Referer: normal answer.
   const session = await application({ ...event("GET", "/session"), headers: { origin: undefined, referer: `${origin}/admin` }, cookies });

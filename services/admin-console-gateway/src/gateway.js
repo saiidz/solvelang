@@ -137,15 +137,22 @@ function assertOrigin(event, adminOrigins) {
   } else if (String(event?.requestContext?.http?.method ?? "").toUpperCase() === "GET") {
     // Browsers do not send an Origin header on same-origin GET
     // fetches, so a console data GET arrives with no Origin at all.
-    // For GET only, fall back to the Referer header's origin — the
-    // second standard browser signal — checked against the same
-    // allowlist. Non-GET requests with no Origin stay denied, and a
-    // present-but-unlisted Origin is denied above, never rescued by
-    // a Referer.
+    // When a Referer IS presented, its origin must be allowlisted.
+    // When NEITHER signal is presented, the request can only be a
+    // same-origin browser fetch (the console page itself sends no
+    // Referer — its own no-referrer meta strips it), a direct
+    // navigation, or a non-browser client: every caller that can
+    // present an origin signal is checked above, and this check
+    // runs only behind the session gate in proxy() — the __Host,
+    // SameSite=Strict session cookie, which no cross-site request
+    // can carry, is the boundary for header-less requests. Denying
+    // them broke the console's own data calls (Dec 8) without
+    // stopping any caller that was not already past the session.
     const referer = header(event, "referer");
+    if (!referer) return;
     let refererOrigin;
     try {
-      refererOrigin = referer ? new URL(referer).origin : undefined;
+      refererOrigin = new URL(referer).origin;
     } catch {
       refererOrigin = undefined;
     }
