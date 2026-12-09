@@ -8,6 +8,7 @@ import { explainSolveGraphImpact } from "./solve-graph-impact-explanation.js";
 import { searchSolveGraphNodesRanked } from "./solve-graph-ranked-search.js";
 import { findSolveGraphShortestPath } from "./solve-graph-shortest-path.js";
 import { TeamError, TeamStore, countActiveSeats, memberView, teamStoreFromEnvironment, teamView } from "./team.js";
+import { accountTokenValidatorFromEnvironment, type AccountTokenValidator } from "./account-validator.js";
 import type { TeamRecord } from "./team.js";
 import { createTeamBillingSync } from "./team-billing.js";
 import type { TeamBillingSync } from "./team-billing.js";
@@ -441,6 +442,7 @@ export type RemoteHttpServerOptions = Readonly<{
   billingToken?: string;
   teamBillingSync?: TeamBillingSync;
   teamStore?: TeamStore;
+  accountTokenValidator?: AccountTokenValidator;
   authMode?: RemoteAuthMode;
   mcpPath?: string;
   openaiChallengeToken?: string;
@@ -462,6 +464,7 @@ export function createRemoteSolveLangHttpServer(options: RemoteHttpServerOptions
   }
 
   const teamStore = options.teamStore;
+  const accountTokenValidator = authMode === "bearer" ? options.accountTokenValidator : undefined;
 
   function bearerValue(req: IncomingMessage): string | undefined {
     const header = req.headers.authorization;
@@ -708,8 +711,14 @@ export function createRemoteSolveLangHttpServer(options: RemoteHttpServerOptions
       if (authMode === "bearer" && !isSingleUser(req)) {
         const teamPrincipal = teamStore ? await teamStore.authenticate(bearerValue(req)) : undefined;
         if (!teamPrincipal) {
-          sendJson(res, 401, { error: "unauthorized" }, { "WWW-Authenticate": "Bearer" });
-          return;
+          // Self-serve account tokens (slmcp_) validate against the
+          // API Access service; the validator fails closed and only
+          // ever sees strictly-shaped tokens.
+          const accountPrincipal = accountTokenValidator ? await accountTokenValidator.authenticate(bearerValue(req)) : undefined;
+          if (!accountPrincipal) {
+            sendJson(res, 401, { error: "unauthorized" }, { "WWW-Authenticate": "Bearer" });
+            return;
+          }
         }
       }
 
@@ -749,6 +758,7 @@ export type StartRemoteSolveLangServerOptions = Readonly<{
   billingToken?: string;
   teamBillingSync?: TeamBillingSync;
   teamStore?: TeamStore;
+  accountTokenValidator?: AccountTokenValidator;
   authMode?: RemoteAuthMode;
   host?: string;
   port?: number;
@@ -793,7 +803,8 @@ export async function startRemoteSolveLangServer(options: StartRemoteSolveLangSe
   const mcpPath = options.mcpPath ?? process.env.SOLVELANG_REMOTE_PATH ?? REMOTE_MCP_DEFAULT_PATH;
   const rateLimit = options.rateLimit ?? remoteRateLimitFromEnvironment();
   const teamStore = options.teamStore ?? (authMode === "bearer" ? await teamStoreFromEnvironment() : undefined);
-  const server = createRemoteSolveLangHttpServer({ bearerToken, testToken, billingToken, teamBillingSync, authMode, mcpPath, openaiChallengeToken, rateLimit, teamStore });
+  const accountTokenValidator = options.accountTokenValidator ?? (authMode === "bearer" ? accountTokenValidatorFromEnvironment() : undefined);
+  const server = createRemoteSolveLangHttpServer({ bearerToken, testToken, billingToken, teamBillingSync, authMode, mcpPath, openaiChallengeToken, rateLimit, teamStore, accountTokenValidator });
   await new Promise<void>((resolve, reject) => {
     const onError = (error: Error) => {
       server.off("listening", onListening);
