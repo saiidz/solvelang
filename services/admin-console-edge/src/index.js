@@ -109,8 +109,23 @@ export async function handleAdminIngress(request, env, fetchImpl = fetch) {
     return serveReviewedStaticAsset(request, env);
   }
 
+  // The console is used from more than one of the owner's own
+  // addresses (the admin subdomain and the site's www/apex /admin
+  // page). ADMIN_ALLOWED_ORIGINS carries the full comma-separated
+  // allowlist when configured; without it, only ADMIN_ORIGIN itself
+  // is allowed, as before. The upstream Origin is still rewritten
+  // to ADMIN_ORIGIN below — this list only decides what a browser
+  // may present.
+  const allowedOrigins = String(env.ADMIN_ALLOWED_ORIGINS || "")
+    .split(",")
+    .map((value) => value.trim())
+    .filter(Boolean);
   const presentedOrigin = request.headers.get("origin");
-  if (presentedOrigin && presentedOrigin !== adminOrigin) {
+  if (
+    presentedOrigin &&
+    presentedOrigin !== adminOrigin &&
+    !allowedOrigins.includes(presentedOrigin)
+  ) {
     return json(403, { error: "Origin denied.", code: "origin_denied" });
   }
 

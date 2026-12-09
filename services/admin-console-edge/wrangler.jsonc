@@ -6,6 +6,7 @@
   "workers_dev": false,
   "vars": {
     "ADMIN_ORIGIN": "https://admin.solve-lang.com",
+    "ADMIN_ALLOWED_ORIGINS": "https://admin.solve-lang.com,https://www.solve-lang.com,https://solve-lang.com",
     "ADMIN_GATEWAY_UPSTREAM": "https://ru2uokfkge.execute-api.us-east-2.amazonaws.com/admin-gateway"
   },
   "routes": [
