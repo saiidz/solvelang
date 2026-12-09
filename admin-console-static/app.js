@@ -48,10 +48,14 @@
     loginPanel.classList.toggle("hidden", signedIn);
     appPanel.classList.toggle("hidden", !signedIn);
     if (operator?.email) $("operator-line").textContent = `Signed in as ${operator.email}`;
+    if (signedIn) {
+      selectTab("business");
+    }
     if (!signedIn) {
       customerPanel.classList.add("hidden");
       customer = null;
       csrfToken = "";
+      businessAutoLoaded = false;
       $("operator-line").textContent = "";
     }
   }
@@ -566,6 +570,31 @@
       $("task-due").value = "";
     } catch (error) { appError.textContent = error.message; }
   });
+
+  // --- Console tabs ---------------------------------------------------------
+  // The console frame: five tabs over the existing sections. Business is
+  // the landing tab (the designed console opens on the business page) and
+  // its figures load once per sign-in; the button stays for refreshes.
+  const tabButtons = Array.from(document.querySelectorAll("[data-tab]"));
+  const tabPanels = Array.from(document.querySelectorAll("[data-panel]"));
+  let businessAutoLoaded = false;
+
+  function selectTab(name) {
+    for (const button of tabButtons) {
+      button.setAttribute("aria-selected", button.dataset.tab === name ? "true" : "false");
+    }
+    for (const panel of tabPanels) {
+      panel.classList.toggle("hidden", panel.dataset.panel !== name);
+    }
+    if (name === "business" && !businessAutoLoaded && !appPanel.classList.contains("hidden")) {
+      businessAutoLoaded = true;
+      $("business-load").click();
+    }
+  }
+
+  for (const button of tabButtons) {
+    button.addEventListener("click", () => selectTab(button.dataset.tab));
+  }
 
   request("/session").then((session) => {
     csrfToken = session.csrfToken;
