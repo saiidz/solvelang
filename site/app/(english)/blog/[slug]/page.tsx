@@ -85,6 +85,16 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             ))}
           </section>
         ))}
+        <aside className="mt-12 max-w-3xl rounded-3xl border border-line bg-panel p-6 sm:p-8">
+          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-accent">{post.cta.eyebrow}</p>
+          <h2 className="mt-3 text-2xl font-semibold tracking-tight">{post.cta.heading}</h2>
+          <p className="mt-3 leading-7 text-muted">{post.cta.body}</p>
+          <p className="mt-6">
+            <Link href={post.cta.href} className="inline-block rounded-lg bg-accent-solid px-5 py-3 font-semibold text-on-accent">
+              {post.cta.linkLabel}
+            </Link>
+          </p>
+        </aside>
         <h2 className="mt-12 text-2xl font-semibold tracking-tight sm:text-3xl">Questions, answered briefly</h2>
         {post.faq.map((item) => (
           <div key={item.question} className="mt-6 max-w-3xl">

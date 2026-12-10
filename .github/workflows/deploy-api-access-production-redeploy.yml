@@ -71,6 +71,7 @@ jobs:
       SECURITY_SCAN_ENABLED: ${{ vars.SECURITY_SCAN_ENABLED }}
       CI_BILL_CHECK_ENABLED: ${{ vars.CI_BILL_CHECK_ENABLED }}
       API_KEY_PEPPER: ${{ secrets.API_KEY_PEPPER }}
+      MCP_VALIDATION_SECRET: ${{ secrets.MCP_VALIDATION_SECRET }}
       API_ACCESS_ADMIN_SECRET: ${{ secrets.API_ACCESS_ADMIN_SECRET }}
       CUSTOMER_AUTH_PEPPER: ${{ secrets.CUSTOMER_AUTH_PEPPER }}
       TURNSTILE_SECRET_KEY: ${{ secrets.TURNSTILE_SECRET_KEY }}
@@ -206,6 +207,7 @@ jobs:
           totp_enabled="$(jq -r '[.Stacks[0].Parameters[]? | select(.ParameterKey == "CustomerTotpEnabled") | .ParameterValue] | first // "false"' <<<"$stack")"
           totp_kms="$(jq -r '[.Stacks[0].Parameters[]? | select(.ParameterKey == "CustomerTotpKmsKeyArn") | .ParameterValue] | first // empty' <<<"$stack")"
           crm_enabled="$(jq -r '[.Stacks[0].Parameters[]? | select(.ParameterKey == "AdminCrmEnabled") | .ParameterValue] | first // "false"' <<<"$stack")"
+          mcp_enabled="$(jq -r '[.Stacks[0].Parameters[]? | select(.ParameterKey == "McpTokensEnabled") | .ParameterValue] | first // "false"' <<<"$stack")"
           billing_enabled="$(jq -r '[.Stacks[0].Parameters[]? | select(.ParameterKey == "SubscriptionBillingEnabled") | .ParameterValue] | first // empty' <<<"$stack")"
           [[ -n "$totp_kms" ]] || totp_kms="$DISABLED_TOTP_KMS_ARN"
 
@@ -214,6 +216,10 @@ jobs:
           [[ "$billing_enabled" == true ]] || { echo "Production subscription billing must already be enabled for a state-preserving redeploy." >&2; exit 1; }
           [[ "$totp_enabled" == true || "$totp_enabled" == false ]]
           [[ "$crm_enabled" == true || "$crm_enabled" == false ]]
+          [[ "$mcp_enabled" == true || "$mcp_enabled" == false ]]
+          if [[ "$mcp_enabled" == true ]]; then
+            [[ -n "${MCP_VALIDATION_SECRET:-}" && ${#MCP_VALIDATION_SECRET} -ge 32 ]] || { echo "Enabled MCP tokens require the MCP_VALIDATION_SECRET environment secret (32+ characters)." >&2; exit 1; }
+          fi
           [[ "$totp_kms" =~ ^arn:[a-z0-9-]+:kms:[a-z0-9-]+:[0-9]{12}:key/.+$ ]]
 
           if [[ "$totp_enabled" == true ]]; then
@@ -231,6 +237,7 @@ jobs:
             echo "totp_enabled=$totp_enabled"
             echo "totp_kms=$totp_kms"
             echo "crm_enabled=$crm_enabled"
+            echo "mcp_enabled=$mcp_enabled"
             echo "billing_enabled=$billing_enabled"
           } >> "$GITHUB_OUTPUT"
 
@@ -470,6 +477,7 @@ jobs:
           PRESERVED_TOTP_ENABLED: ${{ steps.before.outputs.totp_enabled }}
           PRESERVED_TOTP_KMS: ${{ steps.before.outputs.totp_kms }}
           PRESERVED_CRM_ENABLED: ${{ steps.before.outputs.crm_enabled }}
+          PRESERVED_MCP_ENABLED: ${{ steps.before.outputs.mcp_enabled }}
         shell: bash
         run: |
           set -euo pipefail
@@ -479,6 +487,8 @@ jobs:
             CustomerAccountsEnabled="true"
             CustomerTotpEnabled="$PRESERVED_TOTP_ENABLED"
             CustomerTotpKmsKeyArn="$PRESERVED_TOTP_KMS"
+            McpTokensEnabled="$PRESERVED_MCP_ENABLED"
+            McpValidationSecret="$MCP_VALIDATION_SECRET"
             AdminCrmEnabled="$PRESERVED_CRM_ENABLED"
             SubscriptionBillingEnabled="true"
             SiteOrigin="$SITE_ORIGIN"

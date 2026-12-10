@@ -1,4 +1,5 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
+import { serveStaticAsset } from "./statics.js";
 
 export const ADMIN_COOKIE = "__Host-solvelang-admin";
 export const ADMIN_SESSION_SECONDS = 8 * 60 * 60;
@@ -130,11 +131,36 @@ function parseAdminOrigins(adminOrigin) {
 }
 
 function assertOrigin(event, adminOrigins) {
-  if (!adminOrigins.includes(header(event, "origin"))) {
-    const error = new Error("origin_denied");
-    error.statusCode = 403;
-    throw error;
+  const presented = header(event, "origin");
+  if (presented) {
+    if (adminOrigins.includes(presented)) return;
+  } else if (String(event?.requestContext?.http?.method ?? "").toUpperCase() === "GET") {
+    // Browsers do not send an Origin header on same-origin GET
+    // fetches, so a console data GET arrives with no Origin at all.
+    // When a Referer IS presented, its origin must be allowlisted.
+    // When NEITHER signal is presented, the request can only be a
+    // same-origin browser fetch (the console page itself sends no
+    // Referer — its own no-referrer meta strips it), a direct
+    // navigation, or a non-browser client: every caller that can
+    // present an origin signal is checked above, and this check
+    // runs only behind the session gate in proxy() — the __Host,
+    // SameSite=Strict session cookie, which no cross-site request
+    // can carry, is the boundary for header-less requests. Denying
+    // them broke the console's own data calls (Dec 8) without
+    // stopping any caller that was not already past the session.
+    const referer = header(event, "referer");
+    if (!referer) return;
+    let refererOrigin;
+    try {
+      refererOrigin = new URL(referer).origin;
+    } catch {
+      refererOrigin = undefined;
+    }
+    if (adminOrigins.includes(refererOrigin)) return;
   }
+  const error = new Error("origin_denied");
+  error.statusCode = 403;
+  throw error;
 }
 
 function sessionCookie(token) {
@@ -157,8 +183,15 @@ function queryString(input = {}, keys) {
 
 function route(event) {
   const path = (event?.rawPath ?? "/").replace(/\/$/, "") || "/";
-  const prefix = "/admin-gateway";
-  return path.startsWith(prefix) ? path.slice(prefix.length) || "/" : path;
+  // The console's data API is mounted at /admin/gateway (console at
+  // solve-lang.com/admin); the legacy /admin-gateway mount is kept
+  // for backward compatibility during the transition. Both strip to
+  // the same internal routes.
+  for (const prefix of ["/admin/gateway", "/admin-gateway"]) {
+    if (path === prefix) return "/";
+    if (path.startsWith(`${prefix}/`)) return path.slice(prefix.length);
+  }
+  return path;
 }
 
 function guardedAccessMutation(event) {
@@ -227,6 +260,24 @@ export function createAdminConsoleGateway({
   return async function handle(event) {
     try {
       const method = event?.requestContext?.http?.method ?? "GET";
+      // The gateway also serves the console's static assets itself
+      // (see statics.js), mounted under /admin on the console origin:
+      // /admin and /admin/<asset> are the page (GET/HEAD, no session —
+      // the login page must load before a session exists); the data
+      // API lives under /admin/gateway (legacy mount: /admin-gateway).
+      // Anything else is a 404, and only the two gateway mounts reach
+      // the session-guarded routes below, so a bare data path (e.g.
+      // /metrics or /admin/metrics) can never be proxied.
+      const rawPath = (event?.rawPath ?? "/").replace(/\/$/, "") || "/";
+      const isGatewayPath = rawPath === "/admin/gateway" || rawPath.startsWith("/admin/gateway/")
+        || rawPath === "/admin-gateway" || rawPath.startsWith("/admin-gateway/");
+      if (!isGatewayPath) {
+        if ((method === "GET" || method === "HEAD") && (rawPath === "/admin" || rawPath.startsWith("/admin/"))) {
+          const asset = serveStaticAsset(rawPath.slice("/admin".length) || "/", method);
+          if (asset) return asset;
+        }
+        return response(responseOrigin(event), 404, { error: "Not found.", code: "not_found" });
+      }
       const path = route(event);
       if (method === "OPTIONS") return response(responseOrigin(event), 204, {});
 
@@ -312,6 +363,12 @@ export function createAdminConsoleGateway({
       }
       if (method === "GET" && path === "/balances") {
         return await proxy(event, "GET", "/internal/admin/balances", false);
+      }
+      if (method === "GET" && path === "/metrics") {
+        return await proxy(event, "GET", `/internal/admin/metrics${queryString(event?.queryStringParameters, ["limit"])}`, false);
+      }
+      if (method === "GET" && path === "/metrics/day") {
+        return await proxy(event, "GET", `/internal/admin/metrics/day${queryString(event?.queryStringParameters, ["date"])}`, false);
       }
       if (method === "GET" && path === "/accounting") {
         return await proxy(event, "GET", `/internal/admin/accounting${queryString(event?.queryStringParameters, ["accountId", "email", "username"])}`, false);

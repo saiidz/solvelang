@@ -240,6 +240,23 @@ test("module routes proxy to the reviewed upstream paths with whitelisted query 
 
   await application(event("GET", "/accounting", { cookies, query: { email: operatorEmail, ignored: "x" } }));
   assert.match(calls[2], /\/internal\/admin\/accounting\?email=op%40example.com$/);
+
+  await application(event("GET", "/metrics", { cookies, query: { limit: "30", ignored: "x" } }));
+  assert.match(calls[3], /\/internal\/admin\/metrics\?limit=30$/);
+
+  await application(event("GET", "/metrics/day", { cookies, query: { date: "2026-12-05" } }));
+  assert.match(calls[4], /\/internal\/admin\/metrics\/day\?date=2026-12-05$/);
+});
+
+test("metrics routes require a signed session like every other module route", async () => {
+  const application = app();
+  const denied = await application(event("GET", "/metrics", { query: { limit: "30" } }));
+  assert.equal(denied.statusCode, 401);
+  assert.equal(JSON.parse(denied.body).code, "admin_session_required");
+
+  const deniedDay = await application(event("GET", "/metrics/day", { query: { date: "2026-12-05" } }));
+  assert.equal(deniedDay.statusCode, 401);
+  assert.equal(JSON.parse(deniedDay.body).code, "admin_session_required");
 });
 
 test("template no longer wires any password hash into the gateway function", async () => {
@@ -289,4 +306,39 @@ test("allowlist rejects non-HTTPS entries at startup", () => {
     () => app({ adminOrigin: "https://www.solve-lang.com,http://solve-lang.com" }),
     /Admin origin must use HTTPS/,
   );
+});
+
+test("GET routes accept an allowlisted Referer when Origin is absent (browsers omit Origin on same-origin GETs)", async () => {
+  const application = app();
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
+  const token = cookieToken(login);
+  const cookies = [`${ADMIN_COOKIE}=${token}`];
+
+  // No Origin + allowlisted Referer: the data GET is proxied.
+  const proxied = await application({ ...event("GET", "/customers"), headers: { origin: undefined, referer: `${origin}/admin` }, cookies });
+  assert.equal(proxied.statusCode, 200);
+
+  // No Origin + foreign Referer: denied.
+  const evilReferer = await application({ ...event("GET", "/customers"), headers: { origin: undefined, referer: "https://evil.example.com/" }, cookies });
+  assert.equal(evilReferer.statusCode, 403);
+  assert.equal(JSON.parse(evilReferer.body).code, "origin_denied");
+
+  // No Origin + no Referer: proxied. This is the console's own real
+  // shape — the page's no-referrer meta strips Referer and browsers
+  // omit Origin on same-origin GETs — and the check runs behind the
+  // session gate, whose __Host SameSite=Strict cookie no cross-site
+  // request can carry. (Was "denied" until Dec 8, when exactly this
+  // case turned out to be every data call the console makes.)
+  const noSignals = await application({ ...event("GET", "/customers"), headers: { origin: undefined }, cookies });
+  assert.equal(noSignals.statusCode, 200);
+
+  // GET /session with no Origin + allowlisted Referer: normal answer.
+  const session = await application({ ...event("GET", "/session"), headers: { origin: undefined, referer: `${origin}/admin` }, cookies });
+  assert.equal(session.statusCode, 200);
+  assert.equal(JSON.parse(session.body).authenticated, true);
+
+  // POST login with no Origin stays denied, even with a good Referer.
+  const loginNoOrigin = await application(event("POST", "/session/login", { headers: { origin: undefined, referer: `${origin}/admin` }, body: { email: operatorEmail, password } }));
+  assert.equal(loginNoOrigin.statusCode, 403);
+  assert.equal(JSON.parse(loginNoOrigin.body).code, "origin_denied");
 });

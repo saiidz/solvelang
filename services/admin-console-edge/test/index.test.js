@@ -182,6 +182,43 @@ test("same-origin GETs without an Origin header are normalized server-side", asy
   assert.equal(response.status, 401);
 });
 
+test("owner origins from ADMIN_ALLOWED_ORIGINS are proxied, still normalized to ADMIN_ORIGIN", async () => {
+  const listEnv = {
+    ...env,
+    ADMIN_ALLOWED_ORIGINS:
+      "https://admin.solve-lang.com,https://www.solve-lang.com,https://solve-lang.com",
+  };
+  for (const origin of ["https://www.solve-lang.com", "https://solve-lang.com"]) {
+    let seenOrigin;
+    const response = await handleAdminIngress(
+      new Request("https://admin.solve-lang.com/admin-gateway/metrics?limit=30", {
+        headers: { origin },
+      }),
+      listEnv,
+      async (upstreamRequest) => {
+        seenOrigin = upstreamRequest.headers.get("origin");
+        return new Response("{}", { status: 401 });
+      },
+    );
+    assert.equal(response.status, 401, `${origin} must reach the gateway`);
+    assert.equal(seenOrigin, "https://admin.solve-lang.com");
+  }
+  // An origin outside the list is still denied before proxying.
+  let called = false;
+  const denied = await handleAdminIngress(
+    new Request("https://admin.solve-lang.com/admin-gateway/metrics", {
+      headers: { origin: "https://evil.example" },
+    }),
+    listEnv,
+    async () => {
+      called = true;
+      throw new Error("must not proxy");
+    },
+  );
+  assert.equal(denied.status, 403);
+  assert.equal(called, false);
+});
+
 test("foreign browser origins are denied before proxying", async () => {
   let called = false;
   const response = await handleAdminIngress(

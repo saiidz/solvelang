@@ -1,0 +1,164 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8" />
+  <meta name="viewport" content="width=device-width,initial-scale=1" />
+  <meta name="robots" content="noindex,nofollow,noarchive" />
+  <meta name="referrer" content="no-referrer" />
+  <meta http-equiv="Content-Security-Policy" content="default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'" />
+  <title>SolveLang Admin</title>
+  <link rel="stylesheet" href="./styles.css" />
+</head>
+<body>
+  <main class="shell">
+    <header>
+      <p class="eyebrow">SolveLang internal operations</p>
+      <h1>Admin CRM</h1>
+      <p class="subtle">The browser never receives the API admin secret. All privileged calls pass through the signed-session admin gateway.</p>
+    </header>
+
+    <section id="login-panel" class="card">
+      <h2>Sign in</h2>
+      <form id="login-form">
+        <label>Email <input id="login-email" type="email" autocomplete="username" maxlength="254" required /></label>
+        <label>Password <input id="password" type="password" autocomplete="current-password" minlength="12" maxlength="512" required /></label>
+        <label id="totp-row" class="hidden">Authenticator code <input id="login-totp" inputmode="numeric" autocomplete="one-time-code" maxlength="6" placeholder="6-digit code" /></label>
+        <button type="submit">Sign in</button>
+      </form>
+      <p id="login-error" class="error" aria-live="polite"></p>
+    </section>
+
+    <section id="app-panel" class="hidden">
+      <div class="console-frame">
+        <div class="console-bar">
+          <div class="brand">
+            <span class="brand-mark" aria-hidden="true"><svg width="14" height="14" viewBox="0 0 16 16" fill="none"><path d="M8 2.5 14.5 13.5H1.5L8 2.5Z" fill="#fff"/></svg></span>
+            <span>Solve<span class="brand-lang">Lang</span></span>
+            <span class="crm-pill">ADMIN CRM</span>
+          </div>
+          <div class="console-who">
+            <p id="operator-line" class="subtle"></p>
+            <button id="logout" class="secondary">Sign out</button>
+          </div>
+        </div>
+
+        <nav class="tab-bar" role="tablist" aria-label="Admin console sections">
+          <button class="tab" role="tab" data-tab="lookup" aria-selected="false">Customer lookup</button>
+          <button class="tab" role="tab" data-tab="accounts" aria-selected="false">Accounts</button>
+          <button class="tab" role="tab" data-tab="balances" aria-selected="false">Runner balances</button>
+          <button class="tab" role="tab" data-tab="sales" aria-selected="false">Sales &amp; invoices</button>
+          <button class="tab" role="tab" data-tab="business" aria-selected="true">Business</button>
+        </nav>
+
+        <p id="app-error" class="error tab-error" aria-live="polite"></p>
+
+        <section class="tab-panel hidden" data-panel="lookup">
+          <form id="search-form" class="search-grid">
+            <label>Lookup type
+              <select id="lookup-type">
+                <option value="email">Email</option>
+                <option value="username">Username</option>
+                <option value="accountId">Account ID</option>
+              </select>
+            </label>
+            <label>Lookup value <input id="lookup-value" required /></label>
+            <button type="submit">Find customer</button>
+          </form>
+
+          <section id="customer" class="hidden">
+            <div class="grid">
+              <article class="card"><h2>Customer</h2><pre id="customer-json"></pre></article>
+              <article class="card">
+                <h2>Access control</h2>
+                <label>Reason <input id="access-reason" maxlength="240" placeholder="Required for state changes" /></label>
+                <div class="button-row">
+                  <button data-state="suspended">Suspend</button>
+                  <button data-state="active">Reactivate</button>
+                </div>
+                <label>Termination confirmation <input id="termination-confirmation" placeholder="TERMINATE acct_..." /></label>
+                <button id="terminate" class="danger">Terminate permanently</button>
+              </article>
+            </div>
+
+            <article class="card">
+              <h2>Accounting</h2>
+              <div id="accounting-results"></div>
+            </article>
+
+            <div class="grid">
+              <article class="card">
+                <h2>CRM profile</h2>
+                <form id="profile-form">
+                  <label>Stage <input id="crm-stage" maxlength="40" /></label>
+                  <label>Priority <input id="crm-priority" maxlength="40" /></label>
+                  <label>Owner <input id="crm-owner" maxlength="120" /></label>
+                  <label>Company <input id="crm-company" maxlength="160" /></label>
+                  <label>Summary <textarea id="crm-summary" maxlength="2000"></textarea></label>
+                  <label>Next action <textarea id="crm-next-action" maxlength="1000"></textarea></label>
+                  <button type="submit">Save profile</button>
+                </form>
+              </article>
+              <article class="card">
+                <h2>Add note</h2>
+                <form id="note-form"><textarea id="note-body" maxlength="4000" required></textarea><button type="submit">Add note</button></form>
+                <h2>Create task</h2>
+                <form id="task-form"><label>Title <input id="task-title" maxlength="240" required /></label><label>Due date <input id="task-due" type="date" /></label><button type="submit">Create task</button></form>
+              </article>
+            </div>
+          </section>
+        </section>
+
+        <section class="tab-panel hidden" data-panel="accounts">
+          <h2>Accounts</h2>
+          <form id="accounts-form" class="search-grid">
+            <label>Search <input id="accounts-query" maxlength="254" placeholder="Email, username or account ID" /></label>
+            <label>Plan <input id="accounts-plan" maxlength="80" placeholder="Any plan" /></label>
+            <label>Status
+              <select id="accounts-status">
+                <option value="">Any status</option>
+                <option value="active">Active</option>
+                <option value="suspended">Suspended</option>
+                <option value="terminated">Terminated</option>
+              </select>
+            </label>
+            <button type="submit">List accounts</button>
+          </form>
+          <div id="accounts-results"></div>
+          <button id="accounts-more" class="secondary hidden">Load more</button>
+        </section>
+
+        <section class="tab-panel hidden" data-panel="balances">
+          <h2>Runner balances</h2>
+          <p class="subtle">Per-tenant runner minutes and cache from the ledger. Tenants are shown separately, never combined; paused tenants are marked.</p>
+          <button id="balances-load" type="button">Load balances</button>
+          <div id="balances-results"></div>
+        </section>
+
+        <section class="tab-panel hidden" data-panel="sales">
+          <p class="tab-note">Sales &amp; invoices is part of the console, but isn&rsquo;t included in this build. Per-customer accounting lives under Customer lookup.</p>
+        </section>
+
+        <section class="tab-panel" data-panel="business">
+          <div class="page-head">
+            <div>
+              <h2>Business</h2>
+              <p class="subtle">Customers, revenue, runner balances and the sales pipeline — the whole business on one page.</p>
+            </div>
+            <span class="snap-chip"><span class="snap-dot" aria-hidden="true"></span>Figures from the daily metrics snapshot</span>
+          </div>
+          <p class="subtle">The page never queries Stripe or the ledger directly.</p>
+          <button id="business-load" type="button">Load business</button>
+          <div id="business-results"></div>
+        </section>
+
+        <footer class="console-foot">
+          <span>SolveLang Admin CRM</span>
+          <span>Business figures come from the daily snapshot — never backfilled or estimated.</span>
+        </footer>
+      </div>
+    </section>
+  </main>
+  <script src="./config.js"></script>
+  <script src="./app.js"></script>
+</body>
+</html>

@@ -7,6 +7,7 @@ import {
   CustomerApiError,
   type CustomerDashboard,
   type IssuedApiKey,
+  type IssuedMcpToken,
   customerApi,
   notifyCustomerSessionChanged,
   magicTokenFromHash,
@@ -50,6 +51,8 @@ export default function ApiKeysPage() {
   const [totpCode, setTotpCode] = useState("");
   const [backupCodes, setBackupCodes] = useState<string[]>([]);
   const [keyName, setKeyName] = useState("API integration");
+  const [mcpTokenName, setMcpTokenName] = useState("My MCP client");
+  const [issuedMcpToken, setIssuedMcpToken] = useState<IssuedMcpToken | null>(null);
   const [issued, setIssued] = useState<IssuedApiKey | null>(null);
   const [notice, setNotice] = useState("");
   const [error, setError] = useState("");
@@ -402,6 +405,46 @@ export default function ApiKeysPage() {
     }
   }
 
+  async function issueMcpToken(event: FormEvent<HTMLFormElement>) {
+    event.preventDefault();
+    if (!dashboard) return;
+    setBusy(true);
+    setError("");
+    setIssuedMcpToken(null);
+    try {
+      const result = await customerApi<IssuedMcpToken>(API_BASE, "/customer/mcp-tokens", {
+        method: "POST",
+        csrfToken: dashboard.csrfToken,
+        body: JSON.stringify({ name: mcpTokenName }),
+      });
+      setIssuedMcpToken(result);
+      await refreshDashboard();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "MCP token could not be created.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function revokeMcpToken(keyId: string) {
+    if (!dashboard || !window.confirm("Revoke this MCP token? Any client using it loses access. This cannot be undone.")) return;
+    setBusy(true);
+    setError("");
+    try {
+      await customerApi(API_BASE, "/customer/mcp-tokens/revoke", {
+        method: "POST",
+        csrfToken: dashboard.csrfToken,
+        body: JSON.stringify({ keyId }),
+      });
+      setNotice("MCP token revoked.");
+      await refreshDashboard();
+    } catch (caught) {
+      setError(caught instanceof Error ? caught.message : "MCP token could not be revoked.");
+    } finally {
+      setBusy(false);
+    }
+  }
+
   function startCheckout(plan: "developer" | "pro" | "business") {
     if (!dashboard) return;
     const query = new URLSearchParams({ plan, request_id: newRequestId() });
@@ -711,6 +754,50 @@ export default function ApiKeysPage() {
           </div>
         </section>
         </section>
+
+        {dashboard.mcpTokensEnabled ? (
+          <section className="mt-10">
+            <h2 className="text-2xl font-bold">MCP tokens</h2>
+            <p className="mt-2 max-w-2xl text-sm text-body">
+              An MCP token connects your own MCP client (Muse, Codex, Cursor, and others) to the hosted SolveLang
+              tools at <span className="font-mono">https://mcp.solve-lang.com/mcp</span> — the read-only set, under your
+              account. It is <strong>not</strong> an API key: API keys call the SolveLang API, MCP tokens only open the
+              hosted MCP server. See <a className="text-accent underline" href="/mcp/">the MCP guide</a> for client setup.
+            </p>
+            {issuedMcpToken ? (
+              <section className="mt-8 rounded-3xl border border-warning bg-warning-soft p-6">
+                <h3 className="text-2xl font-bold text-warning">Copy this token now</h3>
+                <p className="mt-2 text-sm text-warning">For security, the complete token will not be shown again. Store it in your client&apos;s environment as SOLVELANG_TOKEN.</p>
+                <pre className="mt-5 overflow-x-auto rounded-xl bg-black/40 p-4 text-sm text-warning">{issuedMcpToken.token}</pre>
+                <button onClick={() => navigator.clipboard.writeText(issuedMcpToken.token)} className="mt-4 rounded-xl bg-warning-soft px-4 py-2 font-bold text-warning">Copy token</button>
+              </section>
+            ) : null}
+            <div className="mt-8 grid gap-8 lg:grid-cols-[360px_1fr]">
+              <form onSubmit={issueMcpToken} className="h-fit rounded-3xl border border-line bg-panel p-6">
+                <h3 className="text-xl font-bold">Create MCP token</h3>
+                <p className="mt-2 text-sm text-muted">Up to 5 active tokens. Revoking a token cuts its access within a minute.</p>
+                <label htmlFor="mcp-token-name" className="mt-6 block text-sm font-medium">Token name</label>
+                <input id="mcp-token-name" required maxLength={80} value={mcpTokenName} onChange={(event) => setMcpTokenName(event.target.value)} className="mt-2 w-full rounded-xl border border-line bg-black/20 px-4 py-3 outline-none focus:border-accent" />
+                <button disabled={busy} className="mt-5 w-full rounded-xl bg-chrome px-4 py-3 font-bold text-chrome-text disabled:opacity-40">Create one-time token</button>
+              </form>
+              <div className="rounded-3xl border border-line bg-panel p-6">
+                <h3 className="text-xl font-bold">Your MCP tokens</h3>
+                <div className="mt-5 space-y-3">
+                  {(dashboard.mcpTokens ?? []).length === 0 ? <p className="rounded-xl border border-dashed border-line p-6 text-muted">No MCP tokens yet.</p> : (dashboard.mcpTokens ?? []).map((token) => (
+                    <article key={token.keyId} className="flex flex-col gap-4 rounded-2xl border border-line bg-black/15 p-5 md:flex-row md:items-center md:justify-between">
+                      <div>
+                        <h4 className="font-bold">{token.name}</h4>
+                        <p className="mt-1 font-mono text-sm text-body">{token.prefix}…{token.lastFour}</p>
+                        <p className="mt-2 text-xs text-muted">Created {readableDate(token.createdAt)} · Last used {readableDate(token.lastUsedAt)}</p>
+                      </div>
+                      {token.revokedAt ? <span className="rounded-full bg-danger-soft px-3 py-1 text-sm text-danger">Revoked</span> : <button disabled={busy} onClick={() => revokeMcpToken(token.keyId)} className="rounded-xl border border-danger px-4 py-2 text-sm font-semibold text-danger hover:bg-danger-soft disabled:opacity-60">Revoke</button>}
+                    </article>
+                  ))}
+                </div>
+              </div>
+            </div>
+          </section>
+        ) : null}
 
         <section className="mt-10">
           <h2 className="text-2xl font-bold">Plan & billing</h2>

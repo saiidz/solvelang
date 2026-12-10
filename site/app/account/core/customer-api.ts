@@ -10,6 +10,25 @@ export type ApiKeySummary = {
   revokedAt?: string;
 };
 
+export type McpTokenSummary = {
+  keyId: string;
+  name: string;
+  prefix: string;
+  lastFour: string;
+  createdAt: string;
+  lastUsedAt?: string;
+  revokedAt?: string;
+};
+
+export type IssuedMcpToken = {
+  token: string;
+  keyId: string;
+  name: string;
+  prefix: string;
+  lastFour: string;
+  createdAt: string;
+};
+
 export type CustomerAuthState = {
   username: string | null;
   passwordConfigured: boolean;
@@ -36,6 +55,10 @@ export type CustomerDashboard = {
     remaining: number | null;
   };
   keys: ApiKeySummary[];
+  // Present once the MCP token feature is enabled on the API
+  // service; older responses simply omit both fields.
+  mcpTokens?: McpTokenSummary[];
+  mcpTokensEnabled?: boolean;
 };
 
 export const customerSessionChangedEvent = "solvelang:customer-session-changed";
