@@ -31,7 +31,7 @@ export default function McpPage() {
           <div className="mt-5 grid gap-5 sm:grid-cols-2">
             <div className="rounded-2xl border border-line p-6">
               <h3 className="text-xl font-semibold">Remote hosted endpoint</h3>
-              <p className="mt-3 leading-7 text-muted">10 read-only tools over HTTPS, for clients that cannot run a local process — cloud agents, server-side connectors, ChatGPT. Needs a bearer token issued by SolveLang (below). No local install, no workspace access: the tools analyze the JSON you send in each request.</p>
+              <p className="mt-3 leading-7 text-muted">10 read-only tools over HTTPS, for clients that cannot run a local process — cloud agents, server-side connectors, ChatGPT. Needs a bearer token you generate in your own account (below). No local install, no workspace access: the tools analyze the JSON you send in each request.</p>
               <p className="mt-3 leading-7 text-body"><a className="font-semibold text-accent underline" href="#remote-setup">Remote setup</a></p>
             </div>
             <div className="rounded-2xl border border-line p-6">
@@ -60,7 +60,7 @@ export default function McpPage() {
 
           <h3 className="mt-8 text-xl font-semibold">Get a token</h3>
           <div className="mt-3 space-y-4 leading-7 text-body">
-            <p>Tokens are issued by SolveLang — write to <a className="font-semibold text-accent underline" href="mailto:hello@solve-lang.com">hello@solve-lang.com</a> and ask for remote MCP access. Keep the token in an environment variable (<code className={code}>SOLVELANG_TOKEN</code> in the examples below) rather than hard-coding it into a config file. Account API keys from the API plans (the <code className={code}>sl_…</code> keys) do <strong>not</strong> authenticate this endpoint — it accepts only the MCP bearer token issued for it.</p>
+            <p>Generate your own token — no email, no waiting: sign in to your SolveLang account, open <a className="font-semibold text-accent underline" href="https://www.solve-lang.com/account/api-keys/">Account → API keys</a>, and create one in the <strong>MCP tokens</strong> section. Any signed-in account can create a token (up to 5 active at once), and you can revoke it from the same page at any time. The token (it starts with <code className={code}>slmcp_</code>) is shown <strong>once</strong>, at creation — copy it then. Keep it in an environment variable (<code className={code}>SOLVELANG_TOKEN</code> in the examples below) rather than hard-coding it into a config file. Account API keys from the API plans (the <code className={code}>sl_…</code> keys) do <strong>not</strong> authenticate this endpoint — only the MCP tokens from that section do. If you cannot sign in, write to <a className="font-semibold text-accent underline" href="mailto:hello@solve-lang.com">hello@solve-lang.com</a> for help.</p>
           </div>
 
           <h3 className="mt-8 text-xl font-semibold">Client setup</h3>
@@ -80,7 +80,7 @@ url = "https://mcp.solve-lang.com/mcp"
 bearer_token_env_var = "SOLVELANG_TOKEN"`}</code></pre>
             </div>
             <div>
-              <p><strong>ChatGPT.</strong> Create a custom connector (Settings → Connectors → Create, developer mode): name it SolveLang, set the server URL to <code className={code}>https://mcp.solve-lang.com/mcp</code>, choose API-key authentication and paste your issued token. If a client offers only an OAuth sign-in flow, it cannot connect to this endpoint — there is no OAuth here by design.</p>
+              <p><strong>ChatGPT.</strong> Create a custom connector (Settings → Connectors → Create, developer mode): name it SolveLang, set the server URL to <code className={code}>https://mcp.solve-lang.com/mcp</code>, choose API-key authentication and paste the token you generated. If a client offers only an OAuth sign-in flow, it cannot connect to this endpoint — there is no OAuth here by design.</p>
             </div>
             <div>
               <p><strong>Cursor / VS Code.</strong> In the MCP config (<code className={code}>mcp.json</code>; VS Code calls the top-level key <code className={code}>servers</code> instead of <code className={code}>mcpServers</code>):</p>
