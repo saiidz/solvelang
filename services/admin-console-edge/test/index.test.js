@@ -149,6 +149,35 @@ test("gateway requests proxy to the exact reviewed upstream path", async () => {
   assert.match(response.headers.get("set-cookie") || "", /__Host-solvelang-admin=/);
 });
 
+test("the static console's /admin/gateway spelling proxies as an alias", async () => {
+  let seen;
+  const request = new Request(
+    "https://admin.solve-lang.com/admin/gateway/session?probe=1",
+    { headers: { origin: "https://admin.solve-lang.com" } },
+  );
+
+  const response = await handleAdminIngress(request, env, async (upstreamRequest) => {
+    seen = upstreamRequest;
+    return new Response(JSON.stringify({ authenticated: false }), {
+      status: 401,
+      headers: { "content-type": "application/json" },
+    });
+  });
+
+  assert.equal(seen.url, "https://ru2uokfkge.execute-api.us-east-2.amazonaws.com/admin-gateway/session?probe=1");
+  assert.equal(seen.headers.get("origin"), "https://admin.solve-lang.com");
+  assert.equal(response.status, 401);
+});
+
+test("a lookalike of the alias prefix is not a gateway path", async () => {
+  const response = await handleAdminIngress(
+    new Request("https://admin.solve-lang.com/admin/gateway-evil/session"),
+    withAssets(async () => new Response("unexpected asset", { status: 200 })),
+    async () => { throw new Error("gateway must not be called"); },
+  );
+  assert.equal(response.status, 404);
+});
+
 test("gateway paths take precedence over static assets", async () => {
   let assetCalls = 0;
   let gatewayCalls = 0;

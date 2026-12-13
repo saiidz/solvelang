@@ -1,4 +1,8 @@
 const GATEWAY_PREFIX = "/admin-gateway";
+// The reviewed static console builds its gateway base as /admin/gateway
+// (admin-console-static/config.js). The ingress accepts that spelling as an
+// alias of the canonical prefix so the published bundle stays byte-identical.
+const GATEWAY_ALIAS_PREFIX = "/admin/gateway";
 const STATIC_ASSET_PATHS = new Set(["/", "/index.html", "/styles.css", "/config.js", "/app.js"]);
 const STATIC_CSP = "default-src 'self'; connect-src 'self'; script-src 'self'; style-src 'self'; img-src 'self' data:; frame-ancestors 'none'; base-uri 'none'; form-action 'self'";
 
@@ -29,10 +33,17 @@ function stripCloudflareAccessCookie(headers) {
   else headers.delete("cookie");
 }
 
-function upstreamTarget(requestUrl, upstreamBase) {
+function matchedGatewayPrefix(pathname) {
+  for (const prefix of [GATEWAY_PREFIX, GATEWAY_ALIAS_PREFIX]) {
+    if (pathname === prefix || pathname.startsWith(`${prefix}/`)) return prefix;
+  }
+  return null;
+}
+
+function upstreamTarget(requestUrl, upstreamBase, prefix) {
   const incoming = new URL(requestUrl);
   const upstream = new URL(upstreamBase);
-  const suffix = incoming.pathname.slice(GATEWAY_PREFIX.length);
+  const suffix = incoming.pathname.slice(prefix.length);
   upstream.pathname = `${upstream.pathname.replace(/\/$/, "")}${suffix}`;
   upstream.search = incoming.search;
   upstream.hash = "";
@@ -104,8 +115,8 @@ export async function handleAdminIngress(request, env, fetchImpl = fetch) {
     return json(404, { error: "Not found.", code: "not_found" });
   }
 
-  const isGatewayPath = incoming.pathname === GATEWAY_PREFIX || incoming.pathname.startsWith(`${GATEWAY_PREFIX}/`);
-  if (!isGatewayPath) {
+  const gatewayPrefix = matchedGatewayPrefix(incoming.pathname);
+  if (!gatewayPrefix) {
     return serveReviewedStaticAsset(request, env);
   }
 
@@ -139,7 +150,7 @@ export async function handleAdminIngress(request, env, fetchImpl = fetch) {
   headers.delete("cf-visitor");
   stripCloudflareAccessCookie(headers);
 
-  const target = upstreamTarget(request.url, gatewayUpstream);
+  const target = upstreamTarget(request.url, gatewayUpstream, gatewayPrefix);
   const upstreamRequest = new Request(target.toString(), request);
   const sanitizedRequest = new Request(upstreamRequest, { headers });
   const upstreamResponse = await fetchImpl(sanitizedRequest);
