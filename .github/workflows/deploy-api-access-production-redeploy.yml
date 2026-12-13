@@ -318,8 +318,16 @@ jobs:
               echo "$1 already stack-managed; skipping."
             else
               function_name="$(jq -r --arg id "$2" '.StackResources[] | select(.LogicalResourceId == $id) | .PhysicalResourceId' <<<"$resources_json")"
-              [[ -n "$function_name" && "$function_name" != "null" ]]
-              log_group_name="/aws/lambda/$function_name"
+              if [[ -z "$function_name" || "$function_name" == "null" ]]; then
+                # The function itself is not a stack resource yet (PublicStatusCollector,
+                # Dec 13 2026: the collector function and its log group are absent from the
+                # production stack while an unmanaged Lambda of that name exists). There is
+                # nothing to import for this pair: the deploy step creates both the function
+                # and its log group from the template.
+                echo "$1: function $2 is not a stack resource yet; skipping import - the deploy step will create it and its log group from the template."
+                continue
+              fi
+                              log_group_name="/aws/lambda/$function_name"
               groups_json="$(aws logs describe-log-groups --log-group-name-prefix "$log_group_name" --output json)"
               if jq -e --arg name "$log_group_name" '.logGroups[] | select(.logGroupName == $name)' <<<"$groups_json" >/dev/null; then
                 pending_ids+=("$1")
