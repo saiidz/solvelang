@@ -196,7 +196,7 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
                 ))}
               </div>
               <pre className="mt-4 max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-2xl border border-line bg-canvas p-4 text-xs leading-5 text-ink">{markdown}</pre>
-              <p className="mt-4 text-sm leading-6 text-muted">That rounding number is the first lever: <a href={embed ? "https://www.solve-lang.com/reduce-bill/" : "/reduce-bill/"} {...external} className="font-semibold text-accent">how to reduce your GitHub Actions bill</a> works the levers in order, starting with deleting it.</p>
+              <p className="mt-4 text-sm leading-6 text-muted">That rounding number is the first lever: {embed ? <a href="https://www.solve-lang.com/reduce-bill/" {...external} className="font-semibold text-accent">how to reduce your GitHub Actions bill</a> : <a href="/reduce-bill/" {...external} className="font-semibold text-accent">how to reduce your GitHub Actions bill</a>} works the levers in order, starting with deleting it.</p>
               <p className="mt-3 text-sm leading-6 text-muted">Meter your own repositories per second instead: <a href={pricingHref} {...external} className="font-semibold text-accent">300 free minutes, then packs from $20</a>.</p>
             </>
           ) : (
