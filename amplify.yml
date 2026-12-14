@@ -35,7 +35,8 @@ applications:
       - source: '/<*>'
         target: '/404.html'
         status: '404'
-    customHeaders:      - pattern: '**'
+    customHeaders:
+      - pattern: '**'
         headers:
           - key: 'Strict-Transport-Security'
             value: 'max-age=63072000; includeSubDomains'
@@ -49,7 +50,6 @@ applications:
             value: 'default-src ''self''; script-src ''self'' ''unsafe-inline'' ''wasm-unsafe-eval'' https://js.stripe.com https://challenges.cloudflare.com; style-src ''self'' ''unsafe-inline''; img-src ''self'' data: blob:; font-src ''self'' data:; connect-src ''self'' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; frame-ancestors ''none''; base-uri ''self''; form-action ''self'''
           - key: 'Cache-Control'
             value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
-
       - pattern: '/account/*'
         headers:
           - key: 'Strict-Transport-Security'
