@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { readFirstTouchCampaign } from "../attribution/first-touch";
 import {
   buildBillSummary,
@@ -64,7 +64,7 @@ function TypedMinutesEstimator() {
 }
 
 export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
-  const [slug, setSlug] = useState("");
+  const [slug, setSlug] = useState<string | null>(null);
   const [check, setCheck] = useState<CiBillCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
@@ -76,7 +76,7 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
   const embedSnippet = useMemo(() => buildEmbedSnippet(check?.repo), [check]);
 
   async function runCheck(rawSlug?: string) {
-    const parsed = parseRepoSlug(rawSlug ?? slug);
+    const parsed = parseRepoSlug(rawSlug ?? slug ?? shared);
     if (!parsed) {
       setError("Enter a public repository as owner/repo (or paste its GitHub URL).");
       return;
@@ -120,20 +120,27 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
   }
 
   // A shared or embedded link carries ?repo=owner/repo: prefill the
-  // field and run that check on load, so the link IS the result.
-  const runCheckRef = useRef(runCheck);
-  runCheckRef.current = runCheck;
+  // field and run that check on load, so the link IS the result. The
+  // param is read through useSyncExternalStore: the server snapshot
+  // is empty (matching the prerender), the client snapshot carries
+  // the link's repo — no setState in an effect, no ref writes during
+  // render, and the field derives its untouched value from it.
+  const shared = useSyncExternalStore(
+    () => () => {},
+    () => {
+      const parsed = parseRepoParam(window.location.search);
+      return parsed ? `${parsed.owner}/${parsed.repo}` : "";
+    },
+    () => "",
+  );
   const autoRanRef = useRef(false);
   useEffect(() => {
-    if (autoRanRef.current) return;
+    if (autoRanRef.current || !shared) return;
     autoRanRef.current = true;
-    const parsed = parseRepoParam(window.location.search);
-    if (parsed) {
-      const shared = `${parsed.owner}/${parsed.repo}`;
-      setSlug(shared);
-      void runCheckRef.current(shared);
-    }
-  }, []);
+    void runCheck(shared);
+    // runCheck is re-created per render; the guard makes it run once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared]);
 
   async function copyText(text: string, done: (ok: boolean) => void) {
     try {
@@ -173,7 +180,7 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
             id="bill-slug"
             className="mt-2 w-full rounded-2xl border border-line bg-canvas p-4 font-mono text-sm text-ink"
             placeholder="owner/repo"
-            value={slug}
+            value={slug ?? shared}
             onChange={(event) => setSlug(event.target.value)}
             spellCheck={false}
           />
