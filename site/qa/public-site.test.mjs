@@ -2144,7 +2144,8 @@ test("MCP server card is published under .well-known in both standard locations"
   assert.equal(card.transport.type, "streamable-http");
   assert.equal(card.transport.endpoint, "https://mcp.solve-lang.com/mcp");
   assert.equal(card.capabilities.tools.listChanged, true);
-  assert.equal(card.authentication.required, true);
+  assert.equal(card.authentication.type, "none");
+  assert.equal(card.authentication.required, false);
 });
 
 test("commercial batch: proof hero, homepage verification CTA (public-site)", () => {

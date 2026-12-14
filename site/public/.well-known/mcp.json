@@ -6,7 +6,7 @@
     "name": "solvelang",
     "title": "SolveLang",
     "version": "0.5.0",
-    "description": "Read-only MCP server for repository context: context packs, graph impact analysis, and validation.",
+    "description": "Read-only MCP server for repository context: context packs, graph impact analysis, and validation. Anonymous access covers the public read-only tools (15 requests/min per address); a valid account bearer token uses the authenticated lane (60/min), and workspace/account surfaces always require a valid token.",
     "websiteUrl": "https://www.solve-lang.com/mcp/"
   },
   "transport": {
@@ -19,7 +19,7 @@
     }
   },
   "authentication": {
-    "type": "bearer",
-    "required": true
+    "type": "none",
+    "required": false
   }
 }

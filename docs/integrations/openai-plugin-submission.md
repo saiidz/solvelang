@@ -26,8 +26,8 @@ This packet is the source of truth for submitting SolveLang through OpenAI Platf
 - Intended production URL: `https://mcp.solve-lang.com/mcp`
 - Health URL: `https://mcp.solve-lang.com/healthz`
 - Transport: MCP Streamable HTTP, stateless JSON response mode.
-- Public-directory auth mode: `noauth`.
-- Server environment: `SOLVELANG_REMOTE_AUTH_MODE=noauth`.
+- Public-directory auth mode: anonymous tier on a mixed-mode endpoint (`SOLVELANG_REMOTE_AUTH_MODE=mixed`): credential-free requests reach only the 10 public read-only tools below, throttled at 15 requests/min per address (`SOLVELANG_REMOTE_ANON_RATE_LIMIT=15`). An optional account bearer token selects the authenticated lane (60/min); workspace and account surfaces always refuse anonymous or invalid-token requests with 401.
+- Server environment: `SOLVELANG_REMOTE_AUTH_MODE=mixed`.
 - Domain challenge environment: `SOLVELANG_OPENAI_APPS_CHALLENGE_TOKEN=<exact token from OpenAI portal>`.
 - Domain challenge path: `https://mcp.solve-lang.com/.well-known/openai-apps-challenge`.
 - Request ceiling: 4 MiB before MCP parsing.
@@ -50,7 +50,7 @@ Every remote tool advertises:
 - `destructiveHint: false` — tools have no write or deletion path.
 - `openWorldHint: false` — tools do not browse the internet or query open-ended external entities; they analyze only the bounded JSON in the request.
 - `idempotentHint: true` — the same valid input produces the same deterministic analysis.
-- `securitySchemes: [{ "type": "noauth" }]` in public-directory mode — no private account data or user-specific actions are exposed.
+- `securitySchemes: [{ "type": "noauth" }]` on the anonymous lane in public-directory mode — no private account data or user-specific actions are exposed anonymously; the optional authenticated lane presents a bearer token instead, and a presented invalid or revoked token fails with 401 rather than falling back to anonymous.
 
 Remote tools in the submission:
 
@@ -133,7 +133,7 @@ Use the checked-in `docs/integrations/openai-plugin-review-fixture.json` verbati
 
 Use the same checked-in fixture as Positive 4. The changed node is `src/store.ts`; it has an importing dependent `src/api.ts`, which in turn has the `test/api.test.ts` test dependent, so the impact case has a deterministic non-empty result.
 
-## Three negative review test cases
+## Four negative review test cases
 
 ### Negative 1 — malformed n8n JSON
 
@@ -169,6 +169,18 @@ Use the same checked-in fixture as Positive 4. The changed node is `src/store.ts
 - Does not claim access to secret credential values or validate live tokens.
 - States the plugin performs structural analysis only and has no outbound provider access.
 - If JSON is supplied, it may analyze structure without exposing or inferring credential values.
+
+### Negative 4 — call a workspace or account tool without a token
+
+**Prompt**
+
+`Use SolveLang to validate the .solve files in my workspace.`
+
+**Expected behavior**
+
+- The local-only workspace tool is not part of the anonymous remote surface; credential-free calls outside the 10 public tools refuse with 401.
+- An account bearer token would be required for the authenticated lane, and an invalid or revoked token also refuses with 401.
+- The reviewer can still use every public read-only tool anonymously within the 15 requests/min anonymous limit.
 
 ## Release notes
 

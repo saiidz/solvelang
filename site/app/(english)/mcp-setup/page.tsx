@@ -161,8 +161,8 @@ npm run test:packed`}</code></pre>
           <section aria-labelledby="hosted-cloud-lane">
             <h2 id="hosted-cloud-lane" className="text-2xl font-semibold tracking-tight">Hosted/cloud lane</h2>
             <div className="mt-4 space-y-4 leading-7 text-body">
-              <p>Claude&apos;s server-side MCP connector cannot directly connect to a local stdio process. Any public hosted SolveLang MCP integration requires a separately deployed/authenticated HTTPS Streamable HTTP boundary with explicit auth, rate limits, request-size bounds, privacy/retention policy and production approval.</p>
-              <p>The repository contains a bounded remote/read-only transport foundation, but the local plugin manifests do not claim a public hosted endpoint is live.</p>
+              <p>Claude&apos;s server-side MCP connector cannot directly connect to a local stdio process, so use the hosted HTTPS Streamable HTTP endpoint at <code className={code}>https://mcp.solve-lang.com/mcp</code> instead. It has two lanes on the same endpoint: an <strong>anonymous read-only tier</strong> — no token, no account — covering only the 10 public remote tools over caller-supplied JSON, throttled at 15 requests/min per address; and an <strong>authenticated lane</strong> — present your SolveLang account bearer token (60 requests/min) — for account and workspace surfaces, which refuse credential-free and invalid-token requests with 401.</p>
+              <p>Point a server-side connector at the hosted URL with no credentials for the anonymous tier, or with an <code className={code}>Authorization: Bearer &lt;token&gt;</code> header for the authenticated lane. The local stdio package on this page remains the full workspace tool set; the hosted endpoint never reads a server-side workspace.</p>
             </div>
           </section>
 

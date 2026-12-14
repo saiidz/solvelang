@@ -21,7 +21,7 @@ A paid Claude plan is required. On Team or Enterprise, an eligible Owner/Directo
 
 - URL: `https://mcp.solve-lang.com/mcp`
 - Transport: Streamable HTTP
-- Authentication: no authentication
+- Authentication: no authentication for the public read-only connector (anonymous tier, 15 requests/min per address); an optional SolveLang account bearer token selects the authenticated lane (60/min), and workspace/account surfaces always refuse anonymous requests with 401
 - Health URL: `https://mcp.solve-lang.com/healthz`
 
 ### Listing
@@ -43,7 +43,7 @@ A paid Claude plan is required. On Team or Enterprise, an eligible Owner/Directo
 3. Search canonical Solve Graph nodes and trace dependency relationships.
 4. Explain bounded change impact from stable graph node IDs.
 
-Connection prerequisites: none. No SolveLang account is required for the public read-only connector.
+Connection prerequisites: none. No SolveLang account is required for the public read-only connector: the anonymous tier covers the 10 public remote tools on caller-supplied JSON only. A SolveLang account bearer token is optional for the authenticated lane and is required for any workspace or account surface, which refuses credential-free calls with 401 — and a request presenting an invalid or revoked token also fails with 401 rather than falling back to anonymous.
 
 ### Company
 
@@ -54,7 +54,7 @@ Connection prerequisites: none. No SolveLang account is required for the public 
 
 ### Authentication
 
-Choose **No authentication**.
+Choose **No authentication** for the public connector. The same endpoint also accepts an optional account bearer token for the authenticated lane; that lane is not part of this directory submission and workspace/account surfaces behind it always require a valid token.
 
 ### Data handling
 
@@ -68,7 +68,7 @@ Choose **No authentication**.
 
 ### Reviewer access
 
-No credentials are required because the connector is public and anonymous. Reviewers can use the checked-in fixture at `docs/integrations/openai-plugin-review-fixture.json` for Solve Graph calls and simple synthetic n8n JSON for workflow calls.
+No credentials are required because the connector is public and anonymous: credential-free requests reach only the 10 public read-only tools, throttled at 15 requests/min per address, and workspace/account calls refuse with 401. Reviewers can use the checked-in fixture at `docs/integrations/openai-plugin-review-fixture.json` for Solve Graph calls and simple synthetic n8n JSON for workflow calls.
 
 Before submission, exercise every remote tool through Claude as a custom connector or MCP Inspector.
 
