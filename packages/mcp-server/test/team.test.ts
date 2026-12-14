@@ -174,3 +174,38 @@ test("team routes fail closed when the team store is unset, /mcp unchanged", asy
     await close(server);
   }
 });
+
+test("mixed mode: team member tokens authenticate /mcp, revocation still kills them, anonymous cannot use team routes", async () => {
+  const server = createRemoteSolveLangHttpServer({ bearerToken: MASTER, teamStore: new TeamStore(), authMode: "mixed", rateLimit: { limit: 1000, windowMs: 60_000 } });
+  const baseUrl = await listen(server);
+  try {
+    const created = await api(baseUrl, "POST", "/teams", MASTER, { name: "Alpha", ownerEmail: "owner@example.com", contextIndex: INDEX_A });
+    assert.equal(created.status, 201);
+    const teamId = created.json.team.id as string;
+    const ownerToken = created.json.ownerToken as string;
+
+    assert.equal(await mcpStatus(baseUrl, ownerToken), 200);
+    assert.deepEqual(await listToolNames(baseUrl, ownerToken), [...REMOTE_TOOL_NAMES]);
+    assert.equal((await api(baseUrl, "GET", `/teams/${teamId}/context-index`, ownerToken)).status, 200);
+
+    // Credential-free callers get the public /mcp lane only: team
+    // creation and the shared index stay authenticated.
+    assert.equal((await api(baseUrl, "POST", "/teams", undefined, { name: "X", ownerEmail: "x@example.com" })).status, 401);
+    assert.equal((await api(baseUrl, "GET", `/teams/${teamId}/context-index`, undefined)).status, 403);
+
+    const invite = await api(baseUrl, "POST", `/teams/${teamId}/invites`, ownerToken, { email: "member@example.com" });
+    assert.equal(invite.status, 201);
+    const accepted = await api(baseUrl, "POST", "/teams/accept", undefined, { inviteToken: invite.json.inviteToken as string, email: "member@example.com" });
+    assert.equal(accepted.status, 200);
+    const memberToken = accepted.json.memberToken as string;
+    assert.equal(await mcpStatus(baseUrl, memberToken), 200);
+
+    // Revoking the member kills the presented credential outright in
+    // mixed mode too: 401, never a downgrade to anonymous.
+    assert.equal((await api(baseUrl, "POST", `/teams/${teamId}/revoke`, ownerToken, { email: "member@example.com" })).status, 200);
+    assert.equal(await mcpStatus(baseUrl, memberToken), 401);
+    assert.equal(await mcpStatus(baseUrl, ownerToken), 200);
+  } finally {
+    await close(server);
+  }
+});

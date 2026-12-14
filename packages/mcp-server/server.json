@@ -35,17 +35,17 @@
     {
       "headers": [
         {
-          "description": "Bearer token for the SolveLang remote MCP endpoint.",
+          "description": "Optional bearer token for the authenticated lane of the SolveLang remote MCP endpoint. Omit it for anonymous access to the public read-only tools (15 requests/min per address); workspace and account surfaces always require a valid token.",
           "format": "string",
-          "isRequired": true,
+          "isRequired": false,
           "isSecret": true,
           "name": "Authorization",
           "value": "Bearer {access_token}",
           "variables": {
             "access_token": {
-              "description": "Your SolveLang remote MCP access token.",
+              "description": "Your SolveLang remote MCP access token (optional; needed only for the authenticated lane, never for the anonymous public tools).",
               "format": "string",
-              "isRequired": true,
+              "isRequired": false,
               "isSecret": true
             }
           }

@@ -38,7 +38,9 @@ test("server.json stays in lockstep with package.json for the MCP Registry", () 
   assert.equal(packages[0].version, pkg.version);
   assert.equal(packages[0].transport.type, "stdio");
 
-  // Remote entry: the bearer is a secret variable, never a literal value.
+  // Remote entry: the bearer is an optional secret variable (the
+  // anonymous lane covers the public tools without it), never a
+  // literal value.
   const remotes = server.remotes as Array<Record<string, any>>;
   assert.equal(remotes.length, 1);
   assert.equal(remotes[0].type, "streamable-http");
@@ -46,9 +48,9 @@ test("server.json stays in lockstep with package.json for the MCP Registry", () 
   const headers = remotes[0].headers as Array<Record<string, any>>;
   const auth = headers.find((header) => header.name === "Authorization");
   assert.ok(auth, "the remote entry must declare the Authorization header");
-  assert.equal(auth.isRequired, true);
+  assert.equal(auth.isRequired, false);
   assert.equal(auth.isSecret, true);
   assert.equal(auth.value, "Bearer {access_token}");
   assert.equal(auth.variables.access_token.isSecret, true);
-  assert.equal(auth.variables.access_token.isRequired, true);
+  assert.equal(auth.variables.access_token.isRequired, false);
 });

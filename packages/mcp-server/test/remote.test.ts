@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { createHash } from "node:crypto";
 import test from "node:test";
 import {
+  REMOTE_MCP_ANON_RATE_LIMIT,
   REMOTE_MCP_RATE_LIMIT,
   createRemoteRateLimiter,
   createRemoteSolveLangHttpServer,
+  isRemoteAnonymousRequestAllowed,
   normalizeOpenAiAppsChallengeToken,
+  normalizeRemoteAnonRateLimit,
   normalizeRemoteAuthMode,
   normalizeRemoteBearerToken,
   normalizeRemoteRateLimit,
@@ -62,7 +65,8 @@ async function withPublicServer(run: (baseUrl: string) => Promise<void>, challen
 test("remote auth mode and OpenAI challenge token validation fail closed", () => {
   assert.equal(normalizeRemoteAuthMode(undefined), "bearer");
   assert.equal(normalizeRemoteAuthMode(" NOAUTH "), "noauth");
-  assert.throws(() => normalizeRemoteAuthMode("public"), /bearer or noauth/);
+  assert.equal(normalizeRemoteAuthMode(" Mixed "), "mixed");
+  assert.throws(() => normalizeRemoteAuthMode("public"), /bearer, noauth, or mixed/);
   assert.equal(normalizeOpenAiAppsChallengeToken(undefined), undefined);
   assert.equal(normalizeOpenAiAppsChallengeToken(" challenge-token "), "challenge-token");
   assert.throws(() => normalizeOpenAiAppsChallengeToken("bad\nvalue"), /control characters/);
@@ -269,6 +273,10 @@ async function withConfiguredServer(
 test("remote rate limit normalization fails closed", () => {
   assert.deepEqual(normalizeRemoteRateLimit(undefined), { limit: 60, windowMs: 60_000 });
   assert.deepEqual(REMOTE_MCP_RATE_LIMIT, { limit: 60, windowMs: 60_000 });
+  assert.deepEqual(normalizeRemoteAnonRateLimit(undefined), { limit: 15, windowMs: 60_000 });
+  assert.deepEqual(REMOTE_MCP_ANON_RATE_LIMIT, { limit: 15, windowMs: 60_000 });
+  assert.ok(REMOTE_MCP_ANON_RATE_LIMIT.limit < REMOTE_MCP_RATE_LIMIT.limit, "anonymous default stays tighter than authenticated");
+  assert.throws(() => normalizeRemoteAnonRateLimit({ limit: -1 }), /anonymous rate limit/);
   assert.deepEqual(normalizeRemoteRateLimit({ limit: 5 }), { limit: 5, windowMs: 60_000 });
   assert.deepEqual(normalizeRemoteRateLimit({ limit: 0 }), { limit: 0, windowMs: 60_000 });
   assert.throws(() => normalizeRemoteRateLimit({ limit: -1 }), /0 through 100000/);
@@ -443,5 +451,180 @@ test("remote HTTP boundary accepts the optional test token and fails closed with
   await withConfiguredServer({ bearerToken: TOKEN }, async (baseUrl) => {
     assert.equal(await probe(baseUrl, `Bearer ${TOKEN}`), 415);
     assert.equal(await probe(baseUrl, `Bearer ${TEST_TOKEN}`), 401);
+  });
+});
+
+const PUBLIC_REMOTE_TOOL_NAMES = [
+  "solvelang_analyze_n8n",
+  "solvelang_generate_n8n_report",
+  "solvelang_graph_find_nodes",
+  "solvelang_graph_search_nodes",
+  "solvelang_graph_dependencies",
+  "solvelang_graph_dependents",
+  "solvelang_graph_shortest_path",
+  "solvelang_graph_impact",
+  "solvelang_graph_explain_impact",
+  "solvelang_capabilities",
+] as const;
+
+async function mixedRpc(baseUrl: string, body: unknown, token?: string) {
+  const response = await fetch(`${baseUrl}/mcp`, {
+    method: "POST",
+    headers: {
+      ...(token ? { authorization: `Bearer ${token}` } : {}),
+      "content-type": "application/json",
+      accept: "application/json, text/event-stream",
+    },
+    body: JSON.stringify(body),
+  });
+  const text = await response.text();
+  let json: Record<string, any> | undefined;
+  try { json = JSON.parse(text) as Record<string, any>; } catch { json = undefined; }
+  return { status: response.status, json, headers: response.headers };
+}
+
+const initializeBody = {
+  jsonrpc: "2.0",
+  id: 1,
+  method: "initialize",
+  params: {
+    protocolVersion: "2025-03-26",
+    capabilities: {},
+    clientInfo: { name: "mixed-mode-test", version: "1.0.0" },
+  },
+};
+
+test("anonymous request classifier admits only the public read-only surface", () => {
+  assert.equal(isRemoteAnonymousRequestAllowed(initializeBody), true);
+  assert.equal(isRemoteAnonymousRequestAllowed({ jsonrpc: "2.0", method: "notifications/initialized" }), true);
+  assert.equal(isRemoteAnonymousRequestAllowed({ jsonrpc: "2.0", id: 2, method: "tools/list", params: {} }), true);
+  assert.equal(isRemoteAnonymousRequestAllowed({ jsonrpc: "2.0", id: 3, method: "tools/call", params: { name: "solvelang_capabilities", arguments: {} } }), true);
+  assert.equal(isRemoteAnonymousRequestAllowed({ jsonrpc: "2.0", id: 4, method: "tools/call", params: { name: "solvelang_validate_solve", arguments: {} } }), false);
+  assert.equal(isRemoteAnonymousRequestAllowed({ jsonrpc: "2.0", id: 5, method: "resources/list", params: {} }), false);
+  assert.equal(isRemoteAnonymousRequestAllowed({}), false);
+  assert.equal(isRemoteAnonymousRequestAllowed([]), false);
+  assert.equal(isRemoteAnonymousRequestAllowed([
+    { jsonrpc: "2.0", id: 6, method: "tools/list", params: {} },
+    { jsonrpc: "2.0", id: 7, method: "tools/call", params: { name: "solvelang_context_pack", arguments: {} } },
+  ]), false);
+});
+
+test("mixed mode: anonymous initialize and tools/list expose only the public tools", async () => {
+  await withConfiguredServer({ bearerToken: TOKEN, testToken: TEST_TOKEN, authMode: "mixed" }, async (baseUrl) => {
+    const initialize = await mixedRpc(baseUrl, initializeBody);
+    assert.equal(initialize.status, 200);
+    assert.equal(initialize.json?.result?.serverInfo?.name, "solvelang-remote");
+
+    const initialized = await mixedRpc(baseUrl, { jsonrpc: "2.0", method: "notifications/initialized" });
+    assert.equal(initialized.status, 202);
+
+    const list = await mixedRpc(baseUrl, { jsonrpc: "2.0", id: 2, method: "tools/list", params: {} });
+    assert.equal(list.status, 200);
+    assert.deepEqual(list.json?.result?.tools?.map((tool: { name: string }) => tool.name), [...PUBLIC_REMOTE_TOOL_NAMES]);
+
+    const capabilities = await mixedRpc(baseUrl, {
+      jsonrpc: "2.0",
+      id: 3,
+      method: "tools/call",
+      params: { name: "solvelang_capabilities", arguments: {} },
+    });
+    assert.equal(capabilities.status, 200);
+    const capabilitiesBody = JSON.parse(capabilities.json?.result?.content?.[0]?.text as string);
+    assert.equal(capabilitiesBody.authentication, "anonymous");
+    assert.deepEqual(capabilitiesBody.limits.rateLimit, { maxRequestsPerWindow: 15, windowMs: 60_000 });
+    assert.deepEqual(capabilitiesBody.tools, [...PUBLIC_REMOTE_TOOL_NAMES]);
+  });
+});
+
+test("mixed mode: anonymous public tools/call succeeds; workspace and account methods refuse 401", async () => {
+  await withConfiguredServer({ bearerToken: TOKEN, authMode: "mixed" }, async (baseUrl) => {
+    const workflow = JSON.stringify({
+      name: "Mixed mode review",
+      nodes: [
+        { name: "Webhook", type: "n8n-nodes-base.webhook" },
+        { name: "Code", type: "n8n-nodes-base.code" },
+      ],
+      connections: {},
+    });
+    const analyzed = await mixedRpc(baseUrl, {
+      jsonrpc: "2.0",
+      id: 10,
+      method: "tools/call",
+      params: { name: "solvelang_analyze_n8n", arguments: { rawJson: workflow } },
+    });
+    assert.equal(analyzed.status, 200);
+    assert.equal(typeof analyzed.json?.result?.content?.[0]?.text, "string");
+
+    const workspaceTool = await mixedRpc(baseUrl, {
+      jsonrpc: "2.0",
+      id: 11,
+      method: "tools/call",
+      params: { name: "solvelang_validate_solve", arguments: { path: "workflow.solve" } },
+    });
+    assert.equal(workspaceTool.status, 401);
+    assert.equal(workspaceTool.headers.get("www-authenticate"), "Bearer");
+
+    const workspaceContextTool = await mixedRpc(baseUrl, {
+      jsonrpc: "2.0",
+      id: 12,
+      method: "tools/call",
+      params: { name: "solvelang_context_pack", arguments: {} },
+    });
+    assert.equal(workspaceContextTool.status, 401);
+
+    const resources = await mixedRpc(baseUrl, { jsonrpc: "2.0", id: 13, method: "resources/list", params: {} });
+    assert.equal(resources.status, 401);
+  });
+});
+
+test("mixed mode: valid operator and test tokens keep the authenticated lane; invalid tokens never downgrade", async () => {
+  await withConfiguredServer({ bearerToken: TOKEN, testToken: TEST_TOKEN, authMode: "mixed" }, async (baseUrl) => {
+    assert.equal((await mixedRpc(baseUrl, initializeBody, TOKEN)).status, 200);
+    assert.equal((await mixedRpc(baseUrl, initializeBody, TEST_TOKEN)).status, 200);
+
+    const capabilities = await mixedRpc(baseUrl, {
+      jsonrpc: "2.0",
+      id: 20,
+      method: "tools/call",
+      params: { name: "solvelang_capabilities", arguments: {} },
+    }, TOKEN);
+    assert.equal(capabilities.status, 200);
+    const capabilitiesBody = JSON.parse(capabilities.json?.result?.content?.[0]?.text as string);
+    assert.equal(capabilitiesBody.authentication, "bearer");
+    assert.deepEqual(capabilitiesBody.limits.rateLimit, { maxRequestsPerWindow: 60, windowMs: 60_000 });
+
+    // initialize is an anonymous-allowed method, so only the
+    // presented-credential rule can refuse it: a wrong token gets
+    // 401 instead of a silent downgrade to the anonymous lane.
+    assert.equal((await mixedRpc(baseUrl, initializeBody, "solvelang_remote_wrong_token_0123456789abcdef")).status, 401);
+    assert.equal((await mixedRpc(baseUrl, initializeBody)).status, 200);
+  });
+});
+
+test("mixed mode: anonymous lane throttles at its tighter limit without touching the authenticated lane", async () => {
+  await withConfiguredServer(
+    { bearerToken: TOKEN, authMode: "mixed", anonRateLimit: { limit: 3, windowMs: 60_000 } },
+    async (baseUrl) => {
+      for (let index = 0; index < 3; index += 1) {
+        const response = await mixedRpc(baseUrl, { jsonrpc: "2.0", id: 30, method: "tools/list", params: {} });
+        assert.notEqual(response.status, 429);
+      }
+      const limited = await mixedRpc(baseUrl, { jsonrpc: "2.0", id: 31, method: "tools/list", params: {} });
+      assert.equal(limited.status, 429);
+      assert.deepEqual(limited.json, { error: "rate_limited" });
+      const retryAfter = Number(limited.headers.get("retry-after"));
+      assert.ok(Number.isInteger(retryAfter) && retryAfter >= 1 && retryAfter <= 60);
+
+      const authenticated = await mixedRpc(baseUrl, { jsonrpc: "2.0", id: 32, method: "tools/list", params: {} }, TOKEN);
+      assert.equal(authenticated.status, 200);
+    },
+  );
+});
+
+test("bearer mode is the anonymous-lane kill switch: credential-free requests still refuse 401", async () => {
+  await withConfiguredServer({ bearerToken: TOKEN, authMode: "bearer" }, async (baseUrl) => {
+    assert.equal((await mixedRpc(baseUrl, initializeBody)).status, 401);
+    assert.equal((await mixedRpc(baseUrl, { jsonrpc: "2.0", id: 40, method: "tools/list", params: {} })).status, 401);
+    assert.equal((await mixedRpc(baseUrl, initializeBody, TOKEN)).status, 200);
   });
 });

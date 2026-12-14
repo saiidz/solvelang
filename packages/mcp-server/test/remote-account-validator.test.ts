@@ -124,6 +124,44 @@ function initialize(baseUrl: string, token: string) {
   });
 }
 
+test("mixed-mode server gate: validated account token reaches MCP, revoked fails closed, anonymous still admitted", async () => {
+  const { fetchImpl } = fakeFetch(verdictFor);
+  const validator = createAccountTokenValidator({ url: "https://api.example/internal/mcp/validate", secret: SECRET, fetchImpl });
+  const server = createRemoteSolveLangHttpServer({
+    bearerToken: OPERATOR_TOKEN,
+    accountTokenValidator: validator,
+    authMode: "mixed",
+    rateLimit: false,
+  });
+  await new Promise<void>((resolve) => server.listen(0, "127.0.0.1", resolve));
+  const address = server.address();
+  const port = typeof address === "object" && address ? address.port : 0;
+  const baseUrl = `http://127.0.0.1:${port}`;
+  try {
+    const body = JSON.stringify({
+      jsonrpc: "2.0",
+      id: 1,
+      method: "initialize",
+      params: { protocolVersion: "2025-03-26", capabilities: {}, clientInfo: { name: "validator-mixed-test", version: "0" } },
+    });
+    const init = (token?: string) => fetch(`${baseUrl}/mcp`, {
+      method: "POST",
+      headers: {
+        "content-type": "application/json",
+        accept: "application/json, text/event-stream",
+        ...(token ? { authorization: `Bearer ${token}` } : {}),
+      },
+      body,
+    });
+    assert.equal((await init(VALID_TOKEN)).status, 200);
+    assert.equal((await init(REVOKED_TOKEN)).status, 401, "revoked account token never downgrades to anonymous");
+    assert.equal((await init(OPERATOR_TOKEN)).status, 200, "the operator token path is untouched");
+    assert.equal((await init()).status, 200, "credential-free initialize uses the anonymous lane");
+  } finally {
+    await new Promise<void>((resolve) => server.close(() => resolve()));
+  }
+});
+
 test("server gate: a validated account token reaches MCP; a denied one gets 401", async () => {
   const { fetchImpl } = fakeFetch(verdictFor);
   const validator = createAccountTokenValidator({ url: "https://api.example/internal/mcp/validate", secret: SECRET, fetchImpl });

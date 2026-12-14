@@ -29,6 +29,12 @@ export const REMOTE_OPENAI_APPS_CHALLENGE_PATH = "/.well-known/openai-apps-chall
 
 export const REMOTE_MCP_RATE_LIMIT = Object.freeze({ limit: 60, windowMs: 60_000 });
 
+// Anonymous lane in mixed mode is tighter than the authenticated
+// 60/min lane: it carries no account, so there is nothing to revoke
+// or hold accountable, and a directory reviewer needs only a handful
+// of initialize/list/call requests per minute.
+export const REMOTE_MCP_ANON_RATE_LIMIT = Object.freeze({ limit: 15, windowMs: 60_000 });
+
 export const REMOTE_MCP_TEST_TOKEN_ENV = "MCP_REMOTE_TEST_TOKEN" as const;
 
 export type RemoteRateLimit = Readonly<{ limit: number; windowMs: number }>;
@@ -41,6 +47,18 @@ export function normalizeRemoteRateLimit(value: Partial<RemoteRateLimit> | undef
   }
   if (!Number.isSafeInteger(windowMs) || windowMs < 100 || windowMs > 3_600_000) {
     throw new Error("Remote MCP rate limit window must be an integer from 100 through 3600000 milliseconds.");
+  }
+  return { limit, windowMs };
+}
+
+export function normalizeRemoteAnonRateLimit(value: Partial<RemoteRateLimit> | undefined): RemoteRateLimit {
+  const limit = value?.limit ?? REMOTE_MCP_ANON_RATE_LIMIT.limit;
+  const windowMs = value?.windowMs ?? REMOTE_MCP_ANON_RATE_LIMIT.windowMs;
+  if (!Number.isSafeInteger(limit) || limit < 0 || limit > 100_000) {
+    throw new Error("Remote MCP anonymous rate limit must be an integer from 0 through 100000 requests per window (0 disables the limiter).");
+  }
+  if (!Number.isSafeInteger(windowMs) || windowMs < 100 || windowMs > 3_600_000) {
+    throw new Error("Remote MCP anonymous rate limit window must be an integer from 100 through 3600000 milliseconds.");
   }
   return { limit, windowMs };
 }
@@ -83,12 +101,12 @@ export function createRemoteRateLimiter(
   };
 }
 
-export type RemoteAuthMode = "bearer" | "noauth";
+export type RemoteAuthMode = "bearer" | "noauth" | "mixed";
 
 export function normalizeRemoteAuthMode(value: string | undefined): RemoteAuthMode {
   const mode = (value ?? "bearer").trim().toLowerCase();
-  if (mode === "bearer" || mode === "noauth") return mode;
-  throw new Error("Remote MCP auth mode must be bearer or noauth.");
+  if (mode === "bearer" || mode === "noauth" || mode === "mixed") return mode;
+  throw new Error("Remote MCP auth mode must be bearer, noauth, or mixed.");
 }
 
 export function normalizeOpenAiAppsChallengeToken(value: string | undefined): string | undefined {
@@ -112,6 +130,29 @@ const remoteToolNames = Object.freeze([
   "solvelang_graph_explain_impact",
   "solvelang_capabilities",
 ] as const);
+
+// Credential-free requests in mixed mode may only reach the public
+// read-only surface above. Anything else (a workspace or account
+// tool name, a resources/prompts method, a malformed payload) is
+// refused with 401 at the HTTP gate before MCP dispatch, fail-closed
+// exactly as a missing bearer token is refused in bearer mode.
+const REMOTE_ANON_ALLOWED_METHODS = new Set(["initialize", "ping", "tools/list"]);
+
+export function isRemoteAnonymousRequestAllowed(body: unknown): boolean {
+  const items = Array.isArray(body) ? body : [body];
+  if (items.length === 0) return false;
+  return items.every((item) => {
+    if (typeof item !== "object" || item === null) return false;
+    const method = (item as { method?: unknown }).method;
+    if (typeof method !== "string") return false;
+    if (method.startsWith("notifications/")) return true;
+    if (method === "tools/call") {
+      const params = (item as { params?: { name?: unknown } }).params;
+      return typeof params?.name === "string" && (remoteToolNames as readonly string[]).includes(params.name);
+    }
+    return REMOTE_ANON_ALLOWED_METHODS.has(method);
+  });
+}
 
 function textResult(value: unknown) {
   return { content: [{ type: "text" as const, text: typeof value === "string" ? value : JSON.stringify(value, null, 2) }] };
@@ -192,7 +233,7 @@ export function createRemoteSolveLangMcpServer(options: Readonly<{ authMode?: Re
   );
 
   const annotations = { readOnlyHint: true, destructiveHint: false, idempotentHint: true, openWorldHint: false } as const;
-  const security = authMode === "noauth" ? { securitySchemes: [{ type: "noauth" as const }] } : {};
+  const security = authMode === "noauth" || authMode === "mixed" ? { securitySchemes: [{ type: "noauth" as const }] } : {};
 
   server.registerTool(
     "solvelang_analyze_n8n",
@@ -354,11 +395,13 @@ export function createRemoteSolveLangMcpServer(options: Readonly<{ authMode?: Re
       },
       tools: remoteToolNames,
       unavailableInRemoteMode: ["workspace path inputs", "solvelang_validate_solve", "local subprocess execution"],
-      authentication: authMode === "noauth" ? "anonymous" : "bearer",
+      authentication: authMode === "noauth" ? "anonymous" : authMode === "mixed" ? "anonymous-or-bearer" : "bearer",
       privacy: [
         authMode === "noauth"
           ? "Public plugin mode accepts anonymous requests; the built-in per-address rate limiter is enforced before MCP parsing, and production deployments must also enforce edge rate limits and abuse controls."
-          : "Bearer authentication is required before MCP request parsing.",
+          : authMode === "mixed"
+            ? "Mixed mode admits credential-free requests only for the public read-only tools under the tighter anonymous rate limit; a request presenting a credential must present a valid one (operator, team, or account token) or it is refused with 401."
+            : "Bearer authentication is required before MCP request parsing.",
         "No workflow execution",
         "No workspace or filesystem reads",
         "No subprocess execution",
@@ -447,24 +490,33 @@ export type RemoteHttpServerOptions = Readonly<{
   mcpPath?: string;
   openaiChallengeToken?: string;
   rateLimit?: Partial<RemoteRateLimit> | false;
+  anonRateLimit?: Partial<RemoteRateLimit> | false;
 }>;
 
 export function createRemoteSolveLangHttpServer(options: RemoteHttpServerOptions): HttpServer {
   const authMode = options.authMode ?? "bearer";
-  const bearerToken = authMode === "bearer" ? normalizeRemoteBearerToken(options.bearerToken ?? "") : undefined;
-  const testToken = authMode === "bearer" ? normalizeRemoteTestToken(options.testToken) : undefined;
-  const billingToken = authMode === "bearer" ? normalizeRemoteTestToken(options.billingToken) : undefined;
+  // Mixed mode authenticates exactly like bearer mode (operator,
+  // test, team, and account tokens); the anonymous lane is additive.
+  // Pure noauth keeps every credential lane dark, as before.
+  const requiresBearer = authMode !== "noauth";
+  const bearerToken = requiresBearer ? normalizeRemoteBearerToken(options.bearerToken ?? "") : undefined;
+  const testToken = requiresBearer ? normalizeRemoteTestToken(options.testToken) : undefined;
+  const billingToken = requiresBearer ? normalizeRemoteTestToken(options.billingToken) : undefined;
   const teamBillingSync = options.teamBillingSync;
   const openaiChallengeToken = normalizeOpenAiAppsChallengeToken(options.openaiChallengeToken);
   const rateLimit: RemoteRateLimit | null = options.rateLimit === false ? null : normalizeRemoteRateLimit(options.rateLimit);
   const rateLimiter = rateLimit ? createRemoteRateLimiter(rateLimit) : null;
+  const anonymousRateLimit: RemoteRateLimit | null = authMode === "mixed"
+    ? (options.anonRateLimit === false ? null : normalizeRemoteAnonRateLimit(options.anonRateLimit))
+    : null;
+  const anonymousRateLimiter = anonymousRateLimit ? createRemoteRateLimiter(anonymousRateLimit) : null;
   const mcpPath = options.mcpPath ?? REMOTE_MCP_DEFAULT_PATH;
   if (!/^\/[A-Za-z0-9._~!$&'()*+,;=:@%/-]*$/.test(mcpPath) || mcpPath.includes("?")) {
     throw new Error("Remote MCP path must be a safe absolute URL path.");
   }
 
   const teamStore = options.teamStore;
-  const accountTokenValidator = authMode === "bearer" ? options.accountTokenValidator : undefined;
+  const accountTokenValidator = requiresBearer ? options.accountTokenValidator : undefined;
 
   function bearerValue(req: IncomingMessage): string | undefined {
     const header = req.headers.authorization;
@@ -472,10 +524,26 @@ export function createRemoteSolveLangHttpServer(options: RemoteHttpServerOptions
   }
 
   function isSingleUser(req: IncomingMessage): boolean {
-    return authMode === "bearer" && (
-      remoteBearerHeaderMatches(req.headers.authorization, bearerToken!) ||
+    return (
+      (bearerToken !== undefined && remoteBearerHeaderMatches(req.headers.authorization, bearerToken)) ||
       (testToken !== undefined && remoteBearerHeaderMatches(req.headers.authorization, testToken))
     );
+  }
+
+  function presentsCredential(req: IncomingMessage): boolean {
+    const header = req.headers.authorization;
+    return typeof header === "string" && header.trim().length > 0;
+  }
+
+  async function authenticateBearerLane(req: IncomingMessage): Promise<boolean> {
+    if (isSingleUser(req)) return true;
+    const teamPrincipal = teamStore ? await teamStore.authenticate(bearerValue(req)) : undefined;
+    if (teamPrincipal) return true;
+    // Self-serve account tokens (slmcp_) validate against the
+    // API Access service; the validator fails closed and only
+    // ever sees strictly-shaped tokens.
+    const accountPrincipal = accountTokenValidator ? await accountTokenValidator.authenticate(bearerValue(req)) : undefined;
+    return accountPrincipal !== undefined;
   }
 
   function isBillingReader(req: IncomingMessage): boolean {
@@ -701,24 +769,34 @@ export function createRemoteSolveLangHttpServer(options: RemoteHttpServerOptions
         sendJson(res, 405, { error: "method_not_allowed" }, { Allow: "POST" });
         return;
       }
-      if (rateLimiter) {
-        const verdict = rateLimiter.check(req.socket.remoteAddress);
+      // Mixed mode: the lane is chosen by credential presence before
+      // any credential validation, so each lane is throttled by its
+      // own per-address limiter before authentication and MCP parsing
+      // (anonymous: the tighter anon limit; presented credential: the
+      // authenticated limit). Bearer and noauth keep their single
+      // limiter exactly as before.
+      const hasCredential = presentsCredential(req);
+      const anonymousLane = authMode === "mixed" && !hasCredential;
+      const laneLimiter = anonymousLane ? anonymousRateLimiter : rateLimiter;
+      if (laneLimiter) {
+        const verdict = laneLimiter.check(req.socket.remoteAddress);
         if (!verdict.allowed) {
           sendJson(res, 429, { error: "rate_limited" }, { "Retry-After": String(verdict.retryAfterSeconds) });
           return;
         }
       }
-      if (authMode === "bearer" && !isSingleUser(req)) {
-        const teamPrincipal = teamStore ? await teamStore.authenticate(bearerValue(req)) : undefined;
-        if (!teamPrincipal) {
-          // Self-serve account tokens (slmcp_) validate against the
-          // API Access service; the validator fails closed and only
-          // ever sees strictly-shaped tokens.
-          const accountPrincipal = accountTokenValidator ? await accountTokenValidator.authenticate(bearerValue(req)) : undefined;
-          if (!accountPrincipal) {
-            sendJson(res, 401, { error: "unauthorized" }, { "WWW-Authenticate": "Bearer" });
-            return;
-          }
+      if (authMode === "bearer") {
+        if (!(await authenticateBearerLane(req))) {
+          sendJson(res, 401, { error: "unauthorized" }, { "WWW-Authenticate": "Bearer" });
+          return;
+        }
+      } else if (authMode === "mixed" && hasCredential) {
+        // A presented credential must be valid: revoked, malformed,
+        // or unknown tokens fail closed with 401 and are never
+        // silently downgraded to the anonymous lane.
+        if (!(await authenticateBearerLane(req))) {
+          sendJson(res, 401, { error: "unauthorized" }, { "WWW-Authenticate": "Bearer" });
+          return;
         }
       }
 
@@ -733,7 +811,15 @@ export function createRemoteSolveLangHttpServer(options: RemoteHttpServerOptions
         return;
       }
 
-      const mcpServer = createRemoteSolveLangMcpServer({ authMode, rateLimit });
+      if (anonymousLane && !isRemoteAnonymousRequestAllowed(body)) {
+        sendJson(res, 401, { error: "unauthorized" }, { "WWW-Authenticate": "Bearer" });
+        return;
+      }
+
+      const mcpServer = createRemoteSolveLangMcpServer({
+        authMode: anonymousLane ? "noauth" : authMode === "noauth" ? "noauth" : "bearer",
+        rateLimit: anonymousLane ? anonymousRateLimit : rateLimit,
+      });
       const transport = new StreamableHTTPServerTransport({
         sessionIdGenerator: undefined,
         enableJsonResponse: true,
@@ -765,6 +851,7 @@ export type StartRemoteSolveLangServerOptions = Readonly<{
   mcpPath?: string;
   openaiChallengeToken?: string;
   rateLimit?: Partial<RemoteRateLimit> | false;
+  anonRateLimit?: Partial<RemoteRateLimit> | false;
 }>;
 
 function remoteRateLimitFromEnvironment(): Partial<RemoteRateLimit> | undefined {
@@ -780,6 +867,24 @@ function remoteRateLimitFromEnvironment(): Partial<RemoteRateLimit> | undefined 
   if (windowRaw !== undefined) {
     const windowMs = Number(windowRaw);
     if (!Number.isSafeInteger(windowMs)) throw new Error("SOLVELANG_REMOTE_RATE_WINDOW_MS must be an integer number of milliseconds.");
+    parsed.windowMs = windowMs;
+  }
+  return parsed;
+}
+
+function remoteAnonRateLimitFromEnvironment(): Partial<RemoteRateLimit> | undefined {
+  const limitRaw = process.env.SOLVELANG_REMOTE_ANON_RATE_LIMIT;
+  const windowRaw = process.env.SOLVELANG_REMOTE_ANON_RATE_WINDOW_MS;
+  if (limitRaw === undefined && windowRaw === undefined) return undefined;
+  const parsed: { limit?: number; windowMs?: number } = {};
+  if (limitRaw !== undefined) {
+    const limit = Number(limitRaw);
+    if (!Number.isSafeInteger(limit)) throw new Error("SOLVELANG_REMOTE_ANON_RATE_LIMIT must be an integer (0 disables the limiter).");
+    parsed.limit = limit;
+  }
+  if (windowRaw !== undefined) {
+    const windowMs = Number(windowRaw);
+    if (!Number.isSafeInteger(windowMs)) throw new Error("SOLVELANG_REMOTE_ANON_RATE_WINDOW_MS must be an integer number of milliseconds.");
     parsed.windowMs = windowMs;
   }
   return parsed;
@@ -802,9 +907,10 @@ export async function startRemoteSolveLangServer(options: StartRemoteSolveLangSe
   }
   const mcpPath = options.mcpPath ?? process.env.SOLVELANG_REMOTE_PATH ?? REMOTE_MCP_DEFAULT_PATH;
   const rateLimit = options.rateLimit ?? remoteRateLimitFromEnvironment();
-  const teamStore = options.teamStore ?? (authMode === "bearer" ? await teamStoreFromEnvironment() : undefined);
-  const accountTokenValidator = options.accountTokenValidator ?? (authMode === "bearer" ? accountTokenValidatorFromEnvironment() : undefined);
-  const server = createRemoteSolveLangHttpServer({ bearerToken, testToken, billingToken, teamBillingSync, authMode, mcpPath, openaiChallengeToken, rateLimit, teamStore, accountTokenValidator });
+  const anonRateLimit = options.anonRateLimit ?? remoteAnonRateLimitFromEnvironment();
+  const teamStore = options.teamStore ?? (authMode !== "noauth" ? await teamStoreFromEnvironment() : undefined);
+  const accountTokenValidator = options.accountTokenValidator ?? (authMode !== "noauth" ? accountTokenValidatorFromEnvironment() : undefined);
+  const server = createRemoteSolveLangHttpServer({ bearerToken, testToken, billingToken, teamBillingSync, authMode, mcpPath, openaiChallengeToken, rateLimit, anonRateLimit, teamStore, accountTokenValidator });
   await new Promise<void>((resolve, reject) => {
     const onError = (error: Error) => {
       server.off("listening", onListening);

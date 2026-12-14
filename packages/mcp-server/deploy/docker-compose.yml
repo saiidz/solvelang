@@ -6,7 +6,10 @@
 # The container binds to localhost only: the host's TLS reverse proxy is
 # the single public ingress (HTTPS termination for mcp.solve-lang.com).
 # The bearer token lives in ./remote.env on the host (never in git);
-# see remote.env.example.
+# see remote.env.example. Auth mode (mixed = anonymous public tier
+# plus bearer lanes) and both rate limits also come from that file;
+# set SOLVELANG_REMOTE_AUTH_MODE=bearer there and recreate the
+# container to kill the anonymous lane.
 services:
   solvelang-mcp-remote:
     build:
