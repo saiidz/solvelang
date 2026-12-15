@@ -1,8 +1,11 @@
 import { createHmac, randomBytes, timingSafeEqual } from "node:crypto";
 import { serveStaticAsset } from "./statics.js";
+import { createOidcClient, createPkce } from "./sso.js";
 
 export const ADMIN_COOKIE = "__Host-solvelang-admin";
+export const SSO_COOKIE = "__Host-solvelang-admin-sso";
 export const ADMIN_SESSION_SECONDS = 8 * 60 * 60;
+export const SSO_STATE_SECONDS = 10 * 60;
 
 function secureEqual(left, right) {
   if (typeof left !== "string" || typeof right !== "string") return false;
@@ -78,6 +81,65 @@ export function createSessionCodec(secret, { now = () => Date.now(), random = ra
       }
     },
   };
+}
+
+// The SSO handshake state (state + nonce + PKCE verifier) rides
+// in a short-lived HMAC-signed cookie, bound to this gateway by
+// the session secret. SameSite=Lax, not Strict: the callback is a
+// cross-site top-level navigation back from the issuer, and a
+// Strict cookie would not be sent on it. The signature and the
+// 10-minute expiry are the binding; the state value itself is
+// also compared timing-safe against the callback's parameter.
+export function createSsoStateCodec(secret, { now = () => Date.now(), random = randomBytes } = {}) {
+  if (typeof secret !== "string" || secret.length < 32) throw new Error("Admin session secret must contain at least 32 characters.");
+  return {
+    issue({ verifier }) {
+      const payload = encode(JSON.stringify({
+        v: 1,
+        exp: Math.floor(now() / 1000) + SSO_STATE_SECONDS,
+        state: random(24).toString("base64url"),
+        nonce: random(24).toString("base64url"),
+        verifier,
+      }));
+      return { token: `${payload}.${signature(secret, payload)}`, value: JSON.parse(decode(payload)) };
+    },
+    read(token) {
+      if (typeof token !== "string") return null;
+      const [payload, presented, extra] = token.split(".");
+      if (!payload || !presented || extra !== undefined || !secureEqual(presented, signature(secret, payload))) return null;
+      try {
+        const value = JSON.parse(decode(payload));
+        if (value?.v !== 1 || !Number.isSafeInteger(value.exp) || value.exp <= Math.floor(now() / 1000)) return null;
+        if (typeof value.state !== "string" || typeof value.nonce !== "string" || typeof value.verifier !== "string") return null;
+        return value;
+      } catch {
+        return null;
+      }
+    },
+  };
+}
+
+function redirectResponse(location, cookies = []) {
+  return {
+    statusCode: 302,
+    headers: {
+      location,
+      "cache-control": "no-store",
+      "content-security-policy": "default-src 'none'; frame-ancestors 'none'",
+      "referrer-policy": "no-referrer",
+      "x-content-type-options": "nosniff",
+    },
+    ...(cookies.length ? { cookies } : {}),
+    body: "",
+  };
+}
+
+function ssoStateCookie(token) {
+  return `${SSO_COOKIE}=${token}; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=${SSO_STATE_SECONDS}`;
+}
+
+function clearSsoCookie() {
+  return `${SSO_COOKIE}=; Path=/; HttpOnly; Secure; SameSite=Lax; Max-Age=0`;
 }
 
 export function createLoginLimiter({ limit = 5, windowMs = 15 * 60 * 1000, now = () => Date.now() } = {}) {
@@ -212,6 +274,7 @@ export function createAdminConsoleGateway({
   upstreamSecret,
   adminOrigin,
   sessionSecret,
+  sso,
   fetchImpl = globalThis.fetch,
   now = () => Date.now(),
   random = randomBytes,
@@ -230,6 +293,11 @@ export function createAdminConsoleGateway({
   };
   const sessions = createSessionCodec(sessionSecret, { now, random });
   const limiter = createLoginLimiter({ now });
+  // SSO is dark unless fully configured: with no sso config the
+  // /auth routes 404 and the password + TOTP path is the only
+  // door, exactly as before.
+  const oidc = sso ? createOidcClient({ ...sso, fetchImpl, now }) : null;
+  const ssoStates = sso ? createSsoStateCodec(sessionSecret, { now, random }) : null;
 
   async function proxy(event, method, path, mutation) {
     const token = cookieValue(event, ADMIN_COOKIE);
@@ -280,6 +348,61 @@ export function createAdminConsoleGateway({
       }
       const path = route(event);
       if (method === "OPTIONS") return response(responseOrigin(event), 204, {});
+
+      if (method === "GET" && path === "/auth/login") {
+        if (!oidc) return response(responseOrigin(event), 404, { error: "Not found.", code: "not_found" });
+        assertOrigin(event, adminOrigins);
+        const source = event?.requestContext?.http?.sourceIp ?? "unknown";
+        if (!limiter.allow(`${source}:sso`)) return response(responseOrigin(event), 429, { error: "Sign-in is temporarily unavailable.", code: "login_throttled" });
+        const pkce = createPkce(random);
+        const { token, value } = ssoStates.issue({ verifier: pkce.verifier });
+        const target = await oidc.authorizeUrl({ state: value.state, nonce: value.nonce, codeChallenge: pkce.challenge });
+        return redirectResponse(target, [ssoStateCookie(token)]);
+      }
+
+      if (method === "GET" && path === "/auth/callback") {
+        if (!oidc) return response(responseOrigin(event), 404, { error: "Not found.", code: "not_found" });
+        const fail = () => {
+          logger.warn({ type: "admin_sso_rejected" });
+          return redirectResponse(`${adminOrigins[0]}/admin/?sso_error=1`, [clearSsoCookie()]);
+        };
+        const query = event?.queryStringParameters ?? {};
+        const handshake = ssoStates.read(cookieValue(event, SSO_COOKIE));
+        if (!handshake || typeof query.code !== "string" || !query.code
+          || typeof query.state !== "string" || !secureEqual(query.state, handshake.state)) return fail();
+        let claims;
+        try {
+          const tokens = await oidc.exchangeCode({ code: query.code, codeVerifier: handshake.verifier });
+          claims = await oidc.verifyIdToken(tokens.id_token, { nonce: handshake.nonce });
+        } catch {
+          return fail();
+        }
+        // The gateway never decides who is an operator: the
+        // verified email goes upstream over the admin-secret
+        // channel and api-access applies the allowlist + active
+        // gates, exactly as it does for the credential path.
+        let upstreamResponse;
+        try {
+          upstreamResponse = await fetchImpl(new URL("/internal/admin/session/sso", `${upstream.origin}/`), {
+            method: "POST",
+            headers: {
+              "content-type": "application/json",
+              "x-solvelang-admin-secret": upstreamSecret,
+            },
+            body: JSON.stringify({ email: claims.email }),
+          });
+        } catch {
+          return fail();
+        }
+        if (!upstreamResponse.ok) return fail();
+        let payload;
+        try { payload = await upstreamResponse.json(); } catch { return fail(); }
+        const operator = payload?.operator;
+        if (!operator || typeof operator.accountId !== "string" || !operator.accountId
+          || typeof operator.email !== "string" || !operator.email) return fail();
+        const token = sessions.issue({ accountId: operator.accountId, email: operator.email });
+        return redirectResponse(`${adminOrigins[0]}/admin/`, [clearSsoCookie(), sessionCookie(token)]);
+      }
 
       if (method === "POST" && path === "/session/login") {
         assertOrigin(event, adminOrigins);
