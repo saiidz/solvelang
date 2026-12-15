@@ -29,6 +29,23 @@ Parameters:
     Type: String
     NoEcho: true
     MinLength: 32
+  # Authentik SSO (Dec 14, 2026): all four stay empty to keep SSO
+  # dark; the gateway builds its OIDC client only when every one
+  # is set. The client secret is the OAuth2 provider secret from
+  # Authentik; it never appears in the repo or the console.
+  AdminSsoIssuer:
+    Type: String
+    Default: ""
+  AdminSsoClientId:
+    Type: String
+    Default: ""
+  AdminSsoClientSecret:
+    Type: String
+    NoEcho: true
+    Default: ""
+  AdminSsoRedirectUri:
+    Type: String
+    Default: ""
 
 Conditions:
   GatewayEnabled: !Equals [!Ref AdminConsoleGatewayEnabled, "true"]
@@ -63,6 +80,10 @@ Resources:
           SOLVELANG_ADMIN_UPSTREAM_SECRET: !Ref UpstreamAdminSecret
           SOLVELANG_ADMIN_ORIGIN: !Ref AdminOrigin
           SOLVELANG_ADMIN_SESSION_SECRET: !Ref AdminSessionSecret
+          SOLVELANG_ADMIN_SSO_ISSUER: !Ref AdminSsoIssuer
+          SOLVELANG_ADMIN_SSO_CLIENT_ID: !Ref AdminSsoClientId
+          SOLVELANG_ADMIN_SSO_CLIENT_SECRET: !Ref AdminSsoClientSecret
+          SOLVELANG_ADMIN_SSO_REDIRECT_URI: !Ref AdminSsoRedirectUri
 
   AdminGatewayIntegration:
     Type: AWS::ApiGatewayV2::Integration

@@ -596,6 +596,17 @@
     button.addEventListener("click", () => selectTab(button.dataset.tab));
   }
 
+  // Authentik SSO (Dec 14, 2026): a plain navigation to the
+  // gateway's OIDC start. The gateway returns here with the
+  // session cookie set, or with ?sso_error=1 when the sign-in
+  // did not complete - the password + authenticator form above
+  // stays as the break-glass path either way.
+  const ssoLink = $("sso-login");
+  if (ssoLink) ssoLink.href = `${window.SOLVELANG_ADMIN_GATEWAY_BASE}/auth/login`;
+  if (new URLSearchParams(window.location.search).get("sso_error")) {
+    loginError.textContent = "Authentik sign-in did not complete. Try again, or use your password and authenticator code.";
+  }
+
   request("/session").then((session) => {
     csrfToken = session.csrfToken;
     showSignedIn(true, session.operator);
