@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useSyncExternalStore } from "react";
 import { readFirstTouchCampaign } from "../attribution/first-touch";
 import {
   buildBillSummary,
@@ -11,15 +11,15 @@ import {
   TYPED_RATES_PROVENANCE,
   type CiBillCheck,
 } from "./core/bill-check";
+import {
+  buildEmbedSnippet,
+  buildResultUrl,
+  CI_BILL_CHECK_URL,
+  parseRepoParam,
+  parseRepoSlug,
+} from "./core/share-link";
 
 const API_URL = "https://api.solve-lang.com/public/ci-bill-check";
-
-function splitSlug(input: string): { owner: string; repo: string } | null {
-  const parts = input.trim().replace(/^https?:\/\/github\.com\//, "").replace(/\/$/, "").split("/");
-  if (parts.length !== 2 || !parts[0] || !parts[1]) return null;
-  return { owner: parts[0], repo: parts[1].replace(/\.git$/, "") };
-}
-
 
 function TypedMinutesEstimator() {
   const [linux, setLinux] = useState("40000");
@@ -63,17 +63,20 @@ function TypedMinutesEstimator() {
   );
 }
 
-export function CiBillCheckApp() {
-  const [slug, setSlug] = useState("");
+export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
+  const [slug, setSlug] = useState<string | null>(null);
   const [check, setCheck] = useState<CiBillCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [linkCopied, setLinkCopied] = useState(false);
+  const [embedCopied, setEmbedCopied] = useState(false);
 
   const summary = useMemo(() => (check ? buildBillSummary(check) : []), [check]);
   const markdown = useMemo(() => (check ? renderBillCheckMarkdown(check) : ""), [check]);
+  const embedSnippet = useMemo(() => buildEmbedSnippet(check?.repo), [check]);
 
-  async function runCheck() {
-    const parsed = splitSlug(slug);
+  async function runCheck(rawSlug?: string) {
+    const parsed = parseRepoSlug(rawSlug ?? slug ?? shared);
     if (!parsed) {
       setError("Enter a public repository as owner/repo (or paste its GitHub URL).");
       return;
@@ -99,12 +102,52 @@ export function CiBillCheckApp() {
         setCheck(null);
         return;
       }
-      setCheck(parseBillCheckResponse(payload?.check));
+      const result = parseBillCheckResponse(payload?.check);
+      setCheck(result);
+      setLinkCopied(false);
+      // The result lives at a shareable URL: ?repo=owner/repo re-runs
+      // this exact check on load. The embed leaves the host page's
+      // URL alone.
+      if (!embed) {
+        window.history.replaceState(null, "", buildResultUrl(result.repo));
+      }
     } catch {
       setError("The check could not be reached or its answer could not be read. No figures were produced.");
       setCheck(null);
     } finally {
       setBusy(false);
+    }
+  }
+
+  // A shared or embedded link carries ?repo=owner/repo: prefill the
+  // field and run that check on load, so the link IS the result. The
+  // param is read through useSyncExternalStore: the server snapshot
+  // is empty (matching the prerender), the client snapshot carries
+  // the link's repo — no setState in an effect, no ref writes during
+  // render, and the field derives its untouched value from it.
+  const shared = useSyncExternalStore(
+    () => () => {},
+    () => {
+      const parsed = parseRepoParam(window.location.search);
+      return parsed ? `${parsed.owner}/${parsed.repo}` : "";
+    },
+    () => "",
+  );
+  const autoRanRef = useRef(false);
+  useEffect(() => {
+    if (autoRanRef.current || !shared) return;
+    autoRanRef.current = true;
+    void runCheck(shared);
+    // runCheck is re-created per render; the guard makes it run once.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [shared]);
+
+  async function copyText(text: string, done: (ok: boolean) => void) {
+    try {
+      await navigator.clipboard.writeText(text);
+      done(true);
+    } catch {
+      done(false);
     }
   }
 
@@ -118,10 +161,17 @@ export function CiBillCheckApp() {
     URL.revokeObjectURL(url);
   }
 
+  const pricingHref = embed ? "https://www.solve-lang.com/pricing/" : "/pricing/";
+  const external = embed ? { target: "_blank", rel: "noreferrer" } : {};
+
   return (
-    <section className="mx-auto max-w-6xl px-6 pb-20 lg:px-8">
-      <TypedMinutesEstimator />
-      <div className="grid gap-8 lg:grid-cols-2">
+    <section className={embed ? "mx-auto max-w-3xl px-4 pb-10 pt-6" : "mx-auto max-w-6xl px-6 pb-20 lg:px-8"}>
+      {embed ? (
+        <p className="mb-4 text-center text-sm font-semibold uppercase tracking-[0.24em] text-accent">SolveLang CI Bill Check</p>
+      ) : (
+        <TypedMinutesEstimator />
+      )}
+      <div className={embed ? "grid gap-8" : "grid gap-8 lg:grid-cols-2"}>
         <div className="rounded-3xl border border-line bg-panel p-6">
           <h2 className="text-xl font-semibold text-ink">Check a public repository</h2>
           <p className="mt-2 text-sm leading-6 text-muted">Name any public GitHub repository. The check reads its 10 most recent completed workflow runs from the GitHub API - real job seconds, per operating system - and prices that exact work two ways: GitHub&apos;s billing model, which rounds every job up to a whole minute, and SolveLang Standard, which meters per second with a 10-second minimum. The figures are totals over that sample only. Nothing is projected or estimated, and if the API returns nothing usable, the page says data unavailable and produces no figures. Checks are cached for 30 minutes.</p>
@@ -130,14 +180,17 @@ export function CiBillCheckApp() {
             id="bill-slug"
             className="mt-2 w-full rounded-2xl border border-line bg-canvas p-4 font-mono text-sm text-ink"
             placeholder="owner/repo"
-            value={slug}
+            value={slug ?? shared}
             onChange={(event) => setSlug(event.target.value)}
             spellCheck={false}
           />
           {error ? <p className="mt-3 text-sm font-medium text-red-600">{error}</p> : null}
           <div className="mt-4 flex flex-wrap gap-3">
-            <button type="button" onClick={runCheck} disabled={busy} className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Checking..." : "Run the free check"}</button>
+            <button type="button" onClick={() => void runCheck()} disabled={busy} className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Checking..." : "Run the free check"}</button>
             {check ? <button type="button" onClick={download} className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">Download report (.md)</button> : null}
+            {check && !embed ? (
+              <button type="button" onClick={() => void copyText(buildResultUrl(check.repo), setLinkCopied)} className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">{linkCopied ? "Result link copied" : "Copy result link"}</button>
+            ) : null}
           </div>
         </div>
         <div className="rounded-3xl border border-line bg-panel p-6">
@@ -150,13 +203,28 @@ export function CiBillCheckApp() {
                 ))}
               </div>
               <pre className="mt-4 max-h-[32rem] overflow-auto whitespace-pre-wrap rounded-2xl border border-line bg-canvas p-4 text-xs leading-5 text-ink">{markdown}</pre>
-              <p className="mt-4 text-sm leading-6 text-muted">That rounding number is the first lever: <a href="/reduce-bill/" className="font-semibold text-accent">how to reduce your GitHub Actions bill</a> works the levers in order, starting with deleting it.</p>
+              <p className="mt-4 text-sm leading-6 text-muted">That rounding number is the first lever: {embed ? <a href="https://www.solve-lang.com/reduce-bill/" {...external} className="font-semibold text-accent">how to reduce your GitHub Actions bill</a> : <a href="/reduce-bill/" {...external} className="font-semibold text-accent">how to reduce your GitHub Actions bill</a>} works the levers in order, starting with deleting it.</p>
+              <p className="mt-3 text-sm leading-6 text-muted">Meter your own repositories per second instead: <a href={pricingHref} {...external} className="font-semibold text-accent">300 free minutes, then packs from $20</a>.</p>
             </>
           ) : (
             <p className="mt-2 text-sm text-muted">No check yet. One honesty note up front: GitHub does not charge for standard runners on public repositories, so this is a comparison of the two billing models over real measured work - it is what the same work would cost under each model, and on private repositories the per-minute model is the one that bills.</p>
           )}
         </div>
       </div>
+      {!embed ? (
+        <div className="mt-8 rounded-3xl border border-line bg-panel p-6">
+          <h2 className="text-xl font-semibold text-ink">Embed this check on your site</h2>
+          <p className="mt-2 text-sm leading-6 text-muted">Writing about CI costs? Paste this snippet into your page and your readers can run the check without leaving it{check ? " - it is pre-filled with the repository you just checked" : ""}. The widget is free and carries no tracking.</p>
+          <pre className="mt-4 overflow-auto whitespace-pre-wrap rounded-2xl border border-line bg-canvas p-4 text-xs leading-5 text-ink">{embedSnippet}</pre>
+          <div className="mt-4">
+            <button type="button" onClick={() => void copyText(embedSnippet, setEmbedCopied)} className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">{embedCopied ? "Embed code copied" : "Copy embed code"}</button>
+          </div>
+        </div>
+      ) : (
+        <p className="mt-6 text-center text-sm leading-6 text-muted">
+          Powered by <a href={CI_BILL_CHECK_URL} target="_blank" rel="noreferrer" className="font-semibold text-accent">SolveLang</a> - per-second runner minutes. <a href={pricingHref} {...external} className="font-semibold text-accent">300 free minutes, then packs from $20</a>.
+        </p>
+      )}
     </section>
   );
 }
