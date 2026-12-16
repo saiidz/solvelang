@@ -281,6 +281,29 @@ export function AccountHome() {
             </Link>
           </section>
         </div>
+        <section className="mx-auto mt-6 max-w-5xl rounded-3xl border border-white/10 bg-white/5 p-8 shadow-2xl">
+          <p className={cardEyebrowClass}>Everything in the house</p>
+          <h2 className="mt-3 text-2xl font-bold">What a SolveLang account includes</h2>
+          <div className="mt-6 grid gap-6 md:grid-cols-2">
+            <div>
+              <h3 className="text-lg font-bold">Free, from the first minute</h3>
+              <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-slate-300">
+                <li>300 trial runner minutes when you connect GitHub — once per GitHub account, valid 30 days, no card.</li>
+                <li>Free tools, no signup: the CI Bill Check, the Repo Security Scan, and Verification for public repositories.</li>
+                <li>An MCP token in every account (Account, then API keys, then MCP tokens) — read-only and rate-limited; the published server is v0.5.0.</li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-lg font-bold">When you are ready to buy</h3>
+              <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-slate-300">
+                <li>Runner Minutes billed per second, 10-second minimum: 5,000 minutes $20 · 25,000 $100 · 100,000 $400 — your balance and its expiry are always visible here in your account.</li>
+                <li>Merge Governance, $20 per developer/mo — governed merges with assisted onboarding. The merge-queue engine is in validation, and we say so.</li>
+                <li>Verification for private repositories (the $900 pilot, credited in full on conversion), the Repo Fix Audit at $399, Team Context at $8/seat/mo, API Access from $49/mo.</li>
+              </ul>
+            </div>
+          </div>
+          <p className="mt-6 text-slate-400">SolveLang sells only through its own checkout on this site — never an external payment page.</p>
+        </section>
         <p className="mx-auto mt-6 max-w-5xl text-sm leading-6 text-slate-400">By creating an account you agree to the Terms of Use and the Privacy Policy. We will send you the service notifications described in the Terms, and — where the Terms allow it — marketing messages about SolveLang, which you can stop at any time with one click.</p>
         {error ? (
           <div className="mx-auto mt-6 max-w-5xl">
