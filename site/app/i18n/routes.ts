@@ -38,6 +38,7 @@ export const publicRoutes = [
   { segment: "ci-bill-check", classification: "english-only-technical", sitemap: true },
   { segment: "runner-pricing-compared", classification: "english-only-technical", sitemap: true },
   { segment: "runson-alternative", classification: "english-only-technical", sitemap: true },
+  { segment: "merge-queue-alternatives", classification: "english-only-technical", sitemap: true },
   { segment: "namespace-pricing", classification: "english-only-technical", sitemap: true },
   { segment: "depot-alternative", classification: "english-only-technical", sitemap: true },
   { segment: "github-actions-alternatives", classification: "english-only-technical", sitemap: true },
