@@ -56,6 +56,7 @@
       customer = null;
       csrfToken = "";
       businessAutoLoaded = false;
+      governanceAutoLoaded = false;
       $("operator-line").textContent = "";
     }
   }
@@ -461,6 +462,217 @@
     }
   });
 
+  // --- Merge Governance module ------------------------------------------
+  //
+  // Phase 1 (Dec 16, 2026): queue dashboard, statistics, and the
+  // activity log, read through the gateway (GET /governance/board ->
+  // the Merge Governance service's board aggregate for the tenant of
+  // record). The gateway route is dark until its MGOV parameters are
+  // set; a 404 renders the not-wired state instead of figures. Every
+  // figure comes from the service's own records — empty states are
+  // honest, never backfilled.
+
+  const GOV_REPO = { owner: "saiidz", repo: "upcomingsounds-private" };
+
+  const GOV_STAGES = {
+    ready: { label: "Ready", dot: "gov-dot-ready", pill: "on" },
+    checking: { label: "Checks running", dot: "gov-dot-checking", pill: "owner" },
+    failing: { label: "Checks failing", dot: "gov-dot-failing", pill: "paused" },
+    queue: { label: "In queue", dot: "gov-dot-queue", pill: "paused" },
+  };
+
+  function govStage(stage) {
+    return GOV_STAGES[stage] || { label: stage ? String(stage) : "In queue", dot: "gov-dot-queue", pill: "paused" };
+  }
+
+  function durationLabel(ms) {
+    if (typeof ms !== "number" || !Number.isFinite(ms) || ms < 0) return "—";
+    const seconds = Math.round(ms / 1000);
+    const hours = Math.floor(seconds / 3600);
+    const minutes = Math.floor((seconds % 3600) / 60);
+    const rest = seconds % 60;
+    if (hours) return `${hours}h ${minutes}m`;
+    if (minutes) return `${minutes}m ${rest}s`;
+    return `${rest}s`;
+  }
+
+  function timeLabel(value) {
+    const text = String(value || "");
+    const day = dayLabel(text.slice(0, 10));
+    const time = text.slice(11, 16);
+    return time ? `${day} · ${time}` : day;
+  }
+
+  function govPendingState() {
+    const block = el("div", "", "biz-history-empty");
+    block.append(
+      el("p", "Merge Governance is not wired yet", "biz-history-title"),
+      el("p", "The console's governance route lights up when the gateway's Merge Governance settings are in place. Until then there are no figures to show — nothing here is estimated.", "biz-history-text"),
+    );
+    return block;
+  }
+
+  function govQueuePanel(board) {
+    const queue = Array.isArray(board.queue) ? board.queue : [];
+    const counts = board.stageCounts || {};
+    const hint = queue.length
+      ? `${counts.ready || 0} ready · ${counts.checking || 0} checking · ${counts.failing || 0} failing`
+      : "Pilot repository";
+    const panel = bizPanel("Queue", hint);
+    const body = el("div", "", "biz-panel-body");
+    if (!queue.length) {
+      body.append(el("p", "The queue is empty — no pull requests are waiting to land.", "subtle"));
+      panel.append(body);
+      return panel;
+    }
+    const list = el("div", "", "gov-queue");
+    for (const entry of queue) {
+      const stage = govStage(entry.stage);
+      const summary = (board.checks || {})[String(entry.number)] || {};
+      const row = el("div", "", "gov-row");
+      const dot = el("span", "", `gov-dot ${stage.dot}`);
+      dot.setAttribute("aria-hidden", "true");
+      const main = el("div", "", "gov-row-main");
+      const titleLine = el("p", "", "gov-row-title");
+      titleLine.append(el("span", `#${entry.number} `, "gov-row-number"), document.createTextNode(entry.title || ""));
+      main.append(titleLine);
+      const meta = [];
+      if (entry.author) meta.push(`by ${entry.author}`);
+      if (entry.draft) meta.push("draft");
+      if (typeof summary.total === "number" && summary.total) {
+        meta.push(`checks ${summary.passed || 0}/${summary.total} passed`);
+      }
+      if (Array.isArray(summary.failing) && summary.failing.length) {
+        meta.push(`failing: ${summary.failing.join(", ")}`);
+      }
+      if (entry.review?.state) meta.push(`review: ${String(entry.review.state).replace(/_/g, " ")}`);
+      if (meta.length) main.append(el("p", meta.join(" · "), "gov-row-meta"));
+      row.append(dot, main, bizPill(stage.label, stage.pill));
+      list.append(row);
+    }
+    body.append(list);
+    panel.append(body);
+    return panel;
+  }
+
+  function govStatsPanel(board) {
+    const history = board.history || {};
+    const days = Array.isArray(history.daily) ? history.daily : [];
+    const period = history.period || {};
+    const panel = bizPanel("Statistics", `Last ${period.days || 14} days`);
+    if (!days.length || !period.entered) {
+      const body = el("div", "", "biz-panel-body");
+      body.append(el("p", "No queue history yet — statistics begin with the first pull request that enters the queue.", "subtle"));
+      panel.append(body);
+      return panel;
+    }
+    const table = el("table", "", "biz-table");
+    const thead = el("thead");
+    const headRow = el("tr");
+    for (const label of ["Date", "Entered", "Merged", "Dequeued", "Median queue time"]) headRow.append(el("th", label));
+    thead.append(headRow);
+    const tbody = el("tbody");
+    for (const day of [...days].reverse()) {
+      if (!day.entered && !day.merged && !day.removed) continue;
+      const row = el("tr");
+      row.append(
+        el("td", dayLabel(day.day)),
+        el("td", String(day.entered ?? 0)),
+        el("td", String(day.merged ?? 0)),
+        el("td", String(day.removed ?? 0)),
+        el("td", durationLabel(day.queueTimeMedianMs)),
+      );
+      tbody.append(row);
+    }
+    table.append(thead, tbody);
+    panel.append(table);
+    return panel;
+  }
+
+  function govActivityPanel(board) {
+    const history = board.history || {};
+    const events = [
+      ...(Array.isArray(history.merged) ? history.merged : []).map((event) => ({ ...event, kind: "merged" })),
+      ...(Array.isArray(history.removed) ? history.removed : []).map((event) => ({ ...event, kind: "removed" })),
+    ].sort((a, b) => String(b.at || "").localeCompare(String(a.at || "")));
+    const panel = bizPanel("Activity log", "From the governance records");
+    if (!events.length) {
+      const body = el("div", "", "biz-panel-body");
+      body.append(el("p", "Nothing has landed or left the queue yet — the log fills as the governor works.", "subtle"));
+      panel.append(body);
+      return panel;
+    }
+    const list = el("ul", "", "biz-pipeline-list");
+    for (const event of events) {
+      const item = el("li", "", "biz-pipe-item");
+      const detail = event.kind === "merged"
+        ? `queue time ${durationLabel(event.queueTimeMs)}`
+        : (event.reason || "removed");
+      item.append(
+        event.kind === "merged" ? bizPill("Merged", "on") : bizPill("Dequeued", "paused"),
+        el("span", `#${event.pr} ${event.title || ""}`, "biz-pipe-name"),
+        el("span", detail, "biz-pipe-meta"),
+        el("span", timeLabel(event.at), "biz-pipe-due"),
+      );
+      list.append(item);
+    }
+    panel.append(list);
+    return panel;
+  }
+
+  function renderGovernance(board) {
+    const box = $("governance-results");
+    box.replaceChildren();
+    const history = board.history || {};
+    const period = history.period || {};
+    const queue = Array.isArray(board.queue) ? board.queue : [];
+    const counts = board.stageCounts || {};
+    const entered = period.entered || 0;
+    const merged = period.merged || 0;
+
+    const repoLine = board.repoMeta?.fullName || board.repo || `${GOV_REPO.owner}/${GOV_REPO.repo}`;
+    const line = el("p", "", "subtle");
+    line.textContent = `${repoLine} · default branch ${board.repoMeta?.defaultBranch || "main"}`;
+    if (board.automation?.paused) line.append(" · ", bizPill("Queue paused", "paused"));
+    if (typeof board.automation?.rulesVersion === "string" && board.automation.rulesVersion) {
+      line.append(document.createTextNode(` · rules ${board.automation.rulesVersion}`));
+    }
+    box.append(line);
+
+    const kpis = el("section", "", "biz-kpis");
+    kpis.append(
+      bizKpi("In queue now", queue.length, "", counts.failing ? `${counts.failing} with failing checks.` : "Waiting to land."),
+      bizKpi("Merged", merged, `of ${entered}`, entered ? `${Math.round((merged / entered) * 100) / 1}% of PRs that entered in the period landed.` : "No PRs entered in the period."),
+      bizKpi("Dequeued", period.removed || 0, "", "Left the queue without landing — reasons in the activity log."),
+      bizKpi("Ready now", counts.ready || 0, "", "Gate passed on the exact head — cleared to land."),
+    );
+    box.append(kpis);
+
+    const grid = el("div", "", "biz-grid");
+    grid.append(govQueuePanel(board), govStatsPanel(board));
+    box.append(grid);
+    box.append(govActivityPanel(board));
+
+    if (board.fleet?.available) {
+      box.append(el("p", `Runner fleet: ${board.fleet.online} of ${board.fleet.total} runners online · ${board.fleet.busy} busy.`, "subtle"));
+    }
+  }
+
+  $("governance-load").addEventListener("click", async () => {
+    const box = $("governance-results");
+    box.replaceChildren(el("p", "Loading governance…", "subtle"));
+    try {
+      const params = new URLSearchParams(GOV_REPO);
+      renderGovernance(await request(`/governance/board?${params}`));
+    } catch (error) {
+      if (error.message && /not found/i.test(error.message)) {
+        box.replaceChildren(govPendingState());
+      } else {
+        box.replaceChildren(el("p", error.message, "error"));
+      }
+    }
+  });
+
   // --- Sign-in -----------------------------------------------------------
 
   $("login-form").addEventListener("submit", async (event) => {
@@ -578,6 +790,7 @@
   const tabButtons = Array.from(document.querySelectorAll("[data-tab]"));
   const tabPanels = Array.from(document.querySelectorAll("[data-panel]"));
   let businessAutoLoaded = false;
+  let governanceAutoLoaded = false;
 
   function selectTab(name) {
     for (const button of tabButtons) {
@@ -589,6 +802,10 @@
     if (name === "business" && !businessAutoLoaded && !appPanel.classList.contains("hidden")) {
       businessAutoLoaded = true;
       $("business-load").click();
+    }
+    if (name === "governance" && !governanceAutoLoaded && !appPanel.classList.contains("hidden")) {
+      governanceAutoLoaded = true;
+      $("governance-load").click();
     }
   }
 
