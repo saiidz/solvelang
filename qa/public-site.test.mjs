@@ -453,7 +453,7 @@ test("process solution page is labeled live with public per-developer pricing", 
 });
 
 test("process solution and services carry the approved Live status line verbatim", () => {
-  const approved = "Live status:</strong> Process Solution is live. The full governed cycle \u2014 plan, combined tree, battery, land \u2014 is proven end-to-end in production, with the landed tree verified identical to the tested tree and every decision written to the audit log. Public pricing is live \u2014 Regular $20 per developer/mo ($240/yr), Plus $50 per developer/mo ($600/yr) \u2014 with self-serve signup.";
+  const approved = "Live status:</strong> Process Solution is live. The merge-governance service is deployed and running \u2014 binding rules, kill switches, and every decision written to the audit log \u2014 and the queue engine is in validation, with assisted onboarding today. Public pricing is live \u2014 Regular $20 per developer/mo ($240/yr), Plus $50 per developer/mo ($600/yr) \u2014 onboarding is assisted today; write to hello@solve-lang.com to start.";
   const ps = read("app/(english)/process-solution/page.tsx");
   const sv = read("app/(english)/services/page.tsx");
   assert.ok(ps.includes(approved), "process solution page carries the approved Live line");
