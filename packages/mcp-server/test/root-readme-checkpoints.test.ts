@@ -54,8 +54,8 @@ test("root README states the Process Solution status as live, never pilot", asyn
     "README merge-governance heading is labeled live",
   );
   assert.ok(
-    readme.includes("Process Solution is **live** \u2014 the full governed cycle (plan, combined tree, battery, land) is proven end-to-end in production"),
-    "README states the proven live status",
+    readme.includes("Process Solution is **live** \u2014 the merge-governance service is deployed and running, with binding rules, kill switches, and every decision written to the audit log; the queue engine is in validation"),
+    "README states the live status with the queue engine in validation",
   );
   assert.doesNotMatch(readme, /fourth is a pilot|Process Solution\) \u2014 pilot|in \*\*pilot\*\*/);
 });
