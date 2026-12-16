@@ -331,7 +331,7 @@ test("process-solution page carries the FAQ block with approved status language 
   assert.match(page, /How is Process Solution different from GitHub\u2019s merge queue\?/);
   assert.match(page, /bisects the batch, ejects only the guilty PR with its reason, and lands the rest/);
   assert.match(page, /What does it cost\?/);
-  assert.match(page, /Regular is \$20 per developer\/mo \(\$240\/yr\) and Plus is \$50 per developer\/mo \(\$600\/yr\), with self-serve signup on SolveLang\u2019s own checkout page\. Process Solution is live and onboarding teams today\./);
+  assert.match(page, /Regular is \$20 per developer\/mo \(\$240\/yr\) and Plus is \$50 per developer\/mo \(\$600\/yr\), and onboarding is assisted today \u2014 write to hello@solve-lang\.com to start\. Process Solution is live and onboarding teams today\./);
   assert.match(page, /Does my code leave my infrastructure\?/);
   assert.match(page, /never a checkout/);
   assert.match(page, /Process Solution is live\. The full governed cycle \u2014 plan, combined tree, battery, land/);
