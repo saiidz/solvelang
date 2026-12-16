@@ -65,6 +65,8 @@
     "dist/src/remote-cli.d.ts",
     "dist/src/remote-cli.js",
     "dist/src/remote.d.ts",
+    "dist/src/account-validator.d.ts",
+    "dist/src/account-validator.js",
     "dist/src/team-billing.d.ts",
     "dist/src/team-billing.js",
     "dist/src/team.d.ts",
