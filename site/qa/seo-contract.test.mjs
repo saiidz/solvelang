@@ -127,8 +127,8 @@ test("llms convenience map stays public-only and truth-labeled", () => {
 
 test("llms states Process Solution merge governance as live, never pilot", () => {
   assert.ok(
-    llms.includes("- [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, priced per developer (Regular $20/mo, Plus $50/mo) with self-serve signup"),
-    "llms.txt Services entry states Process Solution as live",
+    llms.includes("- [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, priced per developer (Regular $20/mo, Plus $50/mo) ; Merge Governance onboarding is assisted"),
+    "llms.txt Services entry states Process Solution as live, onboarding assisted",
   );
   assert.doesNotMatch(llms, /pilot/i);
 });
