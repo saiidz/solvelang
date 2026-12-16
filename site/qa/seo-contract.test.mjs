@@ -334,7 +334,7 @@ test("process-solution page carries the FAQ block with approved status language 
   assert.match(page, /Regular is \$20 per developer\/mo \(\$240\/yr\) and Plus is \$50 per developer\/mo \(\$600\/yr\), and onboarding is assisted today \u2014 write to hello@solve-lang\.com to start\. Process Solution is live and onboarding teams today\./);
   assert.match(page, /Does my code leave my infrastructure\?/);
   assert.match(page, /never a checkout/);
-  assert.match(page, /Process Solution is live\. The full governed cycle \u2014 plan, combined tree, battery, land/);
+  assert.match(page, /Process Solution is live\. The merge-governance service is deployed and running \u2014 binding rules, kill switches, and every decision written to the audit log \u2014 and the queue engine is in validation/);
 });
 
 
