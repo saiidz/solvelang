@@ -12,6 +12,8 @@ const manifest = JSON.parse(await readFile(path.join(packageRoot, "package.json"
 const expectedFiles = [
   "package/LICENSE",
   "package/README.md",
+  "package/dist/src/account-validator.d.ts",
+  "package/dist/src/account-validator.js",
   "package/dist/src/bus-cli.d.ts",
   "package/dist/src/bus-cli.js",
   "package/dist/src/bus-client.d.ts",

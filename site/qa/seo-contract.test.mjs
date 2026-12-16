@@ -127,8 +127,8 @@ test("llms convenience map stays public-only and truth-labeled", () => {
 
 test("llms states Process Solution merge governance as live, never pilot", () => {
   assert.ok(
-    llms.includes("- [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, priced per developer (Regular $20/mo, Plus $50/mo) with self-serve signup"),
-    "llms.txt Services entry states Process Solution as live",
+    llms.includes("- [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, priced per developer (Regular $20/mo, Plus $50/mo); Merge Governance onboarding is assisted"),
+    "llms.txt Services entry states Process Solution as live, onboarding assisted",
   );
   assert.doesNotMatch(llms, /pilot/i);
 });
@@ -331,10 +331,10 @@ test("process-solution page carries the FAQ block with approved status language 
   assert.match(page, /How is Process Solution different from GitHub\u2019s merge queue\?/);
   assert.match(page, /bisects the batch, ejects only the guilty PR with its reason, and lands the rest/);
   assert.match(page, /What does it cost\?/);
-  assert.match(page, /Regular is \$20 per developer\/mo \(\$240\/yr\) and Plus is \$50 per developer\/mo \(\$600\/yr\), with self-serve signup on SolveLang\u2019s own checkout page\. Process Solution is live and onboarding teams today\./);
+  assert.match(page, /Regular is \$20 per developer\/mo \(\$240\/yr\) and Plus is \$50 per developer\/mo \(\$600\/yr\), and onboarding is assisted today \u2014 write to hello@solve-lang\.com to start\. Process Solution is live and onboarding teams today\./);
   assert.match(page, /Does my code leave my infrastructure\?/);
   assert.match(page, /never a checkout/);
-  assert.match(page, /Process Solution is live\. The full governed cycle \u2014 plan, combined tree, battery, land/);
+  assert.match(page, /Process Solution is live\. The merge-governance service is deployed and running \u2014 binding rules, kill switches, and every decision written to the audit log \u2014 and the queue engine is in validation/);
 });
 
 
