@@ -563,6 +563,29 @@ export default function ApiKeysPage() {
             </form>
           </section>
         </div>
+        <section className="mx-auto mt-6 max-w-5xl rounded-3xl border border-line bg-panel p-8 shadow-2xl">
+          <p className="text-sm font-semibold uppercase tracking-[0.24em] text-accent">Everything in the house</p>
+          <h2 className="mt-3 text-2xl font-bold">What a SolveLang account includes</h2>
+          <div className="mt-6 grid gap-6 md:grid-cols-2">
+            <div>
+              <h3 className="text-lg font-bold">Free, from the first minute</h3>
+              <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-body">
+                <li>300 trial runner minutes when you connect GitHub — once per GitHub account, valid 30 days, no card.</li>
+                <li>Free tools, no signup: the CI Bill Check, the Repo Security Scan, and Verification for public repositories.</li>
+                <li>An MCP token in every account (created below, once you are in) — read-only and rate-limited; the published server is v0.5.0.</li>
+              </ul>
+            </div>
+            <div>
+              <h3 className="text-lg font-bold">When you are ready to buy</h3>
+              <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-body">
+                <li>Runner Minutes billed per second, 10-second minimum: 5,000 minutes $20 · 25,000 $100 · 100,000 $400 — your balance and its expiry are always visible in your account.</li>
+                <li>Merge Governance, $20 per developer/mo — governed merges with assisted onboarding. The merge-queue engine is in validation, and we say so.</li>
+                <li>Verification for private repositories (the $900 pilot, credited in full on conversion), the Repo Fix Audit at $399, Team Context at $8/seat/mo, API Access from $49/mo.</li>
+              </ul>
+            </div>
+          </div>
+          <p className="mt-6 text-muted">SolveLang sells only through its own checkout on this site — never an external payment page.</p>
+        </section>
         <div className="mx-auto mt-6 max-w-5xl">
           <SignInTurnstile onToken={setTurnstileToken} resetSignal={botResetSignal} />
         </div>
