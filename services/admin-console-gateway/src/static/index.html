@@ -49,6 +49,7 @@
           <button class="tab" role="tab" data-tab="balances" aria-selected="false">Runner balances</button>
           <button class="tab" role="tab" data-tab="sales" aria-selected="false">Sales &amp; invoices</button>
           <button class="tab" role="tab" data-tab="business" aria-selected="true">Business</button>
+          <button class="tab" role="tab" data-tab="governance" aria-selected="false">Merge Governance</button>
         </nav>
 
         <p id="app-error" class="error tab-error" aria-live="polite"></p>
@@ -150,6 +151,19 @@
           <p class="subtle">The page never queries Stripe or the ledger directly.</p>
           <button id="business-load" type="button">Load business</button>
           <div id="business-results"></div>
+        </section>
+
+        <section class="tab-panel hidden" data-panel="governance">
+          <div class="page-head">
+            <div>
+              <h2>Merge Governance</h2>
+              <p class="subtle">The merge queue on your own runners — every pull request in the queue, what it is waiting on, and what landed or left, with reasons.</p>
+            </div>
+            <span class="snap-chip"><span class="snap-dot" aria-hidden="true"></span>Live from the governance service</span>
+          </div>
+          <p class="subtle">Pilot repository: saiidz/upcomingsounds-private. Figures come from the governance service&rsquo;s own records — never estimated.</p>
+          <button id="governance-load" type="button">Load governance</button>
+          <div id="governance-results"></div>
         </section>
 
         <footer class="console-foot">

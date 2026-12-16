@@ -342,3 +342,51 @@ test("GET routes accept an allowlisted Referer when Origin is absent (browsers o
   assert.equal(loginNoOrigin.statusCode, 403);
   assert.equal(JSON.parse(loginNoOrigin.body).code, "origin_denied");
 });
+
+test("governance routes stay dark (404) when Merge Governance is not configured", async () => {
+  const application = app();
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
+  const token = cookieToken(login);
+  const cookies = [`${ADMIN_COOKIE}=${token}`];
+  const board = await application(event("GET", "/governance/board", { cookies, query: { owner: "saiidz", repo: "upcomingsounds-private" } }));
+  assert.equal(board.statusCode, 404);
+  const queue = await application(event("GET", "/governance/queue", { cookies }));
+  assert.equal(queue.statusCode, 404);
+});
+
+test("governance proxy is session-bound and carries the MGOV admin token server-side only", async () => {
+  const mgovBase = "https://mgov.example.execute-api.us-east-2.amazonaws.com";
+  const mgovToken = "mgov-admin-token-0123456789";
+  const tenantId = "acct_b234472a01a209f69aadac7f145c2dbe";
+  const calls = [];
+  const application = app({
+    mgov: { base: mgovBase, adminToken: mgovToken, tenantId },
+    fetchImpl: async (url, options) => {
+      if (String(url).endsWith("/internal/admin/session/login")) return upstreamDouble(url, options);
+      calls.push({ url: String(url), options });
+      return new Response(JSON.stringify({ queue: [], stageCounts: {} }), { status: 200 });
+    },
+  });
+
+  const anonymous = await application(event("GET", "/governance/board", { query: { owner: "saiidz", repo: "upcomingsounds-private" } }));
+  assert.equal(anonymous.statusCode, 401);
+  assert.equal(calls.length, 0);
+
+  const login = await application(event("POST", "/session/login", { body: { email: operatorEmail, password } }));
+  const token = cookieToken(login);
+  const cookies = [`${ADMIN_COOKIE}=${token}`];
+
+  const board = await application(event("GET", "/governance/board", { cookies, query: { owner: "saiidz", repo: "upcomingsounds-private", page: "9" } }));
+  assert.equal(board.statusCode, 200);
+  assert.deepEqual(JSON.parse(board.body), { queue: [], stageCounts: {} });
+  assert.equal(calls.length, 1);
+  assert.equal(calls[0].url, `${mgovBase}/tenants/${tenantId}/board?owner=saiidz&repo=upcomingsounds-private`);
+  assert.equal(calls[0].options.method, "GET");
+  assert.equal(calls[0].options.headers["x-admin-token"], mgovToken);
+  assert.equal(calls[0].options.headers["x-solvelang-admin-actor"], operatorEmail);
+  assert.doesNotMatch(board.body, /mgov-admin-token/);
+
+  const wrongOrigin = await application({ ...event("GET", "/governance/board"), headers: { origin: "https://evil.example" }, cookies });
+  assert.equal(wrongOrigin.statusCode, 403);
+  assert.equal(calls.length, 1);
+});

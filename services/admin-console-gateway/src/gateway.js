@@ -275,6 +275,7 @@ export function createAdminConsoleGateway({
   adminOrigin,
   sessionSecret,
   sso,
+  mgov,
   fetchImpl = globalThis.fetch,
   now = () => Date.now(),
   random = randomBytes,
@@ -283,6 +284,17 @@ export function createAdminConsoleGateway({
   const upstream = new URL(upstreamBase);
   if (upstream.protocol !== "https:") throw new Error("Admin upstream API must use HTTPS.");
   if (typeof upstreamSecret !== "string" || upstreamSecret.length < 32) throw new Error("Admin upstream secret is required.");
+  // Merge Governance is dark unless fully configured, exactly like
+  // SSO: with no mgov config the /governance routes 404 and the
+  // console behaves as before. When configured, the gateway proxies
+  // the operator's board/queue reads to the Merge Governance API
+  // with its admin token — the token never reaches the browser.
+  const mgovBase = mgov ? new URL(mgov.base) : null;
+  if (mgov) {
+    if (mgovBase.protocol !== "https:") throw new Error("Merge Governance API must use HTTPS.");
+    if (typeof mgov.adminToken !== "string" || !mgov.adminToken.length) throw new Error("Merge Governance admin token is required.");
+    if (typeof mgov.tenantId !== "string" || !mgov.tenantId.length) throw new Error("Merge Governance tenant id is required.");
+  }
   const adminOrigins = parseAdminOrigins(adminOrigin);
   // Responses carry the requesting console origin when it is on the
   // allowlist, so CORS matches the page the operator actually opened;
@@ -323,6 +335,31 @@ export function createAdminConsoleGateway({
     let payload;
     try { payload = text ? JSON.parse(text) : {}; } catch { payload = { error: "Upstream response was invalid.", code: "upstream_invalid" }; }
     return response(responseOrigin(event), upstreamResponse.status, payload);
+  }
+
+  // Read-only proxy to the Merge Governance API for the tenant of
+  // record. Same session + origin guards as proxy(); the MGOV admin
+  // token rides the x-admin-token header the service's admin gate
+  // expects. GET only — Phase 1 of the console build is reads.
+  async function proxyMgov(event, mgovPath) {
+    const token = cookieValue(event, ADMIN_COOKIE);
+    const session = sessions.read(token);
+    if (!session) return response(responseOrigin(event), 401, { error: "Authentication required.", code: "admin_session_required" });
+    assertOrigin(event, adminOrigins);
+
+    const target = new URL(`/tenants/${encodeURIComponent(mgov.tenantId)}${mgovPath}`, `${mgovBase.origin}/`);
+    const mgovResponse = await fetchImpl(target, {
+      method: "GET",
+      headers: {
+        "content-type": "application/json",
+        "x-admin-token": mgov.adminToken,
+        ...(typeof session.email === "string" && session.email ? { "x-solvelang-admin-actor": session.email } : {}),
+      },
+    });
+    const text = await mgovResponse.text();
+    let payload;
+    try { payload = text ? JSON.parse(text) : {}; } catch { payload = { error: "Upstream response was invalid.", code: "upstream_invalid" }; }
+    return response(responseOrigin(event), mgovResponse.status, payload);
   }
 
   return async function handle(event) {
@@ -492,6 +529,12 @@ export function createAdminConsoleGateway({
       }
       if (method === "GET" && path === "/metrics/day") {
         return await proxy(event, "GET", `/internal/admin/metrics/day${queryString(event?.queryStringParameters, ["date"])}`, false);
+      }
+      if (mgov && method === "GET" && path === "/governance/board") {
+        return await proxyMgov(event, `/board${queryString(event?.queryStringParameters, ["owner", "repo"])}`);
+      }
+      if (mgov && method === "GET" && path === "/governance/queue") {
+        return await proxyMgov(event, `/queue${queryString(event?.queryStringParameters, ["owner", "repo"])}`);
       }
       if (method === "GET" && path === "/accounting") {
         return await proxy(event, "GET", `/internal/admin/accounting${queryString(event?.queryStringParameters, ["accountId", "email", "username"])}`, false);
