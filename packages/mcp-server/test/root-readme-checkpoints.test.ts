@@ -46,8 +46,8 @@ test("root README states the Process Solution status as live, never pilot", asyn
     "utf8",
   );
   assert.ok(
-    readme.includes("three are live today, and the fourth is live and is labeled as one."),
-    "README services summary states the fourth service is live",
+    readme.includes("each one is live today and is labeled as one."),
+    "README services summary states the services are live",
   );
   assert.ok(
     readme.includes("### Merge governance (Process Solution) \u2014 live"),
