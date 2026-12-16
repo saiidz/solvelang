@@ -697,6 +697,14 @@
         $("totp-row").classList.remove("hidden");
         loginError.textContent = "Enter your authenticator code and sign in again.";
         $("login-totp").focus();
+      } else if (error.code === "admin_totp_enrollment_required") {
+        loginError.textContent = "Admin accounts must enroll an authenticator first. Set one up on your account page, then sign in again: ";
+        const enrollLink = document.createElement("a");
+        enrollLink.href = "https://www.solve-lang.com/account/api-keys/";
+        enrollLink.textContent = "Set up authenticator";
+        enrollLink.target = "_blank";
+        enrollLink.rel = "noopener";
+        loginError.append(enrollLink);
       } else {
         loginError.textContent = error.message;
       }
