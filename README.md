@@ -62,7 +62,7 @@ Monthly weighted-credit API plans: Developer $49/month (1,000 credits, 2 API key
 
 ### Merge governance (Process Solution) — live
 
-Governed merge automation for busy repositories: it builds the exact tree that will land, tests the combined tree once, and lands it only on FULL GREEN, with a written reason for every merge and block. Process Solution is **live** — the full governed cycle (plan, combined tree, battery, land) is proven end-to-end in production, with the landed tree verified identical to the tested tree and every decision written to the audit log. There is no public price and no self-serve signup yet. How it works: [Process Solution](https://www.solve-lang.com/process-solution/). The service is described here only; its source is not in this repository.
+Governed merge automation for busy repositories: it builds the exact tree that will land, tests the combined tree once, and lands it only on FULL GREEN, with a written reason for every merge and block. Process Solution is **live** — the merge-governance service is deployed and running, with binding rules, kill switches, and every decision written to the audit log; the queue engine is in validation, with assisted onboarding today. Public pricing is live — Regular $20 per developer/mo, Plus $50 per developer/mo. How it works: [Process Solution](https://www.solve-lang.com/process-solution/). The service is described here only; its source is not in this repository.
 
 ### Free tools — live, no signup
 

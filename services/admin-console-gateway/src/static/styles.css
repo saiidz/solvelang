@@ -36,6 +36,17 @@
 .biz-history-empty{margin:2px 16px 16px;border:1.5px dashed #d8dde5;border-radius:8px;padding:26px 18px;text-align:center;background:#f8fafc}
 .biz-history-title{font-weight:800;font-size:15px;margin:0 0 4px}
 .biz-history-text{color:#5b6472;font-size:13.5px;margin:0 auto;max-width:52ch}
+.gov-queue{display:grid;gap:8px;padding-bottom:14px}
+.gov-row{display:flex;align-items:flex-start;gap:10px;background:#f8fafc;border:1px solid #e5e7eb;border-radius:8px;padding:11px 13px}
+.gov-dot{width:10px;height:10px;border-radius:50%;flex:none;margin-top:5px}
+.gov-dot-ready{background:#1a7f37}
+.gov-dot-checking{background:#1768ff}
+.gov-dot-failing{background:#cf222e}
+.gov-dot-queue{background:#9aa7b8}
+.gov-row-main{flex:1;min-width:0}
+.gov-row-title{margin:0;font-size:14.5px;font-weight:650}
+.gov-row-number{font-weight:800}
+.gov-row-meta{margin:3px 0 0;font-size:13px;color:#5b6472}
 @media(max-width:900px){.biz-kpis{grid-template-columns:repeat(2,1fr)}}
 @media(max-width:560px){.biz-kpis{grid-template-columns:1fr}.biz-pipe-due{margin-left:0}}
 .console-frame{background:#fff;border:1px solid #dbe2ec;border-radius:14px;box-shadow:0 8px 30px rgba(15,23,42,.08);overflow:hidden;margin:18px 0}
@@ -107,4 +118,9 @@ pre{background:#070d18;color:#e5e7eb}
 .biz-pipe-due{color:#f0b04a}
 .biz-history-empty{border-color:#1e3049;background:#0b1626}
 .biz-history-text{color:#a9bcd4}
+.gov-row{background:#0b1626;border-color:#182a42}
+.gov-row-meta{color:#a9bcd4}
+.gov-dot-ready{background:#3fb950}
+.gov-dot-failing{background:#f85149}
+.gov-dot-queue{background:#5b6b82}
 }

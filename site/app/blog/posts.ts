@@ -150,7 +150,7 @@ export const blogPosts: BlogPost[] = [
       "GitHub Actions per-minute rates by operating system — Linux $0.006, Windows $0.010, macOS $0.062 for standard runners — plus larger-runner rates, the included dollar allowances, and why the rounding matters as much as the rate.",
     category: "Costs",
     datePublished: "2026-12-04",
-    dateModified: "2026-12-05",
+    dateModified: "2026-12-13",
     intro: [
       "For standard GitHub-hosted runners on private repositories, the published per-minute rates are: Linux (2-core) $0.006 per minute, Windows (2-core) $0.010 per minute, and macOS $0.062 per minute. The macOS number is the one to stare at: a macOS minute costs roughly ten Linux minutes, and both draw from the same included allowance.",
     ],
@@ -187,8 +187,8 @@ export const blogPosts: BlogPost[] = [
       eyebrow: "SolveLang Runner Minutes",
       heading: "Pay for seconds, not rounded-up minutes",
       body: "Runner Minutes meter per second with a ten-second minimum at $0.004 per minute — 5,000 minutes for $20, 25,000 for $100, 100,000 for $400 — against GitHub's $0.006 with whole-minute rounding on every job. Start with 300 free Standard minutes (once per GitHub account), or price your own recent runs first with the free CI Bill Check.",
-      linkLabel: "See Runner Minutes pricing",
-      href: "/pricing/",
+      linkLabel: "Try the free CI Bill Check",
+      href: "/ci-bill-check/",
     },
     sources: [
       {
@@ -285,7 +285,7 @@ export const blogPosts: BlogPost[] = [
       "The one command — claude mcp add — plus the three config scopes, how to verify the server connected, how remote HTTP servers and OAuth work, and the safety check to run before adding any server.",
     category: "MCP",
     datePublished: "2026-12-04",
-    dateModified: "2026-12-05",
+    dateModified: "2026-12-13",
     intro: [
       "One command adds a local MCP server to Claude Code: claude mcp add, the server's name, two dashes, and the command that starts the server. For example, to add a server that runs over npx: claude mcp add my-server -- npx -y my-mcp-server. Everything after the double dash is the command Claude Code will run, exactly as your shell would.",
     ],
@@ -327,7 +327,7 @@ export const blogPosts: BlogPost[] = [
     cta: {
       eyebrow: "SolveLang MCP Server",
       heading: "Add a server you can check",
-      body: "SolveLang's MCP server is free: 32 tools covering verification, runner minutes, and merge governance, published as @solvelang/mcp-server and listed in the official MCP registry under io.github.saiidz/solvelang — the listing, the package, and the source all point at the same publisher.",
+      body: "SolveLang's MCP server is free: 32 read-only tools for workflow and n8n analysis, repository-graph queries, Solve Context packs, and change verification, published as @solvelang/mcp-server and listed in the official MCP registry under io.github.saiidz/solvelang — the listing, the package, and the source all point at the same publisher. It runs locally over stdio against the workspace you name: no account, no token, no network calls.",
       linkLabel: "Get the SolveLang MCP server",
       href: "/mcp/",
     },
