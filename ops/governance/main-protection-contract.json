@@ -1,0 +1,21 @@
+{
+  "schema": "solvelang.main-protection.v1",
+  "targetBranch": "main",
+  "requiredStatusChecks": [
+    {
+      "workflow": ".github/workflows/ci.yml",
+      "jobId": "site",
+      "checkName": "Static site"
+    }
+  ],
+  "conditionalStatusChecks": [],
+  "intendedRuleset": {
+    "requirePullRequest": true,
+    "requiredApprovals": 0,
+    "requireConversationResolution": true,
+    "requireStatusChecks": true,
+    "requireBranchesUpToDate": true,
+    "blockDeletion": true,
+    "blockNonFastForward": true
+  }
+}

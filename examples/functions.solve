@@ -1,0 +1,10 @@
+fn add(a, b) {
+    return a + b
+}
+
+fn greet(name) {
+    return "Hello, " .. name
+}
+
+print(add(2, 3))
+print(greet("Saiid"))

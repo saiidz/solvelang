@@ -1,0 +1,133 @@
+# SolveLang
+
+> SolveLang provides per-second GitHub Actions runner minutes, AI PR verification, and merge governance for GitHub teams, built on its own readable workflow language and evidence-first tooling.
+
+SolveLang's commercial products, all live and priced on https://www.solve-lang.com/pricing/: Runner Minutes — prepaid GitHub Actions runner minutes on fresh Linux machines, metered per second (Standard $0.004/min: 5,000 for $20, 25,000 for $100, 100,000 for $400; 300 free Standard minutes on first GitHub connect). AI PR Verification — graded verification of pull requests against the combined tree, proof posted on the PR (free for public repositories; private repositories: a $900 one-time engagement covering up to 200 PR checks, then Starter $100/mo, Team $200/mo, Scale $400/mo). Merge Governance (Process Solution) — governed merge automation with binding rules and kill switches (Indie $19 per developer/mo, Regular $20 per developer/mo, Plus $50 per developer/mo; onboarding is assisted today — write to hello@solve-lang.com to start). Merge Governance also includes a merge queue that runs on the customer's own runners — batches tested as the combined tree they land as, the landed tree byte-identical to the tested tree, a proof comment on every PR, and queue settings controlled from a console in one click, with no YAML editing and no configuration pull requests; the queue is running in shadow against Mergify on a production repository, and the governance board is live in the admin console. Team Context (Solve Context) — a shared, versioned context index for a team's repositories ($8 per active seat/mo).
+
+The foundation layer is a readable, explainable workflow language designed for AI-assisted business processes, shipped as an open-source language and workflow intelligence product. The Rust CLI is the canonical runtime for supported `.solve` workflows. Workflow Intelligence Studio provides local-first deterministic analysis. The browser preview uses a pinned WebAssembly safe-core build with host side effects denied, not the full hosted runtime.
+
+SolveLang also fixes code. The Repo Fix Audit is a $399 one-time audit of one JavaScript/TypeScript repository: a graded report of every recipe finding, plus one fix pull request applying the four deterministic autofix classes — license headers, import organization, lint formatting, and error-message wording. Security, dependency, and code-review findings are reported, never auto-fixed. The published SolveLang MCP server is v0.5.0 with 32 tools.
+
+SolveLang is not a production durable workflow engine or a general-purpose autonomous AI workforce platform.
+
+## Canonical resources
+
+- [Website](https://www.solve-lang.com/): SolveLang home — the products, the tools, and what is live today
+- [Pricing](https://www.solve-lang.com/pricing/): Every product line on one page — runner minutes, verification, merge governance, team context, API access, and services, with the verified public prices
+- [About and maturity](https://www.solve-lang.com/about/): What SolveLang is, its maturity, and its boundaries
+- [Resources](https://www.solve-lang.com/resources/): Public examples, documentation, and reference material
+- [Blog](https://www.solve-lang.com/blog/): Straight answers to the questions developers actually ask about CI costs, flaky tests, runner economics, MCP setup, and reviewing AI-generated code
+- [Browser preview](https://www.solve-lang.com/run/): Run supported SolveLang behavior in the browser-safe core preview
+- [Workflow status](https://www.solve-lang.com/status/): Public status and component boundaries
+- [Workflow audit preview](https://www.solve-lang.com/audit/): Rule-based workflow audit preview
+- [Support-triage demo](https://www.solve-lang.com/demo/support-triage/): Rule-based support-triage planning preview
+- [n8n workflow preflight](https://www.solve-lang.com/check/): Deterministic preflight checks for n8n workflows
+- [Privacy for workflow preflight](https://www.solve-lang.com/preflight-privacy/): How workflow preflight handles your data
+- [API pricing](https://www.solve-lang.com/api-pricing/): Developer, Pro, and Business API plan pricing
+- [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, priced per developer (Regular $20/mo, Plus $50/mo); Merge Governance onboarding is assisted
+- [SolveLang MCP/plugin reference](https://www.solve-lang.com/mcp/): MCP and plugin integration reference
+- [Public support](https://www.solve-lang.com/support/): How to get help with SolveLang
+- [Solutions library](https://www.solve-lang.com/solutions/): Step-by-step fixes for common SolveLang problems
+- [Documentation hub](https://www.solve-lang.com/docs/): Problem-first developer guides — MCP setup, the remote endpoint, context packs, repository audit, runner minutes
+- [Set up the MCP server locally](https://www.solve-lang.com/docs/mcp-server-local-setup/): Install SolveLang and run the published read-only MCP server with npx
+- [Connect to the remote MCP endpoint](https://www.solve-lang.com/docs/remote-mcp-endpoint/): Bearer-authenticated remote MCP — the 10 remote tools, the rate limit, and how it differs from the local server
+- [Context packs](https://www.solve-lang.com/docs/context-packs/): Build a context pack with Solve Context and hand it to an agent
+- [Audit a repository](https://www.solve-lang.com/docs/audit-a-repository/): The browser repository audit and Solve Graph, and what they never do
+- [Runner minutes](https://www.solve-lang.com/docs/runner-minutes/): Buy prepaid GitHub Actions minutes, connect repositories, and choose Standard, High-Power or Premium pools
+- [GitHub Actions minutes cost](https://www.solve-lang.com/minutes-cost/): GitHub's January 2026 per-minute rate card, and the same minutes priced the SolveLang per-second way
+- [AI code verification](https://www.solve-lang.com/ai-code-verification/): What verification means — combined-tree checks, findings graded verified, failed, or unverified, evidence in an auditable receipt
+- [GitHub AI PR verification](https://www.solve-lang.com/github-ai-pr-verification/): Install the GitHub App; every PR gets a check run and a graded receipt, report-only by default
+- [Verify Claude Code changes](https://www.solve-lang.com/verify-claude-code-changes/): Verification for agent-authored pull requests, plus the published MCP server for agent context
+- [Verify Cursor-generated code](https://www.solve-lang.com/verify-cursor-generated-code/): Verification for Cursor-generated pull requests
+- [SolveLang Verification vs CodeRabbit](https://www.solve-lang.com/vs/coderabbit/): Review vs verification, side by side from each product's own pages
+- [SolveLang Verification vs Qodo](https://www.solve-lang.com/vs/qodo/): Analysis vs execution, side by side from each product's own pages
+- [Verification proof](https://www.solve-lang.com/verification/proof/): The public proof for SolveLang Verification — 13 real pull requests graded, with catches, false blocks, and the unverified share published
+- [Verification backtest](https://www.solve-lang.com/verification/backtest/): Replay SolveLang Verification over a public repository's 10 most recent merged pull requests — what the check would have caught, the false-block candidates, and the unverified share; read-only, no account, nothing posted
+- [Repo Fix Audit](https://www.solve-lang.com/repo-fix-audit/): $399 once — a graded report of every recipe finding in one JavaScript/TypeScript repository, plus one fix PR applying the four deterministic autofix classes; security, dependency, and code-review findings are reported, never auto-fixed
+
+- [CI Bill Check](https://www.solve-lang.com/ci-bill-check/): Free tool — price a public repository's real GitHub Actions runs under per-minute vs per-second billing; no signup
+
+- [Queue Waste Report](https://www.solve-lang.com/ci-bill-check/): Free — offered on every CI Bill Check result; the runs burned per merged PR and dequeues by cause, computed from the repository's public record; no signup
+
+- [Repo Security Scan](https://www.solve-lang.com/security-scan/): Free tool — a read-only scan of a public repository's security posture from the public record, every finding graded verified, failed, or unverified; no signup
+- [PR Clear — Read, Fix, Merge (preview)](https://www.solve-lang.com/pr-clear/): A spec'd PR-clearing service in preview — every PR read in full, scoped restore-only fixes, merges only on recorded proof; fence code (payments, auth, uploads) never merges without the full battery. Not bookable yet; no public price.
+
+## Working today
+
+- Rust lexer, parser, AST runtime, interpreter, CLI, diagnostics, and hardened local execution modes
+- Local-first deterministic Workflow Intelligence Studio analysis
+- A pinned browser-safe core preview
+- Deterministic n8n workflow preflight tools
+- Public examples and documentation
+- Rule-based workflow audit and support-triage planning previews; no remote tasks or messages are executed
+- Repo Fix Audit: the recipes engine grades one JavaScript/TypeScript repository's findings and applies the four deterministic autofix classes in one fix pull request
+
+## Deployed with gates — evidence dated September 17, 2026
+
+- Public site hosted on AWS Amplify
+- Production API access and customer-account infrastructure verified enabled
+- Production API subscription billing and checkout are live
+- Stripe Developer / Pro / Business prices, subscription webhook signature enforcement, and billing-failure monitoring enabled in production
+- Developer, Pro, and Business API plans are purchasable today
+- Paid priority and provider activation remain separate rollout gates
+
+Deployment evidence is not a live health feed or a general-availability claim. Current health is not independently verified by the public status page.
+
+## Experimental or test-mode
+
+- Provider-backed AI and side-effecting HTTP, file, and environment helpers
+- Provider integrations requiring scoped credentials, qualification, and explicit authorization
+- Draft generation that still requires canonical validation before execution
+
+## Planned
+
+- Connected inbox-to-action support automation
+- General managed workflow execution and broader qualified production integrations
+- Additional platform evidence
+- PR Clear — the spec'd PR-clearing service in preview: every PR read in full, scoped restore-only fixes, merges only on recorded proof; not bookable yet, no public price
+- Independent uptime monitoring and operational exercises
+
+## Important boundaries
+
+- Workflow Intelligence Studio analysis is deterministic rather than AI analysis.
+- Public audit and triage previews are rule-based, not connected autonomous agents.
+- A proposed workflow or draft is not authorization for an external action.
+- No production uptime, SLA, adoption, revenue, or performance benchmark is claimed.
+- Private account, checkout, credentials, payment, and uploaded-workflow information is not part of the public search surface.
+
+## Security facts
+
+- Runner jobs run on fresh, single-job Linux machines, destroyed when the job ends; balances and usage are always visible in the account.
+- Merge Governance writes every decision to an audit log with its reason, lands batches only on a fully green combined tree, and can be halted by kill switch.
+- Verification findings are graded verified, failed, or unverified; unverified is published as unverified, never upgraded (published proof: 13 real PRs graded, 117 findings, 0 false "verified" labels).
+- The MCP server is read-only by design and never executes repository code; the hosted anonymous tier exposes only the 10 read-only tools, and an invalid presented credential is refused, never downgraded.
+- The admin console requires a password plus a TOTP second factor. Vulnerability reports: hello@solve-lang.com (see SECURITY.md on GitHub).
+
+## Pricing facts
+
+Prices are in US dollars and include tax: the price shown for a pack or plan is the full amount charged for it.
+
+- Runner minutes, Standard pool (2-vCPU-class Linux machines): 5,000 minutes for $20 · 25,000 minutes for $100 · 100,000 minutes for $400.
+- Runner minutes, High-Power pool (16-vCPU-class Linux machines): 1,000 minutes for $80 · 2,000 minutes for $140 · 3,000 minutes for $192 · 4,000 minutes for $236 · 5,000 minutes for $275 · 6,000 minutes for $306 · 7,000 minutes for $336 · 8,000 minutes for $360 · 9,000 minutes for $382.50 · 10,000 minutes for $400.
+- Runner minutes, Premium pool (96-vCPU-class Linux machines, $0.50 per minute at every pack size): 5,000 minutes for $2,500 · 10,000 minutes for $5,000 · 25,000 minutes for $12,500 · 30,000 minutes for $15,000 · 40,000 minutes for $20,000 · 50,000 minutes for $25,000 · 60,000 minutes for $30,000 · 70,000 minutes for $35,000 · 80,000 minutes for $40,000 · 90,000 minutes for $45,000 · 100,000 minutes for $50,000.
+- Runner minutes meter per second, measured from each job's own start and finish timestamps on GitHub, with a 10-second minimum per job. Most jobs run on spare Spot capacity and draw at 1×; minutes that start on guaranteed on-demand capacity draw at 2× and are always shown as a separate line. Prepaid minutes expire 12 months after purchase and never auto-renew.
+- The runner-minutes pool can also be chosen per pull request with a pull request label: solvelang-runners-premium runs the pull request's jobs on the Premium pool, drawing from the Premium balance; solvelang-runners-high-power runs the pull request's jobs on the High-Power pool, drawing from the High-Power balance; solvelang-runners-standard keeps the pull request's jobs on the Standard pool, drawing from the Standard balance. The label applies per pull request; jobs already running are not moved, and a job whose workflow file already asks for a stronger pool stays on that pool.
+- Faster processing is never free: it costs on-demand minutes at 2×, or work on the premium High-Power machines, which draws from the separate High-Power balance at the High-Power prices above.
+- Speed Lane Cache: a 10 GB colocated cache beside the High-Power machines, $2 per month.
+- API access plans, monthly: Developer $49 · Pro $199 · Business $699.
+- Repo Fix Audit: $399 once for one JavaScript/TypeScript repository — a graded report plus one fix pull request, paid in full through SolveLang's own embedded payment pages.
+- SolveLang sells only through its own embedded payment pages on solve-lang.com — never through external checkout pages.
+
+## Job Protection
+
+Every runner minute includes SolveLang Job Protection: you are billed only for jobs a SolveLang machine actually ran, exactly once, metered per second from the job's own GitHub timestamps; a reconciliation pass re-checks finished jobs so engine work is never lost or double-billed; machines are never shut down from under a running job; and jobs are spread across availability zones and machine families so one cloud event cannot take down a whole set at once.
+
+- [Job Protection](https://www.solve-lang.com/solutions/job-protection/): The guarantees behind every runner minute, each one live and proven
+
+## Optional
+
+- [Source repository](https://github.com/saiidz/solvelang): The open-source SolveLang repository — language runtime, CLI, and web tooling
+- [License](https://github.com/saiidz/solvelang/blob/main/LICENSE): The repository license
+- [X (@solve_lang)](https://x.com/solve_lang): SolveLang on X — product updates and release notes
+
+Contact: hello@solve-lang.com

@@ -1,0 +1,44 @@
+# Node / Next site
+site/node_modules/
+site/.next/
+site/out/
+site/dist/
+site/build/
+site/.studio-test-dist/
+site/app/\[locale\]/
+site/.env.local
+site/.env*.local
+
+# Private admin console
+admin-console/node_modules/
+admin-console/.next/
+admin-console/out/
+admin-console/dist/
+admin-console/build/
+admin-console/.env.local
+admin-console/.env*.local
+
+# MCP package build output
+packages/mcp-server/node_modules/
+packages/mcp-server/dist/
+
+# Entitlement service build output
+services/entitlements/node_modules/
+services/entitlements/dist/
+
+# Generated launch evidence
+artifacts/launch-readiness/
+
+# Rust build output
+/target/
+/solvec/target/
+/solvec-core/target/
+/solvec-core/Cargo.lock
+/solvec-wasm/target/
+
+# macOS
+.DS_Store
+
+# Editor files
+.vscode/
+.idea/

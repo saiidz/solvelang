@@ -1,0 +1,8 @@
+[mcp_servers.solvelang]
+command = "npx"
+args = ["-y", "--package", "@solvelang/mcp-server@0.5.0", "solvelang-mcp"]
+
+[mcp_servers.solvelang.env]
+SOLVELANG_WORKSPACE_ROOT = "/absolute/path/to/workspace"
+# Optional, needed only for solvelang_validate_solve:
+# SOLVELANG_SOLVEC = "/absolute/path/to/solvec"
