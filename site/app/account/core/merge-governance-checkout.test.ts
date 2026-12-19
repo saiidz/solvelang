@@ -7,6 +7,9 @@ test("selection defaults to Regular monthly and honors explicit pack and interva
   assert.deepEqual(resolveMgovSelection(null, null), { pack: "regular", interval: "monthly", plan: "mgov-regular-monthly" });
   assert.deepEqual(resolveMgovSelection("plus", "annual"), { pack: "plus", interval: "annual", plan: "mgov-plus-annual" });
   assert.deepEqual(resolveMgovSelection("bogus", "weekly"), { pack: "regular", interval: "monthly", plan: "mgov-regular-monthly" });
+  assert.deepEqual(resolveMgovSelection("indie", null), { pack: "indie", interval: "monthly", plan: "mgov-indie-monthly" });
+  // Indie is monthly-only: an annual request never invents an annual plan.
+  assert.deepEqual(resolveMgovSelection("indie", "annual"), { pack: "indie", interval: "monthly", plan: "mgov-indie-monthly" });
 });
 
 test("plan keys cover every pack and interval combination", () => {
@@ -14,6 +17,7 @@ test("plan keys cover every pack and interval combination", () => {
   assert.equal(mgovPlanFor("regular", "annual"), "mgov-regular-annual");
   assert.equal(mgovPlanFor("plus", "monthly"), "mgov-plus-monthly");
   assert.equal(mgovPlanFor("plus", "annual"), "mgov-plus-annual");
+  assert.equal(mgovPlanFor("indie", "monthly"), "mgov-indie-monthly");
 });
 
 test("seat parsing accepts 1-999 whole seats and rejects everything else", () => {
