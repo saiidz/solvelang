@@ -3,13 +3,17 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
   batchSizeRules,
+  buildAcceptRequest,
   buildEnableRequest,
+  buildInviteRequest,
+  buildModeRequest,
   governanceState,
   pauseNowWindow,
   pauseRules,
   queueSections,
   resumeRules,
   seatCounts,
+  seatSummaryView,
   splitRepoFullName,
 } from "./merge-governance-account";
 import type { LiveCenterBoardView } from "./live-center";
@@ -97,6 +101,49 @@ test("seatCounts reads numbers defensively and nothing else", () => {
   assert.equal(seatCounts(null), null);
   assert.equal(seatCounts({ purchasedSeats: "5", activeSeats: 2 }), null);
   assert.equal(seatCounts({ error: "disabled" }), null);
+});
+
+test("seatSummaryView carries mode and typed members, dropping malformed entries", () => {
+  const view = seatSummaryView({
+    purchasedSeats: 5,
+    activeSeats: 2,
+    availableSeats: 3,
+    mode: "automatic",
+    members: [
+      { identity: "dev@example.com", state: "active", source: "manual", invitedAt: "2026-12-01T00:00:00.000Z", activatedAt: "2026-12-02T00:00:00.000Z" },
+      { identity: "github:octocat", state: "invited", source: "manual", invitedAt: "2026-12-03T00:00:00.000Z", activatedAt: null },
+      { identity: 42, state: "active" },
+      { identity: "nope@example.com", state: "pending" },
+      "junk",
+    ],
+  });
+  assert.deepEqual(view, {
+    purchasedSeats: 5,
+    activeSeats: 2,
+    availableSeats: 3,
+    mode: "automatic",
+    members: [
+      { identity: "dev@example.com", state: "active", source: "manual", invitedAt: "2026-12-01T00:00:00.000Z", activatedAt: "2026-12-02T00:00:00.000Z" },
+      { identity: "github:octocat", state: "invited", source: "manual", invitedAt: "2026-12-03T00:00:00.000Z", activatedAt: null },
+    ],
+  });
+  assert.equal(seatSummaryView({ purchasedSeats: 1, activeSeats: 0, mode: "weird" })?.mode, "manual");
+  assert.equal(seatSummaryView(null), null);
+  assert.equal(seatSummaryView({ purchasedSeats: "5", activeSeats: 0 }), null);
+});
+
+test("seat mutation builders validate shape and never carry the invitee identity", () => {
+  assert.deepEqual(buildInviteRequest(" Dev@Example.COM "), { identity: "dev@example.com" });
+  assert.deepEqual(buildInviteRequest("OctoCat"), { identity: "octocat" });
+  assert.deepEqual(buildInviteRequest("github:OctoCat"), { identity: "github:octocat" });
+  assert.equal(buildInviteRequest("not an identity"), null);
+  assert.equal(buildInviteRequest(""), null);
+  assert.deepEqual(buildModeRequest("automatic"), { mode: "automatic" });
+  assert.deepEqual(buildModeRequest("manual"), { mode: "manual" });
+  assert.equal(buildModeRequest("auto"), null);
+  assert.deepEqual(buildAcceptRequest(" acct_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa "), { accountId: "acct_aaaaaaaaaaaaaaaaaaaaaaaaaaaaaaaa" });
+  assert.equal(buildAcceptRequest("acct_xyz"), null);
+  assert.equal(buildAcceptRequest("dev@example.com"), null);
 });
 
 test("the account screen derives the tenant from the session and never sends one", () => {

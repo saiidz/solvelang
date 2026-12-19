@@ -38,9 +38,14 @@ type ElementsCheckoutResponse = {
   customerId: string;
   paymentRequired: boolean;
   clientSecret?: string;
+  // Repeat purchase against an existing paid subscription: the
+  // service added seats to that subscription (quantity update,
+  // prorated by Stripe) instead of creating a new one.
+  addedSeats?: number;
+  quantity?: number;
 };
 
-type Phase = "preparing" | "code" | "creating" | "pay" | "confirming" | "free-done" | "success-done";
+type Phase = "preparing" | "code" | "creating" | "pay" | "confirming" | "free-done" | "success-done" | "added-done";
 
 function siteStripeTheme(): "stripe" | "night" {
   // The embedded Stripe form follows the site theme resolved before
@@ -70,6 +75,7 @@ export function EmbeddedMgovCheckout() {
   const [billingPostalCode, setBillingPostalCode] = useState("");
   const [taxId, setTaxId] = useState("");
   const [phase, setPhase] = useState<Phase>("preparing");
+  const [addedInfo, setAddedInfo] = useState<{ added: number; quantity: number } | null>(null);
   const [error, setError] = useState("");
   const [payError, setPayError] = useState("");
 
@@ -155,6 +161,11 @@ export function EmbeddedMgovCheckout() {
           }),
         },
       );
+      if (typeof result.addedSeats === "number") {
+        setAddedInfo({ added: result.addedSeats, quantity: typeof result.quantity === "number" ? result.quantity : seats + result.addedSeats });
+        setPhase("added-done");
+        return;
+      }
       if (!result.paymentRequired) {
         setPhase("free-done");
         return;
@@ -435,6 +446,15 @@ export function EmbeddedMgovCheckout() {
             {phase === "free-done" ? (
               <div className="mx-2 rounded-2xl border border-success bg-success-soft p-5 text-sm font-medium text-success">
                 <p>Your Merge Governance {details.name} subscription is active. No payment was due — your promotion code covered the first period in full.</p>
+              </div>
+            ) : null}
+
+            {phase === "added-done" && addedInfo ? (
+              <div className="mx-2 rounded-2xl border border-success bg-success-soft p-5 text-sm font-medium text-success">
+                <p>
+                  {addedInfo.added} seat{addedInfo.added === 1 ? "" : "s"} added — your {details.name} subscription now covers {addedInfo.quantity} developer
+                  {addedInfo.quantity === 1 ? "" : "s"}. Stripe prorates the added seats on your next invoice; no separate payment form was needed.
+                </p>
               </div>
             ) : null}
 

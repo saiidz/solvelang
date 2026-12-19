@@ -13,7 +13,16 @@
 //        -> governor strict validation; 400 invalid_rules carries a
 //           details list the screen renders verbatim
 //   GET  /customer/subscriptions/merge-governance/seats
-//        -> { purchasedSeats, activeSeats, availableSeats, ... }
+//        -> { purchasedSeats, activeSeats, availableSeats, mode,
+//             members: [{ identity, state, source, invitedAt,
+//             activatedAt }], ... }
+//   POST /customer/subscriptions/merge-governance/seats/mode
+//        { mode: "manual" | "automatic" }
+//   POST /customer/subscriptions/merge-governance/seats/invite
+//        { identity } — email or GitHub login, purchaser's session
+//   POST /customer/subscriptions/merge-governance/seats/accept
+//        { accountId } — the PURCHASER's account id; the invitee
+//        identity is derived server-side from the session email
 
 import type { GitHubBindingsRepository } from "./github-auto-run";
 import type { LiveCenterBoardView, LiveCenterFreezeWindow } from "./live-center";
@@ -134,4 +143,74 @@ export function seatCounts(raw: unknown): MgovSeatCounts | null {
       ? record.availableSeats
       : Math.max(0, purchased - active);
   return { purchasedSeats: purchased, activeSeats: active, availableSeats: available };
+}
+
+export type MgovSeatMode = "manual" | "automatic";
+
+export type MgovSeatMember = {
+  identity: string;
+  state: "invited" | "active";
+  source: string;
+  invitedAt: string | null;
+  activatedAt: string | null;
+};
+
+export type MgovSeatsView = MgovSeatCounts & {
+  mode: MgovSeatMode;
+  members: MgovSeatMember[];
+};
+
+// The full seats read for the billing panel: counts (same defensive
+// rule as seatCounts) plus the billing mode and the typed member
+// list. Unknown mode values read as manual (the service default);
+// malformed member entries are dropped, never rendered half-typed.
+export function seatSummaryView(raw: unknown): MgovSeatsView | null {
+  const counts = seatCounts(raw);
+  if (!counts || !raw || typeof raw !== "object") return null;
+  const record = raw as Record<string, unknown>;
+  const members: MgovSeatMember[] = [];
+  if (Array.isArray(record.members)) {
+    for (const entry of record.members) {
+      if (!entry || typeof entry !== "object") continue;
+      const member = entry as Record<string, unknown>;
+      if (typeof member.identity !== "string" || !member.identity) continue;
+      if (member.state !== "invited" && member.state !== "active") continue;
+      members.push({
+        identity: member.identity,
+        state: member.state,
+        source: typeof member.source === "string" ? member.source : "",
+        invitedAt: typeof member.invitedAt === "string" ? member.invitedAt : null,
+        activatedAt: typeof member.activatedAt === "string" ? member.activatedAt : null,
+      });
+    }
+  }
+  return {
+    ...counts,
+    mode: record.mode === "automatic" ? "automatic" : "manual",
+    members,
+  };
+}
+
+// Invite identity: an email address or a GitHub login (the service
+// normalizes both, GitHub logins under a github: prefix). The form
+// validates shape only; the service remains the authority.
+export function buildInviteRequest(rawIdentity: string): { identity: string } | null {
+  const identity = rawIdentity.trim().toLowerCase();
+  if (!identity || identity.length > 254) return null;
+  if (/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(identity)) return { identity };
+  const login = identity.startsWith("github:") ? identity.slice("github:".length) : identity;
+  if (/^[a-z0-9](?:[a-z0-9-]{0,37}[a-z0-9])?$/.test(login)) return { identity };
+  return null;
+}
+
+export function buildModeRequest(mode: string): { mode: MgovSeatMode } | null {
+  return mode === "manual" || mode === "automatic" ? { mode } : null;
+}
+
+// Accept needs the purchaser's account ID (the seat record lives on
+// the purchaser's tenant). The invitee's own identity never travels
+// in the body — the service derives it from the session.
+export function buildAcceptRequest(rawAccountId: string): { accountId: string } | null {
+  const accountId = rawAccountId.trim();
+  return /^acct_[a-f0-9]{32}$/.test(accountId) ? { accountId } : null;
 }

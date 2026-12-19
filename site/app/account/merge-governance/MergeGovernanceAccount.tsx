@@ -18,7 +18,10 @@ import {
   type CustomerDashboard,
 } from "@/app/account/core/customer-api";
 import {
+  buildAcceptRequest,
   buildEnableRequest,
+  buildInviteRequest,
+  buildModeRequest,
   batchSizeRules,
   browserTimeZone,
   freezeWindowLine,
@@ -26,9 +29,10 @@ import {
   pauseRules,
   queueSections,
   resumeRules,
-  seatCounts,
+  seatSummaryView,
   splitRepoFullName,
-  type MgovSeatCounts,
+  type MgovSeatMode,
+  type MgovSeatsView,
 } from "@/app/account/core/merge-governance-account";
 import {
   normalizeGitHubBindings,
@@ -77,7 +81,10 @@ export function MergeGovernanceAccount() {
   const [screen, setScreen] = useState<Screen>("loading");
   const [dashboard, setDashboard] = useState<CustomerDashboard | null>(null);
   const [bindings, setBindings] = useState<GitHubBindingsView | null>(null);
-  const [seats, setSeats] = useState<MgovSeatCounts | null>(null);
+  const [seats, setSeats] = useState<MgovSeatsView | null>(null);
+  const [inviteRaw, setInviteRaw] = useState("");
+  const [acceptAccountRaw, setAcceptAccountRaw] = useState("");
+  const [seatNotice, setSeatNotice] = useState("");
   const [selected, setSelected] = useState<SelectedRepo | null>(null);
   const [board, setBoard] = useState<LiveCenterBoardView | null>(null);
   const [boardError, setBoardError] = useState("");
@@ -121,6 +128,15 @@ export function MergeGovernanceAccount() {
     }
   }
 
+  async function loadSeats() {
+    try {
+      const raw = await customerApi<unknown>(API_BASE, "/customer/subscriptions/merge-governance/seats", { method: "GET" });
+      setSeats(seatSummaryView(raw));
+    } catch {
+      setSeats(null);
+    }
+  }
+
   useEffect(() => {
     if (startedRef.current) return;
     startedRef.current = true;
@@ -148,7 +164,7 @@ export function MergeGovernanceAccount() {
       }
       try {
         const raw = await customerApi<unknown>(API_BASE, "/customer/subscriptions/merge-governance/seats", { method: "GET" });
-        if (active) setSeats(seatCounts(raw));
+        if (active) setSeats(seatSummaryView(raw));
       } catch {
         if (active) setSeats(null);
       }
@@ -225,6 +241,89 @@ export function MergeGovernanceAccount() {
       await loadBoard(selected);
     } catch (caught) {
       setActionError(errorBox(caught, "Your setting could not be saved just now."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setSeatMode(mode: MgovSeatMode) {
+    if (!dashboard || busy) return;
+    const request = buildModeRequest(mode);
+    if (!request) return;
+    setBusy(true);
+    setActionError(null);
+    setSeatNotice("");
+    try {
+      await customerApi<Record<string, never>>(API_BASE, "/customer/subscriptions/merge-governance/seats/mode", {
+        method: "POST",
+        csrfToken: dashboard.csrfToken,
+        body: JSON.stringify(request),
+      });
+      await loadSeats();
+    } catch (caught) {
+      setActionError(errorBox(caught, "Seat mode could not be changed just now."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function inviteSeat() {
+    if (!dashboard || busy) return;
+    const request = buildInviteRequest(inviteRaw);
+    if (!request) {
+      setActionError({ message: "Enter an email address or a GitHub username to invite.", details: [] });
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    setSeatNotice("");
+    try {
+      const result = await customerApi<{ result?: string }>(API_BASE, "/customer/subscriptions/merge-governance/seats/invite", {
+        method: "POST",
+        csrfToken: dashboard.csrfToken,
+        body: JSON.stringify(request),
+      });
+      setSeatNotice(
+        result.result === "already_active"
+          ? "That developer already has an active seat."
+          : result.result === "already_invited"
+            ? "That developer is already invited."
+            : "Invited. They activate when they accept, against a purchased seat.",
+      );
+      setInviteRaw("");
+      await loadSeats();
+    } catch (caught) {
+      setActionError(errorBox(caught, "That invitation could not be sent just now."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function acceptInvite() {
+    if (!dashboard || busy) return;
+    const request = buildAcceptRequest(acceptAccountRaw);
+    if (!request) {
+      setActionError({ message: "Enter the purchaser's account ID (acct_…) to accept against.", details: [] });
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    setSeatNotice("");
+    try {
+      const result = await customerApi<{ result?: string }>(API_BASE, "/customer/subscriptions/merge-governance/seats/accept", {
+        method: "POST",
+        csrfToken: dashboard.csrfToken,
+        body: JSON.stringify(request),
+      });
+      setSeatNotice(
+        result.result === "already_active"
+          ? "Your seat is already active."
+          : "Your seat is active — welcome aboard.",
+      );
+      setAcceptAccountRaw("");
+      await loadSeats();
+    } catch (caught) {
+      setActionError(errorBox(caught, "That invitation could not be accepted just now."));
     } finally {
       setBusy(false);
     }
@@ -322,6 +421,150 @@ export function MergeGovernanceAccount() {
             ) : null}
           </div>
         ) : null}
+
+        <section className={`${cardClass} mt-8`}>
+          <h2 className="text-2xl font-bold">Seats &amp; billing</h2>
+          {seats ? (
+            <>
+              <p className="mt-3 text-slate-300">
+                {seats.purchasedSeats} purchased · {seats.activeSeats} active · {seats.availableSeats} available.{" "}
+                <Link href="/account/merge-governance-checkout/" className="font-semibold text-cyan-300 underline">
+                  Buy or add seats
+                </Link>
+              </p>
+
+              <p className="mt-6 text-sm font-semibold uppercase tracking-[0.18em] text-cyan-300">Billing mode</p>
+              <div className="mt-3 flex flex-wrap gap-2">
+                <button
+                  type="button"
+                  aria-pressed={seats.mode === "manual"}
+                  disabled={busy || seats.mode === "manual"}
+                  onClick={() => void setSeatMode("manual")}
+                  className={
+                    seats.mode === "manual"
+                      ? "rounded-xl bg-cyan-300 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60"
+                      : "rounded-xl border border-white/15 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-white/5 disabled:opacity-60"
+                  }
+                >
+                  Manual
+                </button>
+                <button
+                  type="button"
+                  aria-pressed={seats.mode === "automatic"}
+                  disabled={busy || seats.mode === "automatic"}
+                  onClick={() => void setSeatMode("automatic")}
+                  className={
+                    seats.mode === "automatic"
+                      ? "rounded-xl bg-cyan-300 px-3 py-2 text-sm font-semibold text-slate-950 disabled:opacity-60"
+                      : "rounded-xl border border-white/15 px-3 py-2 text-sm font-semibold text-slate-200 hover:bg-white/5 disabled:opacity-60"
+                  }
+                >
+                  Automatic
+                </button>
+              </div>
+              <p className="mt-2 text-sm text-slate-400">
+                {seats.mode === "manual"
+                  ? "Manual: you buy seats first, then invite each developer. A seat activates when they accept — only against a purchased seat."
+                  : "Automatic: the first time a developer connected through your GitHub access uses Merge Governance, a seat is added and billed automatically."}
+              </p>
+
+              <label htmlFor="mgov-seat-invite" className="mt-6 block text-sm font-semibold text-slate-200">
+                Invite a developer
+              </label>
+              <div className="mt-2 flex flex-wrap gap-2">
+                <input
+                  id="mgov-seat-invite"
+                  value={inviteRaw}
+                  onChange={(event) => setInviteRaw(event.target.value)}
+                  placeholder="Email or GitHub username"
+                  autoComplete="off"
+                  className="min-w-64 flex-1 rounded-xl border border-white/15 bg-black/20 px-4 py-2 text-sm text-white outline-none focus:border-cyan-300"
+                />
+                <button type="button" disabled={busy} onClick={() => void inviteSeat()} className={primaryButtonClass}>
+                  Invite
+                </button>
+              </div>
+              <p className="mt-2 text-sm text-slate-400">
+                In manual mode the invitation activates against a purchased seat when they accept.
+              </p>
+
+              {seats.members.length > 0 ? (
+                <ul className="mt-5 space-y-2">
+                  {seats.members.map((member) => (
+                    <li
+                      key={member.identity}
+                      className="flex flex-wrap items-center gap-3 rounded-2xl border border-white/10 bg-black/10 px-4 py-3"
+                    >
+                      <span className="font-mono text-sm">{member.identity}</span>
+                      <span
+                        className={
+                          member.state === "active"
+                            ? "rounded-full bg-emerald-400/15 px-3 py-1 text-xs font-semibold text-emerald-200"
+                            : "rounded-full bg-amber-400/15 px-3 py-1 text-xs font-semibold text-amber-200"
+                        }
+                      >
+                        {member.state === "active" ? "Active" : "Invited"}
+                      </span>
+                      <span className="text-sm text-slate-400">
+                        {member.source === "automatic"
+                          ? "Automatic — billed at subscription"
+                          : member.source === "manual"
+                            ? "Invited by you"
+                            : ""}
+                      </span>
+                      <span className="ml-auto text-sm text-slate-400">
+                        {member.state === "active"
+                          ? member.activatedAt
+                            ? `active ${member.activatedAt.slice(0, 10)}`
+                            : ""
+                          : member.invitedAt
+                            ? `invited ${member.invitedAt.slice(0, 10)}`
+                            : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : (
+                <p className="mt-4 text-slate-400">No invitations or active seats yet.</p>
+              )}
+            </>
+          ) : (
+            <p className="mt-3 text-slate-300">
+              Seat billing is not enabled on this account yet.{" "}
+              <Link href="/account/merge-governance-checkout/" className="font-semibold text-cyan-300 underline">
+                See plans and checkout
+              </Link>
+            </p>
+          )}
+
+          <div className="mt-8 border-t border-white/10 pt-6">
+            <h3 className="text-lg font-bold">Invited by another account?</h3>
+            <p className="mt-2 text-sm text-slate-400">
+              Enter the purchaser&apos;s account ID. Your seat activates against their purchased seats under the
+              email you signed in with.
+            </p>
+            <div className="mt-3 flex flex-wrap gap-2">
+              <input
+                id="mgov-seat-accept"
+                value={acceptAccountRaw}
+                onChange={(event) => setAcceptAccountRaw(event.target.value)}
+                placeholder="acct_…"
+                aria-label="Purchaser account ID"
+                autoComplete="off"
+                className="min-w-64 flex-1 rounded-xl border border-white/15 bg-black/20 px-4 py-2 font-mono text-sm text-white outline-none focus:border-cyan-300"
+              />
+              <button type="button" disabled={busy} onClick={() => void acceptInvite()} className={primaryButtonClass}>
+                Accept invitation
+              </button>
+            </div>
+          </div>
+
+          {seatNotice ? (
+            <p role="status" className="mt-5 rounded-xl bg-emerald-400/10 p-4 text-sm text-emerald-200">
+              {seatNotice}
+            </p>
+          ) : null}
+        </section>
 
         <section className={`${cardClass} mt-8`}>
           <h2 className="text-2xl font-bold">Repositories</h2>
