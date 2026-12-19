@@ -34,7 +34,7 @@ const rows: { axis: string; cells: string[] }[] = [
   {
     axis: "Batching",
     cells: [
-      "Running in shadow — combined-tree batches form and are judged against a production repository’s live queue now",
+      "Live — combined-tree batches form on the production queue and are judged before anything lands",
       "Yes — can merge queued PRs in batches",
       "Yes — including parallel processing modes, per its docs",
       "Yes — processes the queue in order, validating ahead of the merge point",
@@ -90,11 +90,11 @@ const faqs: { q: string; a: string }[] = [
   },
   {
     q: "What is the best Mergify alternative?",
-    a: "It depends on what you are leaving Mergify for. If you want another hosted queue, Aviator, Graphite, and Trunk are the established options. If the reason is where the queue runs and where your code goes, SolveLang Merge Governance is the alternative built around your own runners and your own infrastructure — with its queue engine currently running in shadow against Mergify on a production repository.",
+    a: "It depends on what you are leaving Mergify for. If you want another hosted queue, Aviator, Graphite, and Trunk are the established options. If the reason is where the queue runs and where your code goes, SolveLang Merge Governance is the alternative built around your own runners and your own infrastructure — with its queue engine live since December 18, 2026 on production repositories.",
   },
   {
     q: "Is there a self-hosted merge queue?",
-    a: "SolveLang Merge Governance is designed as the self-hosted option: the queue runs on your own runners, inside your own infrastructure, instead of in a vendor’s cloud. Merge Governance is live today for governed merges; the queue engine is running in shadow against Mergify on a production repository, predicting every landing before it merges.",
+    a: "SolveLang Merge Governance is designed as the self-hosted option: the queue runs on your own runners, inside your own infrastructure, instead of in a vendor’s cloud. Merge Governance is live today for governed merges, and the queue engine has governed landings on production repositories since December 18, 2026 — every landing is judged on the combined tree before it merges.",
   },
   {
     q: "How much does a merge queue cost?",
@@ -121,7 +121,7 @@ export default function MergeQueueAlternativesPage() {
             Every queue on this page is a hosted SaaS except one. SolveLang Merge Governance runs the queue on your own runners, inside your own infrastructure — the others run it in their cloud, on their terms.
           </p>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-body">
-            <strong>Status, stated plainly:</strong> the queue engine is running in shadow against Mergify on a production repository — it watches every pull request, forms the combined tree, and predicts each landing before Mergify merges. Governed merges are live today, with assisted onboarding.
+            <strong>Status, stated plainly:</strong> the queue engine went live on December 18, 2026 — it governs merges on production repositories today: every queued pull request is judged on the combined tree before it lands. Governed merges are live today, with assisted onboarding.
           </p>
           <p className="mt-6 flex flex-wrap gap-3">
             <a href={auditHref} className="inline-block rounded-xl bg-accent-solid px-5 py-3 font-semibold text-ink focus-visible:outline focus-visible:outline-2">
@@ -194,7 +194,7 @@ export default function MergeQueueAlternativesPage() {
             </table>
           </div>
           <p className="mt-4 max-w-3xl text-sm leading-6 text-muted">
-            Prices: published prices, December 2026, from each vendor’s public pricing page. SolveLang’s status: Merge Governance is live today for governed merges; the queue engine is running in shadow against Mergify on a production repository.
+            Prices: published prices, December 2026, from each vendor’s public pricing page — re-read December 18, 2026, and no rate had moved. SolveLang’s status: Merge Governance is live today for governed merges; the queue engine has been live on production repositories since December 18, 2026.
           </p>
         </section>
 
@@ -308,7 +308,8 @@ export default function MergeQueueAlternativesPage() {
           <a href={auditHref} className="mt-6 inline-block rounded-xl bg-accent-solid px-5 py-3 font-semibold text-ink focus-visible:outline focus-visible:outline-2">
             Get the free Queue-Pain Audit
           </a>
-          <p className="mt-6 text-sm text-muted">SolveLang — Merge Governance, on your own runners. Queue engine running in shadow on a production repository.</p>
+          <p className="mt-6 text-sm text-muted">Merge Governance pricing: <a href="/pricing/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=merge-queue-alternatives" className="font-semibold text-accent">see plans and seat pricing</a>.</p>
+          <p className="mt-6 text-sm text-muted">SolveLang — Merge Governance, on your own runners. Queue engine live on production repositories since December 18, 2026.</p>
         </section>
       </div>
     </main>
