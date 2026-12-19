@@ -85,12 +85,16 @@ export type IssuedApiKey = {
 export class CustomerApiError extends Error {
   status: number;
   code?: string;
+  // Validation detail lines when the service sends them (e.g. the
+  // governor's invalid_rules 400s) — rendered verbatim by screens.
+  details?: string[];
 
-  constructor(status: number, message: string, code?: string) {
+  constructor(status: number, message: string, code?: string, details?: string[]) {
     super(message);
     this.name = "CustomerApiError";
     this.status = status;
     this.code = code;
+    this.details = details;
   }
 }
 
@@ -128,9 +132,12 @@ export async function customerApi<T>(
     credentials: "include",
     cache: "no-store",
   });
-  const payload = await response.json().catch(() => ({})) as { error?: string; code?: string };
+  const payload = await response.json().catch(() => ({})) as { error?: string; code?: string; details?: unknown };
   if (!response.ok) {
-    throw new CustomerApiError(response.status, payload.error ?? "Request failed.", payload.code);
+    const details = Array.isArray(payload.details)
+      ? payload.details.filter((entry): entry is string => typeof entry === "string")
+      : undefined;
+    throw new CustomerApiError(response.status, payload.error ?? "Request failed.", payload.code, details);
   }
   return payload as T;
 }
