@@ -309,7 +309,7 @@ test("runner-pricing-compared page carries the dated honest rate table (GEO/AEO 
   assert.match(routes, /segment: "runner-pricing-compared", classification: "english-only-technical", sitemap: true/);
   const page = read("app/(english)/runner-pricing-compared/page.tsx");
   assert.match(page, /SolveLang is not the cheapest headline rate in this table\. It is the only one that meters per second\./);
-  assert.match(page, /read from the provider\u2019s own published pricing page on November 28, 2026/);
+  assert.match(page, /read from the provider\u2019s own published pricing page on December 18, 2026/);
   assert.match(page, /Sengi \(Basic\)/);
   assert.match(page, /\$0\.00125\u20130\.002/);
   assert.match(page, /Latchkey/);
@@ -320,7 +320,7 @@ test("runner-pricing-compared page carries the dated honest rate table (GEO/AEO 
   assert.match(page, /Per second, 10-second minimum/);
   assert.match(page, /GitHub \$600/);
   assert.match(page, /SolveLang Standard: \$400/);
-  assert.match(page, /postponed it before it took effect \u2014 it is not in force as of November 2026/);
+  assert.match(page, /postponed it before it took effect \u2014 it is not in force as of December 2026/);
   assert.doesNotMatch(page, /44%|25% faster/);
 });
 
@@ -436,11 +436,13 @@ test("self-hosted-runners-cost page carries the dated ops-bill arithmetic (SEO P
   assert.doesNotMatch(page, /44%|25% faster/);
 });
 
-test("runner-pricing-compared page keeps the November 28, 2026 re-read and cite block (SEO Phase 1 #6)", () => {
+test("runner-pricing-compared page keeps the December 18, 2026 re-read and cite block (SEO Phase 1 #6)", () => {
   const page = read("app/(english)/runner-pricing-compared/page.tsx");
-  assert.match(page, /read from the provider\u2019s own published pricing page on November 28, 2026/);
+  assert.match(page, /read from the provider\u2019s own published pricing page on December 18, 2026/);
   assert.match(page, /Cite this table/);
-  assert.match(page, /Runner pricing compared \u2014 SolveLang, rates read November 28, 2026/);
+  assert.match(page, /Runner pricing compared \u2014 SolveLang, rates read December 18, 2026/);
+  assert.match(page, /300 free Standard\s+minutes, no card, valid 30 days/);
+  assert.match(page, /5,000 minutes for \$20, 25,000 for \$100 and 100,000 for \$400/);
   assert.match(page, /utm_campaign=pricing-compared/);
   assert.doesNotMatch(page, /November 26, 2026/);
 });
@@ -613,7 +615,7 @@ test("runner-pricing-compared closing block bridges to AI code verification (com
   const page = read("app/(english)/runner-pricing-compared/page.tsx");
   assert.match(page, /The fleet whose rates are compared above is the same fleet that executes SolveLang Verification checks on combined trees/);
   assert.match(page, /href="\/ai-code-verification\/\?utm_source=solve-lang\.com&utm_medium=seo&utm_campaign=pricing-compared"/);
-  assert.match(page, /read from the provider\u2019s own published pricing page on November 28, 2026/);
+  assert.match(page, /read from the provider\u2019s own published pricing page on December 18, 2026/);
 });
 
 test("refunds page is a redirect to the canonical refund policy (commercial batch)", () => {
