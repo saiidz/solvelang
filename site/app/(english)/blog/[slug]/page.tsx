@@ -85,6 +85,21 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             ))}
           </section>
         ))}
+        {post.ladder ? (
+          <section>
+            <h2 className="mt-12 text-2xl font-semibold tracking-tight sm:text-3xl">{post.ladder.heading}</h2>
+            {post.ladder.paragraphs.map((paragraph) => (
+              <p key={paragraph.slice(0, 32)} className="mt-4 max-w-3xl leading-7 text-muted">
+                {paragraph}
+              </p>
+            ))}
+            <p className="mt-6">
+              <Link href={post.ladder.href} className="font-semibold text-accent underline">
+                {post.ladder.linkLabel}
+              </Link>
+            </p>
+          </section>
+        ) : null}
         <aside className="mt-12 max-w-3xl rounded-3xl border border-line bg-panel p-6 sm:p-8">
           <p className="text-sm font-semibold uppercase tracking-[0.24em] text-accent">{post.cta.eyebrow}</p>
           <h2 className="mt-3 text-2xl font-semibold tracking-tight">{post.cta.heading}</h2>

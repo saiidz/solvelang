@@ -16,6 +16,11 @@ export type BlogCta = {
   href: string;
 };
 
+export type BlogLadder = BlogSection & {
+  linkLabel: string;
+  href: string;
+};
+
 export type BlogPost = {
   slug: string;
   title: string;
@@ -26,6 +31,10 @@ export type BlogPost = {
   dateModified: string;
   intro: string[];
   sections: BlogSection[];
+  // Optional offer ladder rendered between the sections and the CTA
+  // (measurement-first: the figures are the published shelf, never a
+  // savings promise — see the flaky-test post).
+  ladder?: BlogLadder;
   faq: BlogFaq[];
   cta: BlogCta;
   sources: { label: string; url: string }[];
@@ -96,7 +105,7 @@ export const blogPosts: BlogPost[] = [
       "A flaky test is one that passes and fails on the same code with no change in between. The definition that matters, how to spot one in GitHub Actions, and why the flip rate is the number to watch.",
     category: "Testing",
     datePublished: "2026-12-04",
-    dateModified: "2026-12-05",
+    dateModified: "2026-12-18",
     intro: [
       "A flaky test is a test that produces different results on the same code: it fails, you re-run it with no change, and it passes. That is the whole definition, and it is stricter than it sounds — a test that fails because the code is broken is not flaky, and a test that fails because the environment changed is telling you something different. The flaky one fails because of something inside the test's own timing, ordering, or shared state.",
     ],
@@ -116,6 +125,15 @@ export const blogPosts: BlogPost[] = [
         ],
       },
     ],
+    ladder: {
+      heading: "What reruns cost",
+      paragraphs: [
+        "Every rerun is paid CI time. Multiply the flip rate by the job length and you get the minutes spent re-rolling the dice each week — and on per-minute billing a 20-second rerun costs a whole minute, because the meter rounds up. The rerun is often the cheapest diagnosis there is; it is rarely free.",
+        "Measure the share before treating it: the free CI Bill Check prices your real runs from your own bill or repository history under both meters, so rerun time shows up as a number instead of a feeling. If that share is material, per-second metering stops paying whole minutes for reruns — 300 free Standard minutes with no card, valid 30 days, then packs of 5,000 minutes for $20, 25,000 for $100, and 100,000 for $400.",
+      ],
+      linkLabel: "Price your real runs with the free CI Bill Check",
+      href: "/ci-bill-check/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=flaky-test",
+    },
     faq: [
       {
         question: "Is a test that fails only in CI flaky?",
