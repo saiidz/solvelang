@@ -28,6 +28,9 @@ const PUBLISHABLE_KEY = process.env.NEXT_PUBLIC_STRIPE_PUBLISHABLE_KEY?.trim() ?
 const PACK_DETAILS = {
   regular: { name: "Regular", monthly: 20, annual: 240, blurb: "Merge governance for a team: combined-tree batching, the full-green gate, and the decision audit log." },
   plus: { name: "Plus", monthly: 50, annual: 600, blurb: "Everything in Regular, with priority governance capacity for larger queues." },
+  // Indie is monthly-only (no annual plan exists): annual stays null
+  // and the configurator locks the period to monthly for this pack.
+  indie: { name: "Indie", monthly: 19, annual: null, blurb: "Merge governance for solo builders, at the indie per-developer rate." },
 } as const;
 
 type ElementsCheckoutResponse = {
@@ -113,9 +116,12 @@ export function EmbeddedMgovCheckout() {
 
   const seats = parseMgovSeats(seatsRaw);
   const details = PACK_DETAILS[pack];
-  const perSeat = interval === "monthly" ? details.monthly : details.annual;
+  // Indie is monthly-only: the effective period can never be annual
+  // for that pack, whatever the toggle state says.
+  const effectiveInterval: MgovInterval = pack === "indie" ? "monthly" : interval;
+  const perSeat = effectiveInterval === "monthly" ? details.monthly : (details.annual ?? details.monthly);
   const total = seats === null ? null : mgovTotalDollars(perSeat, seats);
-  const periodWord = interval === "monthly" ? "month" : "year";
+  const periodWord = effectiveInterval === "monthly" ? "month" : "year";
   const busy = phase === "preparing" || phase === "creating" || phase === "confirming";
 
   async function startPayment() {
@@ -133,7 +139,7 @@ export function EmbeddedMgovCheckout() {
           method: "POST",
           csrfToken: account.csrfToken,
           body: JSON.stringify({
-            plan: mgovPlanFor(pack, interval),
+            plan: mgovPlanFor(pack, effectiveInterval),
             quantity: seats,
             requestId,
             ...(promoCode.trim() ? { promotionCode: promoCode.trim() } : {}),
@@ -265,11 +271,11 @@ export function EmbeddedMgovCheckout() {
                         key={key}
                         type="button"
                         aria-pressed={pack === key}
-                        onClick={() => setPack(key)}
+                        onClick={() => { setPack(key); if (key === "indie") setInterval("monthly"); }}
                         className={pack === key ? "rounded-xl border-2 border-accent bg-accent-soft px-4 py-3 text-left text-sm font-semibold text-ink" : "rounded-xl border border-line-strong px-4 py-3 text-left text-sm font-semibold text-body hover:border-line-strong"}
                       >
                         {PACK_DETAILS[key].name}
-                        <span className="block text-xs font-medium text-muted">${PACK_DETAILS[key].monthly}/dev/mo · ${PACK_DETAILS[key].annual}/dev/yr</span>
+                        <span className="block text-xs font-medium text-muted">${PACK_DETAILS[key].monthly}/dev/mo{PACK_DETAILS[key].annual !== null ? ` · $${PACK_DETAILS[key].annual}/dev/yr` : ""}</span>
                       </button>
                     ))}
                   </div>
@@ -278,7 +284,7 @@ export function EmbeddedMgovCheckout() {
                 <fieldset className="mt-5">
                   <legend className="text-sm font-semibold text-body">Billing period</legend>
                   <div className="mt-2 grid grid-cols-2 gap-3">
-                    {(["monthly", "annual"] as MgovInterval[]).map((key) => (
+                    {(pack === "indie" ? (["monthly"] as MgovInterval[]) : (["monthly", "annual"] as MgovInterval[])).map((key) => (
                       <button
                         key={key}
                         type="button"
@@ -407,7 +413,7 @@ export function EmbeddedMgovCheckout() {
                   {total !== null ? (
                     <>
                       Subtotal due today: <strong className="text-ink">${total}.00</strong> plus tax where applicable
-                      {promoCode.trim() ? ", before any promotion discount is applied" : ""}. Then ${total}/{periodWord} plus tax where applicable for {seats} developer{seats === 1 ? "" : "s"}, renewing {interval === "monthly" ? "monthly" : "annually"} until you cancel.
+                      {promoCode.trim() ? ", before any promotion discount is applied" : ""}. Then ${total}/{periodWord} plus tax where applicable for {seats} developer{seats === 1 ? "" : "s"}, renewing {effectiveInterval === "monthly" ? "monthly" : "annually"} until you cancel.
                     </>
                   ) : (
                     "Enter the number of developers to see the total."

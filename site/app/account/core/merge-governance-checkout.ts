@@ -1,10 +1,12 @@
-export type MgovPackKey = "regular" | "plus";
+export type MgovPackKey = "regular" | "plus" | "indie";
 export type MgovInterval = "monthly" | "annual";
 export type MgovPlanKey =
   | "mgov-regular-monthly"
   | "mgov-regular-annual"
   | "mgov-plus-monthly"
-  | "mgov-plus-annual";
+  | "mgov-plus-annual"
+  // Indie is monthly-only: there is no annual Indie plan.
+  | "mgov-indie-monthly";
 
 export const MGOV_MIN_SEATS = 1;
 export const MGOV_MAX_SEATS = 999;
@@ -26,8 +28,12 @@ export function resolveMgovSelection(
   requestedPack: string | null,
   requestedInterval: string | null,
 ): MgovSelection {
-  const pack: MgovPackKey = requestedPack === "plus" ? "plus" : "regular";
-  const interval: MgovInterval = requestedInterval === "annual" ? "annual" : "monthly";
+  const pack: MgovPackKey =
+    requestedPack === "plus" ? "plus" : requestedPack === "indie" ? "indie" : "regular";
+  // Indie has no annual plan: an annual request on the indie pack
+  // resolves to monthly rather than inventing an annual key.
+  const interval: MgovInterval =
+    pack === "indie" ? "monthly" : requestedInterval === "annual" ? "annual" : "monthly";
   return { pack, interval, plan: mgovPlanFor(pack, interval) };
 }
 
