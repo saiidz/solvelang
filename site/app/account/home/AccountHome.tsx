@@ -344,6 +344,15 @@ export function AccountHome() {
             </Link>
           </section>
 
+          <section className={cardClass}>
+            <p className={cardEyebrowClass}>Process Solution</p>
+            <h2 className="mt-3 text-2xl font-bold">Merge Governance</h2>
+            <p className="mt-4 text-slate-300">Your merge queue, settings, and seats for the repositories you govern.</p>
+            <Link href="/account/merge-governance/" className={cardLinkClass}>
+              Open Merge Governance
+            </Link>
+          </section>
+
           {trialClaimScreen(claimView) ? (
             <section className={cardClass}>
               <p className={cardEyebrowClass}>Free trial</p>

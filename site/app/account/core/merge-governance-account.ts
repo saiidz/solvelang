@@ -1,0 +1,137 @@
+// Merge Governance customer surface (Phase A): pure request shaping
+// and board interpretation for the signed-in account screen. No
+// fetch, no window — the component owns I/O and this module owns
+// the contracts, so the public QA suite can pin the shapes directly.
+//
+// Backend contracts (platform api-access, tenant = session account):
+//   POST /customer/merge-governance/enable {installationId, owner, repo, requiredChecks?}
+//   GET  /customer/merge-governance/board?owner=&repo=
+//        -> the governor's raw board payload (normalizeLiveCenterBoard
+//           shapes it for display, same as Live Center)
+//   GET  /customer/merge-governance/decisions?limit=&action=&repo=&since=
+//   POST /customer/merge-governance/rules {owner, repo, rules}
+//        -> governor strict validation; 400 invalid_rules carries a
+//           details list the screen renders verbatim
+//   GET  /customer/subscriptions/merge-governance/seats
+//        -> { purchasedSeats, activeSeats, availableSeats, ... }
+
+import type { GitHubBindingsRepository } from "./github-auto-run";
+import type { LiveCenterBoardView, LiveCenterFreezeWindow } from "./live-center";
+import { describeFreezeWindow } from "./live-center";
+
+const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
+
+export const MGOV_MAX_BATCH_SIZE = 50;
+
+export function splitRepoFullName(fullName: string): { owner: string; repo: string } | null {
+  if (typeof fullName !== "string") return null;
+  const parts = fullName.split("/");
+  if (parts.length !== 2) return null;
+  const [owner, repo] = parts;
+  if (!SEGMENT.test(owner) || !SEGMENT.test(repo)) return null;
+  return { owner, repo };
+}
+
+// The enable request for one connected repository, or null when the
+// repository cannot be governed yet (no installation binding — the
+// screen says so instead of offering a doomed Enable).
+export function buildEnableRequest(
+  repository: GitHubBindingsRepository,
+): { installationId: number; owner: string; repo: string } | null {
+  const split = splitRepoFullName(repository.fullName);
+  const installationId = repository.installationId;
+  if (!split || typeof installationId !== "number" || !Number.isSafeInteger(installationId) || installationId <= 0) {
+    return null;
+  }
+  return { installationId, owner: split.owner, repo: split.repo };
+}
+
+export function browserTimeZone(): string {
+  try {
+    return Intl.DateTimeFormat().resolvedOptions().timeZone || "UTC";
+  } catch {
+    return "UTC";
+  }
+}
+
+// Pause-now freeze: every day, all day, in the visitor's timezone.
+// The governor treats an unpinned gate fail-closed and a freeze
+// window as "plan no merge-bound batches", so this window is a
+// true pause that the customer can lift with one Resume click.
+export function pauseNowWindow(timezone: string): LiveCenterFreezeWindow {
+  return {
+    daysOfWeek: [0, 1, 2, 3, 4, 5, 6],
+    startHHMM: "00:00",
+    endHHMM: "23:59",
+    timezone: timezone || "UTC",
+  };
+}
+
+export function pauseRules(timezone: string): { freezeWindows: LiveCenterFreezeWindow[] } {
+  return { freezeWindows: [pauseNowWindow(timezone)] };
+}
+
+// Resume clears freeze windows only; every other rules field merges
+// server-side and survives untouched.
+export function resumeRules(): { freezeWindows: LiveCenterFreezeWindow[] } {
+  return { freezeWindows: [] };
+}
+
+export function batchSizeRules(value: number): { batchSize: number } | null {
+  if (!Number.isSafeInteger(value) || value < 1 || value > MGOV_MAX_BATCH_SIZE) return null;
+  return { batchSize: value };
+}
+
+export type MgovQueueSections = {
+  queued: LiveCenterBoardView["pullRequests"];
+  merged: LiveCenterBoardView["history"]["merged"];
+  dequeued: LiveCenterBoardView["history"]["removed"];
+};
+
+export function queueSections(board: LiveCenterBoardView): MgovQueueSections {
+  return {
+    queued: board.pullRequests,
+    merged: board.history.merged,
+    dequeued: board.history.removed,
+  };
+}
+
+export type MgovGovernanceState =
+  | { kind: "paused"; frozenUntil: string }
+  | { kind: "frozen"; frozenUntil: string }
+  | { kind: "active"; frozenUntil: string };
+
+// The board's own per-request state, never a local guess: the
+// owner's kill-state (paused) outranks a scheduled freeze.
+export function governanceState(board: LiveCenterBoardView): MgovGovernanceState {
+  if (board.summary.paused) return { kind: "paused", frozenUntil: board.summary.frozenUntil };
+  if (board.summary.frozen) return { kind: "frozen", frozenUntil: board.summary.frozenUntil };
+  return { kind: "active", frozenUntil: board.summary.frozenUntil };
+}
+
+export function freezeWindowLine(window: LiveCenterFreezeWindow): string {
+  return describeFreezeWindow(window);
+}
+
+export type MgovSeatCounts = {
+  purchasedSeats: number;
+  activeSeats: number;
+  availableSeats: number;
+};
+
+// Defensive read of the seats summary: numbers only, anything else
+// (older service, disabled billing) reads as null and the screen
+// simply omits the line rather than inventing counts.
+export function seatCounts(raw: unknown): MgovSeatCounts | null {
+  if (!raw || typeof raw !== "object") return null;
+  const record = raw as Record<string, unknown>;
+  const purchased = record.purchasedSeats;
+  const active = record.activeSeats;
+  if (typeof purchased !== "number" || typeof active !== "number") return null;
+  if (!Number.isFinite(purchased) || !Number.isFinite(active)) return null;
+  const available =
+    typeof record.availableSeats === "number" && Number.isFinite(record.availableSeats)
+      ? record.availableSeats
+      : Math.max(0, purchased - active);
+  return { purchasedSeats: purchased, activeSeats: active, availableSeats: available };
+}
