@@ -16,11 +16,14 @@ const apiPlansJsonLd = {
   description:
     "Monthly weighted-credit API plans for the SolveLang API and repository-audit integrations. One base credit covers up to 5,000 input tokens and 1,000 output tokens; larger jobs consume multiple credits, and every plan has a hard monthly limit. Subscriptions renew monthly until canceled.",
   brand: { "@id": "https://www.solve-lang.com/#organization" },
+  image: "https://www.solve-lang.com/solvelang-social-preview.png",
+  hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted", merchantReturnLink: "https://www.solve-lang.com/refund-policy/" },
   offers: plans.map((plan) => ({
     "@type": "Offer",
     name: `${plan.name} API plan`,
     price: plan.price.replace("$", ""),
     priceCurrency: "USD",
+    priceValidUntil: "2027-12-18",
     description: `${plan.description} ${plan.credits} weighted credits per UTC calendar month \u00b7 ${plan.keys} active API keys. Price is per month.`,
     availability: "https://schema.org/InStock",
     url: "https://www.solve-lang.com/api-pricing/",
@@ -36,11 +39,13 @@ const runnerMinutesJsonLd = {
     "Prepaid GitHub Actions runner minutes. Buy a pack once, connect GitHub, and queued jobs run on fresh SolveLang-provisioned Linux machines \u2014 metered per second from each job's own start and finish, Spot at 1\u00d7 with on-demand minutes drawn at 2\u00d7 as a separate line. Runner-minutes prices include tax. The full runner-minutes shelf is published on the services page.",
   brand: { "@id": "https://www.solve-lang.com/#organization" },
   category: "GitHub Actions runner minutes",
+  image: "https://www.solve-lang.com/solvelang-social-preview.png",
+  hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted", merchantReturnLink: "https://www.solve-lang.com/refund-policy/" },
   offers: [
-    { "@type": "Offer", name: "5,000 Standard runner minutes", price: "20", priceCurrency: "USD", availability: "https://schema.org/InStock", url: "https://www.solve-lang.com/services/" },
-    { "@type": "Offer", name: "25,000 Standard runner minutes", price: "100", priceCurrency: "USD", availability: "https://schema.org/InStock", url: "https://www.solve-lang.com/services/" },
-    { "@type": "Offer", name: "100,000 Standard runner minutes", price: "400", priceCurrency: "USD", availability: "https://schema.org/InStock", url: "https://www.solve-lang.com/services/" },
-    { "@type": "AggregateOffer", name: "High-Power runner minutes", lowPrice: "80", highPrice: "400", priceCurrency: "USD", offerCount: 10, url: "https://www.solve-lang.com/services/" },
+    { "@type": "Offer", name: "5,000 Standard runner minutes", price: "20", priceCurrency: "USD", availability: "https://schema.org/InStock", priceValidUntil: "2027-12-18", url: "https://www.solve-lang.com/services/" },
+    { "@type": "Offer", name: "25,000 Standard runner minutes", price: "100", priceCurrency: "USD", availability: "https://schema.org/InStock", priceValidUntil: "2027-12-18", url: "https://www.solve-lang.com/services/" },
+    { "@type": "Offer", name: "100,000 Standard runner minutes", price: "400", priceCurrency: "USD", availability: "https://schema.org/InStock", priceValidUntil: "2027-12-18", url: "https://www.solve-lang.com/services/" },
+    { "@type": "AggregateOffer", name: "High-Power runner minutes", lowPrice: "80", highPrice: "400", priceCurrency: "USD", priceValidUntil: "2027-12-18", offerCount: 10, url: "https://www.solve-lang.com/services/" },
   ],
 };
 

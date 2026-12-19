@@ -50,6 +50,8 @@ const runnerMinutesJsonLd = {
     "Prepaid GitHub Actions runner minutes. Queued jobs in connected repositories run on SolveLang-provisioned Linux machines \u2014 a fresh machine for each job, destroyed when the job ends. Minutes meter per second, measured from each job's own start and finish timestamps on GitHub, with a 10-second minimum per job. Spot capacity draws at 1\u00d7; minutes that start on guaranteed on-demand capacity draw at 2\u00d7 and are shown as a separate line. Faster processing is never free: it costs on-demand minutes at 2\u00d7, or work on the premium High-Power machines, which draws from the separate High-Power balance at the High-Power prices. Prices include tax. Buying happens only on SolveLang's own checkout page \u2014 never on an external checkout.",
   brand: { "@id": "https://www.solve-lang.com/#organization" },
   category: "GitHub Actions runner minutes",
+  image: "https://www.solve-lang.com/solvelang-social-preview.png",
+  hasMerchantReturnPolicy: { "@type": "MerchantReturnPolicy", returnPolicyCategory: "https://schema.org/MerchantReturnNotPermitted", merchantReturnLink: "https://www.solve-lang.com/refund-policy/" },
   offers: [
     ...standardPacks.map((pack) => ({
       "@type": "Offer",
@@ -57,6 +59,7 @@ const runnerMinutesJsonLd = {
       price: pack.price.replace("$", ""),
       priceCurrency: "USD",
       availability: "https://schema.org/InStock",
+      priceValidUntil: "2027-12-18",
       url: "https://www.solve-lang.com/services/",
     })),
     ...highPowerPacks.map((pack) => ({
@@ -65,6 +68,7 @@ const runnerMinutesJsonLd = {
       price: pack.price.replace("$", ""),
       priceCurrency: "USD",
       availability: "https://schema.org/InStock",
+      priceValidUntil: "2027-12-18",
       url: "https://www.solve-lang.com/services/",
     })),
     ...premiumPacks.map((pack) => ({
@@ -73,6 +77,7 @@ const runnerMinutesJsonLd = {
       price: pack.price.replace("$", "").replace(",", ""),
       priceCurrency: "USD",
       availability: "https://schema.org/InStock",
+      priceValidUntil: "2027-12-18",
       url: "https://www.solve-lang.com/services/",
     })),
   ],
