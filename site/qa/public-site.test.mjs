@@ -747,15 +747,26 @@ test("a dead sign-in link explains itself instead of failing silently", () => {
   assert.match(page, /apiError\.status !== 401/);
 });
 
-test("sign-in buttons wait for the bot check only when it is configured", () => {
+test("sign-in shows one quick-check step and no dead buttons while it runs", () => {
   const page = read("app/(english)/account/api-keys/page.tsx");
   const botCheck = read("app/account/core/signin-bot-check.tsx");
   assert.match(botCheck, /export const signInTurnstileConfigured = turnstileSiteKey\.length > 0;/);
-  // Both submit buttons gate on the same derived flag, and each gated
-  // form carries the plain hint line exactly once.
+  // The pending flag still derives from the same place: configured
+  // and no token yet.
   assert.match(page, /const botCheckPending = signInTurnstileConfigured && !turnstileToken;/);
-  assert.equal((page.match(/disabled=\{busy \|\| botCheckPending\}/g) || []).length, 2);
-  assert.equal((page.match(/Complete the quick check above, then this button turns on\./g) || []).length, 2);
+  // Clarity fix (Dec 20, 2026): while the check runs, neither form
+  // renders a disabled, clickable-looking submit button \u2014 the old
+  // gated-disabled buttons drew 13 dead-click sessions. Each form
+  // shows the plain waiting line instead, exactly once per form.
+  assert.equal((page.match(/disabled=\{busy \|\| botCheckPending\}/g) || []).length, 0);
+  assert.equal((page.match(/Waiting for the quick check above/g) || []).length, 2);
+  // The widget itself renders exactly once, inside the labelled
+  // Step 1 block above the forms \u2014 never at the page bottom, where
+  // the old "complete the quick check above" hint pointed nowhere.
+  assert.equal((page.match(/<SignInTurnstile/g) || []).length, 1);
+  assert.match(page, /Step 1 \u2014 quick check/);
+  assert.ok(page.indexOf("Step 1") < page.indexOf("<SignInTurnstile"), "the Step 1 label precedes the widget");
+  assert.ok(page.indexOf("<SignInTurnstile") < page.indexOf("Use your email address or username and password"), "the widget renders above the sign-in forms");
 });
 
 test("a dead sign-in link never decides the screen by itself", () => {
