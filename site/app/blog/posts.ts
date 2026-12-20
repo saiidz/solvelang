@@ -529,6 +529,83 @@ export const blogPosts: BlogPost[] = [
       },
     ],
   },
+  {
+    slug: "github-actions-round-up-waste",
+    title: "How much of a GitHub Actions bill is round-up?",
+    question: "How much of a GitHub Actions bill is round-up?",
+    description:
+      "We measured it: across 3,143 GitHub-hosted jobs in 28 public repositories, 9.5% of billed minutes were pure round-up — and the median repository lost 21.2% of its billed minutes to rounding. The dataset, the method, and how to measure your own bill.",
+    category: "Costs",
+    datePublished: "2026-12-20",
+    dateModified: "2026-12-20",
+    intro: [
+      "Short answer: more than you would guess. GitHub bills every job by rounding its duration up to the next whole minute, so we measured what that rounding actually costs. On December 20, 2026 we pulled the most recent completed workflow runs from 30 well-known public repositories through the GitHub API, kept the GitHub-hosted jobs that ran to success or failure, and re-priced every job twice: its real seconds, and its rounded-up billed minutes. Across the 28 repositories with eligible data — 3,143 jobs — 1,747 of 18,333 billed minutes, or 9.5%, were round-up: time no job ever ran.",
+    ],
+    sections: [
+      {
+        heading: "The median repository loses a fifth of its bill to rounding",
+        paragraphs: [
+          "The pooled figure (9.5%) and the per-repository figure tell different stories, and both are true. Pool every job together and long jobs dominate: rust-lang/rust ran 6,079 actual minutes in the sample and lost only 1.2% to rounding, because a 40-minute job rounded up to 41 barely notices. Take the median repository instead and the waste share is 21.2% — because the typical sample is dominated by short jobs, and short jobs are where round-up bites. A 20-second job bills a full minute: two-thirds of its price buys nothing.",
+          "The extremes make the mechanism plain. facebook/react had the largest sample we measured — 1,230 eligible jobs — and lost 33.9% of its billed minutes (682 of 2,013) to round-up. nodejs/node's small sample averaged about 9 seconds per job and lost 85.3%: nearly every billed minute was rounding. Same rule, opposite ends — the only variable is job length.",
+        ],
+      },
+      {
+        heading: "How we measured it (so you can check us)",
+        paragraphs: [
+          "For each repository we took the most recent completed runs the API returned (up to 30), listed their jobs, and kept a job only if it concluded success or failure, carried both a start and a completion timestamp, and was not labelled self-hosted — self-hosted runners are not billed per-minute, so their rounding is not a GitHub bill item. Job duration is completion minus start, which excludes queue wait; GitHub does not bill queue wait either. Billed minutes per job are the ceiling of duration over 60, exactly GitHub's documented rule. Cancelled runs were excluded from the duration math — their jobs are partial — and counted separately: 11 of the 887 sampled runs (1.2%) concluded cancelled, with grafana/grafana the outlier at 8 of 30.",
+          "Two honest caveats. First, these are public repositories, where GitHub-hosted Actions is free: the billed minutes are what the same usage would be billed on a private repository or paid plan, which is where the rule costs money. Second, the sample is a snapshot of one day's freshest runs, and in several repositories those are short automation workflows rather than the main build. That is why the companion Learn page publishes the full table with the job count behind every row — a figure built on 1,230 jobs and one built on 15 are both printed, and you can see which is which.",
+        ],
+      },
+      {
+        heading: "What to do with this",
+        paragraphs: [
+          "Round-up waste scales with job count, not with work done, so the fixes are structural: fewer, longer jobs round less; path filters and draft-skips delete whole jobs; and per-second metering deletes the rounding term entirely — SolveLang bills runner minutes per second with a 10-second minimum, so a 47-second job costs 47 seconds. Before changing anything, measure your own distribution: if your jobs average minutes, your rounding share is small and hosted convenience may be worth it; if they average seconds, you are likely paying a fifth or more of your bill for time nobody used.",
+        ],
+      },
+    ],
+    ladder: {
+      heading: "Measure your own bill, free",
+      paragraphs: [
+        "The free CI Bill Check prices your real runs both ways — type the minutes from your own GitHub bill, or name a public repository and have its recent runs priced under both meters. The runner-cost calculator at /runner-cost-calculator/ does the same from your monthly minutes and job-length distribution.",
+      ],
+      linkLabel: "Run the free CI Bill Check",
+      href: "/ci-bill-check/",
+    },
+    faq: [
+      {
+        question: "How much of a typical GitHub Actions bill is round-up?",
+        answer:
+          "In our December 20, 2026 sample of 28 public repositories and 3,143 GitHub-hosted jobs: 9.5% of all billed minutes pooled together, and 21.2% for the median repository. Your figure depends on your job-length distribution — short jobs round up the most.",
+      },
+      {
+        question: "Does round-up apply to self-hosted runners?",
+        answer:
+          "No. GitHub's per-minute billing applies to GitHub-hosted runners. Jobs labelled self-hosted were excluded from this dataset for exactly that reason — only 2 of the jobs we saw carried the label, both in microsoft/vscode.",
+      },
+      {
+        question: "Why is the pooled figure lower than the median?",
+        answer:
+          "Because minutes and jobs weight differently. A few repositories run very long jobs, which dominate the pooled minutes and round up barely at all (rust-lang/rust: 1.2%). The median repository's sample is dominated by short jobs, which round up heavily. Both figures are computed from the same published table.",
+      },
+    ],
+    cta: {
+      eyebrow: "Free tool",
+      heading: "Price your own job-length distribution",
+      body: "The runner-cost calculator takes your monthly minutes and how your jobs distribute by length, and shows the GitHub rounded cost next to per-second metering — the method is published on the page, and it runs entirely in your browser.",
+      linkLabel: "Open the Runner Cost Calculator",
+      href: "/runner-cost-calculator/",
+    },
+    sources: [
+      {
+        label: "GitHub Docs — About billing for GitHub Actions (per-minute rounding rule)",
+        url: "https://docs.github.com/en/billing/managing-billing-for-your-products/managing-billing-for-github-actions/about-billing-for-github-actions",
+      },
+      {
+        label: "The full dataset and method — How much of a GitHub Actions bill is round-up? (SolveLang Learn)",
+        url: "https://www.solve-lang.com/learn/how-much-of-a-github-actions-bill-is-round-up/",
+      },
+    ],
+  },
 ];
 
 export function getBlogPost(slug: string): BlogPost | undefined {
