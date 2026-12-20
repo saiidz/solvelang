@@ -57,6 +57,7 @@ export const publicRoutes = [
   { segment: "pr-clear", classification: "english-only-technical", sitemap: true },
   { segment: "vs/coderabbit", classification: "english-only-technical", sitemap: true },
   { segment: "vs/qodo", classification: "english-only-technical", sitemap: true },
+  { segment: "vs/mergify", classification: "english-only-technical", sitemap: true },
   { segment: "verify-claude-code-changes", classification: "english-only-technical", sitemap: true },
   { segment: "verify-cursor-generated-code", classification: "english-only-technical", sitemap: true },
   { segment: "ai-code-verification", classification: "english-only-technical", sitemap: true },
