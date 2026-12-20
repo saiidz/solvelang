@@ -395,7 +395,7 @@ export const learnGuides: readonly LearnEntry[] = [
     question: "Merge Governance is not working — what do the errors mean?",
     title: "Merge Governance troubleshooting",
     summary:
-      "The four messages the Merge Governance page can show you, what each one actually means, and the fix — including the December 20, 2026 enable failure, whose cause was on our side and is fixed. Every message quoted here is the page's own text.",
+      "The four messages the Merge Governance page can show you, what each one actually means, and the fix — including the December 20, 2026 enable failure, whose cause is on our side. Every message quoted here is the page's own text.",
     updated: UPDATED,
     author: AUTHOR,
     intro: [
@@ -412,8 +412,8 @@ export const learnGuides: readonly LearnEntry[] = [
       {
         heading: "“This repository could not be enabled just now.”",
         body: [
-          "What it means today: a transient failure on our side — press Enable again after a moment.",
-          "What it meant on December 20, 2026, stated plainly because it is the most instructive failure we have: the first one-click enable ever pressed failed with exactly this message. The cause was a contract mismatch — the deployed service required a list of checks with every enable request, and the one-click flow by design sends none, because the gate is discovered from the branch's own required checks. The corrected service code had been merged on December 19, but the stack had not been redeployed since December 9; the redeploy shipped the same day, December 20, 2026, and enable has worked without a checks list since. If you ever see this message persistently, it is ours to fix, not your settings — tell us the repository and the time.",
+          "What it means: your Enable press reached us, and the request failed in the account service layer between this page and Merge Governance — before anything was written. It is not your settings; there is nothing to fix on your side.",
+          "Where it stands: we have identified the cause in that layer and are deploying the correction. Until the correction is live, the Enable button may still show this message, and pressing it again will not change the result yet. Once it is live, Enable works in one click, with no checks list to send: the gate is discovered from the branch's own required checks. If you see this message, email hello@solve-lang.com with the repository and the time, and we will answer from the record.",
         ],
       },
       {
