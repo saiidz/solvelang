@@ -527,6 +527,16 @@ export default function ApiKeysPage() {
   if (screen === "signed-out") {
     return (
       <main className="min-h-screen bg-canvas px-6 py-16 text-ink">
+        {signInTurnstileConfigured ? (
+          <section aria-label="Quick check" className="mx-auto mb-6 max-w-5xl rounded-3xl border border-line bg-panel p-8 shadow-2xl">
+            <p className="text-sm font-semibold uppercase tracking-[0.24em] text-accent">Step 1 — quick check</p>
+            <p className="mt-3 text-body">One quick check that you are a person. It usually finishes on its own in a few seconds — the sign-in buttons below appear as soon as it does.</p>
+            <div className="mt-4 min-h-[70px]">
+              <SignInTurnstile onToken={setTurnstileToken} resetSignal={botResetSignal} />
+            </div>
+            <p aria-live="polite" className="mt-3 text-sm text-muted">{botCheckPending ? "Quick check in progress — there are no live sign-in buttons yet, on purpose." : "Quick check complete — the sign-in buttons below are live."}</p>
+          </section>
+        ) : null}
         <div className="mx-auto grid max-w-5xl gap-6 lg:grid-cols-2">
           <section className="rounded-3xl border border-line bg-panel p-8 shadow-2xl">
             <Link href="/api-pricing/" className="text-sm text-body hover:text-ink">← API pricing</Link>
@@ -545,8 +555,11 @@ export default function ApiKeysPage() {
               <label className="block text-sm font-medium" htmlFor="password">Password</label>
               <input id="password" type="password" required value={loginPassword} onChange={(event) => setLoginPassword(event.target.value)} autoComplete="current-password" className="w-full rounded-xl border border-line bg-black/20 px-4 py-3 outline-none focus:border-accent" />
               <SignInHoneypot value={botWebsite} onChange={setBotWebsite} />
-<button disabled={busy || botCheckPending} className="w-full rounded-xl bg-accent-solid px-5 py-3 font-bold text-on-accent disabled:opacity-60">{busyForm === "password" ? "Signing in…" : "Sign in"}</button>
-              {botCheckPending ? <p className="text-sm text-muted">Complete the quick check above, then this button turns on.</p> : null}
+{botCheckPending ? (
+                <p className="flex h-12 items-center text-sm text-muted">Waiting for the quick check above — this button appears when it finishes.</p>
+              ) : (
+                <button disabled={busy} className="w-full rounded-xl bg-accent-solid px-5 py-3 font-bold text-on-accent disabled:opacity-60">{busyForm === "password" ? "Signing in…" : "Sign in"}</button>
+              )}
             </form>
           </section>
 
@@ -558,8 +571,11 @@ export default function ApiKeysPage() {
               <label className="block text-sm font-medium" htmlFor="email">Email address</label>
               <input id="email" type="email" autoComplete="email" required value={email} onChange={(event) => setEmail(event.target.value)} className="w-full rounded-xl border border-line bg-black/20 px-4 py-3 outline-none focus:border-accent" placeholder="you@company.com" />
               <SignInHoneypot value={botWebsite} onChange={setBotWebsite} />
-<button disabled={busy || botCheckPending} className="w-full rounded-xl border border-accent px-5 py-3 font-bold text-accent disabled:opacity-60">{busyForm === "link" ? "Sending…" : "Email me a sign-in link"}</button>
-              {botCheckPending ? <p className="text-sm text-muted">Complete the quick check above, then this button turns on.</p> : null}
+{botCheckPending ? (
+                <p className="flex h-12 items-center text-sm text-muted">Waiting for the quick check above — this button appears when it finishes.</p>
+              ) : (
+                <button disabled={busy} className="w-full rounded-xl border border-accent px-5 py-3 font-bold text-accent disabled:opacity-60">{busyForm === "link" ? "Sending…" : "Email me a sign-in link"}</button>
+              )}
             </form>
           </section>
         </div>
@@ -586,9 +602,6 @@ export default function ApiKeysPage() {
           </div>
           <p className="mt-6 text-muted">SolveLang sells only through its own checkout on this site — never an external payment page.</p>
         </section>
-        <div className="mx-auto mt-6 max-w-5xl">
-          <SignInTurnstile onToken={setTurnstileToken} resetSignal={botResetSignal} />
-        </div>
         <div className="mx-auto mt-6 max-w-5xl">
           {notice ? <p className="rounded-xl bg-success-soft p-4 text-sm text-success">{notice}</p> : null}
           {error ? <p className="rounded-xl bg-danger-soft p-4 text-sm text-danger">{error}</p> : null}
