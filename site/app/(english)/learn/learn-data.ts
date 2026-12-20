@@ -506,6 +506,125 @@ export const learnGuides: readonly LearnEntry[] = [
       { href: "/learn/merge-governance-troubleshooting/", label: "Troubleshooting" },
     ],
   },
+  {
+    slug: "how-much-of-a-github-actions-bill-is-round-up",
+    question: "How much of a GitHub Actions bill is round-up?",
+    title: "How much of a GitHub Actions bill is round-up? The measured answer",
+    summary:
+      "Measured, not estimated: across 3,143 GitHub-hosted jobs in 28 public repositories, 9.5% of billed minutes were pure round-up — and the median repository lost 21.2% of its billed minutes to rounding. The full table, the method, and the limits are on this page.",
+    updated: UPDATED,
+    author: AUTHOR,
+    intro: [
+      "In one paragraph: GitHub bills every GitHub-hosted job by rounding its duration up to the next whole minute. On December 20, 2026, we measured what that rule costs by pulling the most recent completed workflow runs from 30 well-known public repositories through the GitHub API and re-pricing 3,143 eligible jobs at their real seconds versus their rounded-up billed minutes. Pooled across the 28 repositories with eligible data, 1,747 of 18,333 billed minutes — 9.5% — were round-up: time no job ever ran. The median repository lost 21.2% of its billed minutes to rounding.",
+      "This page is the dataset behind that headline: the full per-repository table, the exact method, and the limits of what a one-day snapshot can claim. The short version, with the story, is on the blog; this page is the evidence.",
+    ],
+    sections: [
+      {
+        heading: "The headline numbers",
+        body: [
+          "Two views of the same table, printed together because they answer different questions. Pooled asks: of all minutes billed across the sample, how many bought nothing? Median asks: what does the typical repository's bill look like? Long jobs dominate the pooled minutes and barely round; short jobs dominate the typical repository's job count and round heavily.",
+        ],
+        table: {
+          caption: "The sample in aggregate — December 20, 2026",
+          columns: ["Measure", "Value"],
+          rows: [
+            ["Repositories attempted", "30"],
+            ["Repositories with eligible data", "28"],
+            ["Completed runs sampled", "887"],
+            ["Eligible GitHub-hosted jobs measured", "3,143"],
+            ["Actual minutes (measured execution)", "16,586"],
+            ["Billed minutes (per-minute round-up rule)", "18,333"],
+            ["Round-up minutes", "1,747"],
+            ["Pooled waste share", "9.5% of billed minutes"],
+            ["Median repository waste share", "21.2% (mean 25.8%, range 1.2%–85.3%)"],
+            ["Median waste share, repositories with 50+ jobs (14 of them)", "11.4%"],
+            ["Cancelled runs", "11 of 887 (1.2%)"],
+          ],
+          note: "Every figure is computed from the per-repository table below by the method on this page. Two attempted repositories produced no eligible jobs and are excluded from the waste figures — elastic/elasticsearch (all 30 sampled runs concluded skipped) and tailwindlabs/tailwindcss (the jobs endpoint returned no jobs for its sampled runs).",
+        },
+      },
+      {
+        heading: "The full table — every repository we measured",
+        body: [
+          "Sorted by eligible jobs, descending, because the job count is the weight of the measurement: facebook/react's 33.9% rests on 1,230 jobs; nodejs/node's 85.3% rests on 15 very short ones. Read the share and the count together.",
+        ],
+        table: {
+          caption: "Round-up waste per repository — most recent completed runs, December 20, 2026",
+          columns: ["Repository", "Eligible jobs", "Billed min", "Waste share"],
+          rows: [
+            ["facebook/react", "1,230", "2,013", "33.9%"],
+            ["python/cpython", "209", "2,043", "5.8%"],
+            ["babel/babel", "189", "479", "21.0%"],
+            ["microsoft/TypeScript", "176", "2,262", "4.2%"],
+            ["WordPress/gutenberg", "163", "818", "10.9%"],
+            ["rust-lang/rust", "158", "6,155", "1.2%"],
+            ["sveltejs/svelte", "145", "319", "21.4%"],
+            ["electron/electron", "86", "867", "6.2%"],
+            ["vercel/next.js", "84", "403", "12.6%"],
+            ["prometheus/prometheus", "84", "628", "9.0%"],
+            ["withastro/astro", "79", "497", "9.2%"],
+            ["microsoft/vscode", "69", "317", "11.9%"],
+            ["freeCodeCamp/freeCodeCamp", "61", "317", "12.1%"],
+            ["vitejs/vite", "61", "138", "30.9%"],
+            ["apache/spark", "44", "67", "39.4%"],
+            ["tensorflow/tensorflow", "42", "414", "4.1%"],
+            ["django/django", "30", "49", "36.2%"],
+            ["golang/go", "30", "35", "36.7%"],
+            ["kubernetes/kubernetes", "30", "53", "24.9%"],
+            ["rails/rails", "30", "99", "20.8%"],
+            ["vuejs/core", "26", "32", "34.1%"],
+            ["denoland/deno", "20", "187", "5.5%"],
+            ["pytorch/pytorch", "19", "38", "28.3%"],
+            ["ansible/ansible", "17", "41", "22.2%"],
+            ["angular/angular", "17", "17", "74.2%"],
+            ["flutter/flutter", "16", "16", "55.2%"],
+            ["nodejs/node", "15", "15", "85.3%"],
+            ["grafana/grafana", "13", "14", "64.5%"],
+          ],
+          note: "ansible/ansible returned only 17 completed runs in the window; all other rows sample 30. Cancelled-run shares were 0.0% for every repository above except python/cpython, denoland/deno and withastro/astro (3.3% each) and grafana/grafana (26.7% — 8 of its 30 sampled runs).",
+        },
+      },
+      {
+        heading: "The method, in full",
+        body: [
+          "Nothing here is modelled beyond GitHub's own billing rule. The steps below are the whole computation; anyone with API access can reproduce every number.",
+        ],
+        steps: [
+          "Sample: for each repository, take the most recent completed workflow runs from the GitHub REST API (list workflow runs, status = completed), up to 30 per repository.",
+          "Jobs: for each sampled run that did not conclude cancelled, list all of its jobs (all pages).",
+          "Eligibility: keep a job only if its conclusion is success or failure, both started_at and completed_at are present, and its runner labels do not include self-hosted — self-hosted runners are not billed per-minute by GitHub.",
+          "Duration: completed_at minus started_at, in seconds. This is execution time and excludes queue wait, which GitHub does not bill either.",
+          "Billing rule: billed minutes per job = the duration rounded up to the next whole minute (any positive duration bills at least one minute) — GitHub's documented per-minute rule. Waste per job = billed minus actual; waste share = waste divided by billed.",
+          "Cancellation: counted at run level — sampled runs concluding cancelled, divided by all sampled completed runs. Jobs inside cancelled runs are excluded from the duration math because their timestamps are partial.",
+        ],
+      },
+      {
+        heading: "Why the pooled and median figures differ",
+        body: [
+          "Round-up waste is a property of job length, not of project quality. rust-lang/rust loses 1.2% because its sampled jobs run for tens of minutes — the partial minute at the end is a rounding error on a long job. The samples at the other end average seconds per job: at 9 seconds a job, almost the entire billed minute is round-up. Most repositories run a mix, but the mix in a fresh-runs snapshot leans short — housekeeping, labelling and dependency workflows complete far more often than the main build does — which is why the median repository (21.2%) sits so far above the pooled figure (9.5%), and why the 14 repositories with at least 50 measured jobs land between them at a median of 11.4%.",
+          "The practical reading: your own waste share is set by your job-length distribution, and nothing else. If your jobs average minutes, per-minute billing costs you a few percent. If they average seconds — many small checks, linters, and gates — a fifth or more of the bill is a plausible, measured outcome, and it grows with every job you add.",
+        ],
+      },
+      {
+        heading: "Measure your own",
+        body: [
+          "The free CI Bill Check prices your real runs both ways — type the minutes from your own GitHub bill for an estimate on the rate card, or name a public repository and have its 10 most recent real runs priced under both meters. The runner-cost calculator takes your monthly minutes and your job-length distribution and shows the rounded cost next to per-second metering, with its method published on the page. SolveLang's own metering is the comparison point throughout: per second, 10-second minimum per job, packs of 5,000 minutes for $20, 25,000 for $100, and 100,000 for $400.",
+        ],
+      },
+    ],
+    limits: [
+      "This is a snapshot, not a census: each repository's most recent completed runs on one day (December 20, 2026). In several repositories the freshest completed runs are short automation workflows rather than the main build, so per-repository samples differ in character — the job counts are published so the weight of each row is visible.",
+      "These are public repositories, where GitHub-hosted Actions is free. Billed minutes are the minutes the same usage would be billed under GitHub's per-minute rule — the rule that applies to private repositories and paid plans. No invoice was measured; the rule was applied to measured durations.",
+      "Waste share is a share of minutes, so no per-OS price multiplier is applied: a multiplier scales billed and actual minutes identically and the percentages hold for Linux, Windows and macOS alike. Dollar figures would need each job's runner type, which this dataset does not publish.",
+      "Cancellation is measured at run level only. A cancelled run's replacement re-spends minutes, but this dataset does not estimate that second spend — it reports the rate (1.2% of sampled runs) and nothing more.",
+    ],
+    links: [
+      { href: "/ci-bill-check/", label: "CI Bill Check — measure your own runs" },
+      { href: "/runner-cost-calculator/", label: "Runner Cost Calculator — price your job-length distribution" },
+      { href: "/blog/github-actions-round-up-waste/", label: "The story behind this dataset (blog)" },
+      { href: "/learn/reduce-github-actions-costs/", label: "How to reduce GitHub Actions costs" },
+    ],
+  },
 ];
 
 export function learnBySlug(slug: string): LearnEntry {
