@@ -3,9 +3,9 @@ import LandingPage from "../components/homepage/LandingPage";
 import { alternatesForRoute } from "../i18n/seo";
 
 const homeTitle =
-  "SolveLang — Workflow Language, API Access & Merge Governance";
+  "SolveLang: per-second GitHub Actions runner minutes (5,000/$20) + merge queue/governance that runs on your own runners";
 const homeDescription =
-  "Open-source workflow language with API access plans, plus Process Solution: merge governance that batches, verifies & lands pull requests faster.";
+  "SolveLang: per-second GitHub Actions runner minutes (5,000/$20) + merge queue/governance that runs on your own runners";
 
 export const metadata: Metadata = {
   title: {

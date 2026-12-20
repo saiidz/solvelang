@@ -12,13 +12,13 @@ import { ToolPagesShell } from "../components/ToolPagesShell";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const title = "SolveLang — Readable, Explainable Workflows for AI-Assisted Business Processes";
-const description = brandFacts.shortDefinition;
+const title = "SolveLang: per-second GitHub Actions runner minutes (5,000/$20) + merge queue/governance that runs on your own runners";
+const description = "SolveLang: per-second GitHub Actions runner minutes (5,000/$20) + merge queue/governance that runs on your own runners";
 const socialImagePath = "/solvelang-social-preview.png";
 export const metadata: Metadata = {
   metadataBase: new URL(brandFacts.canonicalDomain), applicationName: brandFacts.publicName,
   title: { default: title, template: "%s | SolveLang" }, description,
-  keywords: ["workflow language", "workflow as code", "AI-assisted workflows", "business process automation", "human in the loop workflow", "workflow analysis", "workflow preflight"],
+  keywords: ["GitHub Actions runner minutes", "per-second CI billing", "cheaper GitHub Actions runners", "merge queue", "merge governance", "self-hosted runners", "reduce CI bill"],
   openGraph: { siteName: brandFacts.publicName, title, description, url: `${brandFacts.canonicalDomain}/`, type: "website", images: [{ url: socialImagePath, width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   twitter: { card: "summary_large_image", title, description, images: [socialImagePath] },
 };
