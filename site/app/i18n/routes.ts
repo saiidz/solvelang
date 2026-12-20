@@ -23,6 +23,8 @@ export const publicRoutes = [
   { segment: "blog/hosted-vs-self-hosted-runners", classification: "english-only-technical", sitemap: true },
   { segment: "blog/add-mcp-server-to-claude-code", classification: "english-only-technical", sitemap: true },
   { segment: "blog/how-to-review-ai-generated-code", classification: "english-only-technical", sitemap: true },
+  { segment: "blog/how-does-solvelang-round-minutes", classification: "english-only-technical", sitemap: true },
+  { segment: "blog/what-should-a-ci-bill-look-like", classification: "english-only-technical", sitemap: true },
   { segment: "pricing", classification: "localizable-public", sitemap: true },
   { segment: "api-pricing", classification: "english-only-technical", sitemap: true },
   { segment: "services", classification: "english-only-technical", sitemap: true },
