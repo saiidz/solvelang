@@ -80,8 +80,11 @@ test("typed-minutes mode prices the typed minutes on the Jan 2026 card vs Standa
   assert.equal(estimate.github.windowsUsd, 40);
   assert.equal(estimate.github.macosUsd, 186);
   assert.equal(estimate.github.totalUsd, 466);
-  assert.equal(estimate.solvelangStandardUsd, 188);
-  assert.equal(estimate.differenceUsd, 278);
+  // SolveLang prices the 40,000 Linux minutes only (Linux-only today):
+  // 40,000 x $0.004 = $160, and the difference is the Linux difference
+  // ($240 - $160), not a difference over Windows/macOS minutes.
+  assert.equal(estimate.solvelangStandardUsd, 160);
+  assert.equal(estimate.differenceUsd, 80);
 });
 
 test("typed-minutes rates are the Jan 2026 card and the Standard rate, never the API card", () => {

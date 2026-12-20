@@ -38,7 +38,7 @@ function TypedMinutesEstimator() {
   return (
     <div className="mb-8 rounded-3xl border border-line bg-panel p-6">
       <h2 className="text-xl font-semibold text-ink">Estimate from your bill&apos;s minutes</h2>
-      <p className="mt-2 text-sm leading-6 text-muted">Type the minutes from your own GitHub bill - the whole minutes GitHub billed you for, by operating system. The GitHub figure prices those minutes on GitHub&apos;s <a href="/minutes-cost/" className="font-semibold text-accent">January 2026 rate card</a> (Linux $0.006/min, Windows $0.010/min, macOS $0.062/min). The SolveLang figure is those same minutes at SolveLang Standard&apos;s $0.004/min, metered per second. This is an estimate from your invoice numbers, computed here in your browser - nothing is sent anywhere. Typed minutes are already whole billed minutes, so this mode measures no rounding: for your measured rounding number, run the real-runs check below, which prices your repository&apos;s actual job seconds.</p>
+      <p className="mt-2 text-sm leading-6 text-muted">Type the minutes from your own GitHub bill - the whole minutes GitHub billed you for, by operating system. The GitHub figure prices those minutes on GitHub&apos;s <a href="/minutes-cost/" className="font-semibold text-accent">January 2026 rate card</a> (Linux $0.006/min, Windows $0.010/min, macOS $0.062/min). The SolveLang figure prices your Linux minutes only, at SolveLang Standard&apos;s $0.004/min metered per second - SolveLang runners are Linux-only today, so Windows and macOS minutes are priced at GitHub&apos;s rates with no SolveLang comparison. This is an estimate from your invoice numbers, computed here in your browser - nothing is sent anywhere. Typed minutes are already whole billed minutes, so this mode measures no rounding: for your measured rounding number, run the real-runs check below, which prices your repository&apos;s actual job seconds.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
         <div>
           <label className="block text-sm font-medium text-ink" htmlFor="typed-linux">Linux minutes</label>
@@ -55,8 +55,9 @@ function TypedMinutesEstimator() {
       </div>
       <div className="mt-4 space-y-2 text-sm leading-6 text-ink">
         <p>GitHub&apos;s bill for these minutes: Linux {formatUsd(estimate.github.linuxUsd)} + Windows {formatUsd(estimate.github.windowsUsd)} + macOS {formatUsd(estimate.github.macosUsd)} = {formatUsd(estimate.github.totalUsd)}.</p>
-        <p>The same {estimate.totalMinutes.toLocaleString("en-US")} minutes on SolveLang Standard at $0.004/min metered per second: {formatUsd(estimate.solvelangStandardUsd)}.</p>
-        <p>Difference on these typed minutes: {formatUsd(estimate.differenceUsd)} - before any rounding is counted. Your rounding number is measured, not typed: the real-runs check below reads it from your actual jobs.</p>
+        <p>Your Linux minutes on SolveLang Standard at $0.004/min metered per second: {formatUsd(estimate.solvelangStandardUsd)}.</p>
+        <p>Difference on the Linux minutes: {formatUsd(estimate.differenceUsd)} - before any rounding is counted. Your rounding number is measured, not typed: the real-runs check below reads it from your actual jobs.</p>
+        <p>Know your average job length instead of your billed minutes? The <a href="/runner-cost-calculator/" className="font-semibold text-accent">runner cost calculator</a> prices a month from job lengths, short jobs included.</p>
       </div>
       <p className="mt-3 text-sm leading-6 text-muted">Rates: {TYPED_RATES_PROVENANCE}</p>
     </div>
@@ -174,7 +175,8 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
       <div className={embed ? "grid gap-8" : "grid gap-8 lg:grid-cols-2"}>
         <div className="rounded-3xl border border-line bg-panel p-6">
           <h2 className="text-xl font-semibold text-ink">Check a public repository</h2>
-          <p className="mt-2 text-sm leading-6 text-muted">Name any public GitHub repository. The check reads its 10 most recent completed workflow runs from the GitHub API - real job seconds, per operating system - and prices that exact work two ways: GitHub&apos;s billing model, which rounds every job up to a whole minute, and SolveLang Standard, which meters per second with a 10-second minimum. The figures are totals over that sample only. Nothing is projected or estimated, and if the API returns nothing usable, the page says data unavailable and produces no figures. Checks are cached for 30 minutes.</p>
+          <p className="mt-2 text-sm leading-6 text-muted">Free, no signup. Name any public GitHub repository. The check reads its 10 most recent completed workflow runs from the GitHub API - real job seconds, per operating system - and prices that exact work two ways: GitHub&apos;s billing model, which rounds every job up to a whole minute, and SolveLang Standard, which meters per second with a 10-second minimum. The figures are totals over that sample only. Nothing is projected or estimated, and if the API returns nothing usable, the page says data unavailable and produces no figures. Checks are cached for 30 minutes.</p>
+          <form onSubmit={(event) => { event.preventDefault(); void runCheck(); }}>
           <label className="mt-4 block text-sm font-medium text-ink" htmlFor="bill-slug">Repository</label>
           <input
             id="bill-slug"
@@ -183,17 +185,20 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
             value={slug ?? shared}
             onChange={(event) => setSlug(event.target.value)}
             spellCheck={false}
+            aria-invalid={error ? true : undefined}
+            aria-describedby={error ? "bill-error" : undefined}
           />
-          {error ? <p className="mt-3 text-sm font-medium text-red-600">{error}</p> : null}
+          {error ? <p id="bill-error" role="alert" className="mt-3 text-sm font-medium text-danger">{error}</p> : null}
           <div className="mt-4 flex flex-wrap gap-3">
-            <button type="button" onClick={() => void runCheck()} disabled={busy} className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Checking..." : "Run the free check"}</button>
+            <button type="submit" disabled={busy} className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Checking..." : "Run the free check"}</button>
             {check ? <button type="button" onClick={download} className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">Download report (.md)</button> : null}
             {check && !embed ? (
               <button type="button" onClick={() => void copyText(buildResultUrl(check.repo), setLinkCopied)} className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">{linkCopied ? "Result link copied" : "Copy result link"}</button>
             ) : null}
           </div>
+          </form>
         </div>
-        <div className="rounded-3xl border border-line bg-panel p-6">
+        <div className="rounded-3xl border border-line bg-panel p-6" aria-live="polite">
           <h2 className="text-xl font-semibold text-ink">Bill check</h2>
           {check ? (
             <>
