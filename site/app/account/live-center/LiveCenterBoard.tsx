@@ -15,6 +15,7 @@
 // repository's own merge rules.
 
 import Link from "next/link";
+import dynamic from "next/dynamic";
 import { useEffect, useMemo, useRef, useState } from "react";
 import {
   CustomerApiError,
@@ -44,12 +45,19 @@ import {
   githubRepoUrl,
   githubRunUrl,
 } from "@/app/account/live-center/LiveCenterPrRows";
-import { LiveCenterQueue } from "@/app/account/live-center/LiveCenterQueue";
-import { LiveCenterRuns, LiveCenterRunners } from "@/app/account/live-center/LiveCenterRuns";
-import { LiveCenterStats } from "@/app/account/live-center/LiveCenterStats";
-import { LiveCenterConfig } from "@/app/account/live-center/LiveCenterConfig";
-import { LiveCenterInbox } from "@/app/account/live-center/LiveCenterInbox";
-import { LiveCenterMinutes } from "@/app/account/live-center/LiveCenterMinutes";
+// The seven secondary tab views load on demand: only the Overview
+// and Pull requests views are part of the first paint, so the Queue,
+// Checks, Runners, Statistics, Configuration, Inbox, and Minutes
+// components ship in separate chunks that the browser fetches when
+// a tab is first opened (a hash deep-link counts as opening it).
+// The views themselves are unchanged.
+const LiveCenterQueue = dynamic(() => import("@/app/account/live-center/LiveCenterQueue").then((m) => m.LiveCenterQueue));
+const LiveCenterRuns = dynamic(() => import("@/app/account/live-center/LiveCenterRuns").then((m) => m.LiveCenterRuns));
+const LiveCenterRunners = dynamic(() => import("@/app/account/live-center/LiveCenterRuns").then((m) => m.LiveCenterRunners));
+const LiveCenterStats = dynamic(() => import("@/app/account/live-center/LiveCenterStats").then((m) => m.LiveCenterStats));
+const LiveCenterConfig = dynamic(() => import("@/app/account/live-center/LiveCenterConfig").then((m) => m.LiveCenterConfig));
+const LiveCenterInbox = dynamic(() => import("@/app/account/live-center/LiveCenterInbox").then((m) => m.LiveCenterInbox));
+const LiveCenterMinutes = dynamic(() => import("@/app/account/live-center/LiveCenterMinutes").then((m) => m.LiveCenterMinutes));
 
 const API_BASE = normalizeApiBase(process.env.NEXT_PUBLIC_API_ACCESS_BASE_URL);
 const REFRESH_MS = 60_000;
