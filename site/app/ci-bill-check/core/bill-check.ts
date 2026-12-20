@@ -150,9 +150,12 @@ export function renderBillCheckMarkdown(check: CiBillCheck): string {
 // Typed-minutes mode (SEO Phase 1a, build order #1).
 //
 // The visitor types the Linux / Windows / macOS minutes from their own
-// GitHub bill and gets two figures for those same minutes: GitHub's bill
-// on the published January 2026 rate card, and SolveLang Standard at
-// $0.004/min metered per second. This is an estimate from the visitor's
+// GitHub bill. GitHub's figure prices all of them on the published
+// January 2026 rate card. The SolveLang figure prices the Linux
+// minutes only, at Standard's $0.004/min metered per second: SolveLang
+// runners are Linux-only today (the real-runs check below says the
+// same of its sample), so Windows and macOS minutes carry no SolveLang
+// comparison and the difference is the Linux difference. This is an estimate from the visitor's
 // invoice numbers - it is computed entirely on the client and is never
 // sent to the bill-check API, whose rates price real measured runs and
 // are a separate, older card. Typed minutes carry no rounding
@@ -190,11 +193,11 @@ export function priceTypedMinutes(input: TypedMinutesInput): TypedMinutesEstimat
   const macosUsd = macosMinutes * TYPED_GITHUB_PER_MINUTE_USD.macos;
   const totalMinutes = linuxMinutes + windowsMinutes + macosMinutes;
   const githubTotalUsd = linuxUsd + windowsUsd + macosUsd;
-  const solvelangStandardUsd = totalMinutes * TYPED_STANDARD_PER_MINUTE_USD;
+  const solvelangStandardUsd = linuxMinutes * TYPED_STANDARD_PER_MINUTE_USD;
   return {
     totalMinutes,
     github: { linuxUsd, windowsUsd, macosUsd, totalUsd: githubTotalUsd },
     solvelangStandardUsd,
-    differenceUsd: githubTotalUsd - solvelangStandardUsd,
+    differenceUsd: linuxUsd - solvelangStandardUsd,
   };
 }
