@@ -12,8 +12,8 @@ import { ToolPagesShell } from "../components/ToolPagesShell";
 
 const geistSans = Geist({ variable: "--font-geist-sans", subsets: ["latin"] });
 const geistMono = Geist_Mono({ variable: "--font-geist-mono", subsets: ["latin"] });
-const title = "SolveLang: per-second GitHub Actions runner minutes (5,000/$20) + merge queue/governance that runs on your own runners.";
-const description = "SolveLang: per-second GitHub Actions runner minutes (5,000/$20) + merge queue/governance that runs on your own runners.";
+const title = "SolveLang: per-second GitHub Actions runner minutes (5,000/$20) + merge queue/governance that runs on your own runners";
+const description = "SolveLang: per-second GitHub Actions runner minutes (5,000/$20) + merge queue/governance that runs on your own runners";
 const socialImagePath = "/solvelang-social-preview.png";
 export const metadata: Metadata = {
   metadataBase: new URL(brandFacts.canonicalDomain), applicationName: brandFacts.publicName,
