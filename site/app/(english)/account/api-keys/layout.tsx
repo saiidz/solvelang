@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import TotpQrEnhancer from "./TotpQrEnhancer";
+import TotpQrEnhancerLazy from "./TotpQrEnhancerLazy";
 
 export const metadata: Metadata = {
   title: "API Account",
@@ -15,7 +15,7 @@ export default function ApiAccountLayout({ children }: Readonly<{ children: Reac
   return (
     <>
       {children}
-      <TotpQrEnhancer />
+      <TotpQrEnhancerLazy />
     </>
   );
 }
