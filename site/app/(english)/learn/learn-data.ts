@@ -186,6 +186,145 @@ export const learnGuides: readonly LearnEntry[] = [
       { href: "/learn/should-you-self-host-github-actions-runners/", label: "Should you self-host GitHub Actions runners?" },
     ],
   },
+  {
+    slug: "should-you-self-host-github-actions-runners",
+    question: "Should you self-host GitHub Actions runners?",
+    title: "Should you self-host GitHub Actions runners?",
+    summary:
+      "Self-hosting trades GitHub's per-minute bill for a machine bill plus a maintenance bill. It pays at high, steady volume with someone who owns the fleet; it loses money and time at low or spiky volume. There is also a middle path: per-second minutes on machines somebody else maintains.",
+    updated: UPDATED,
+    author: AUTHOR,
+    intro: [
+      "The honest answer is arithmetic plus ownership. GitHub-hosted runners cost $0.006 per Linux minute (January 2026 rate card) with zero maintenance and a fresh machine per job. A self-hosted fleet costs whatever the machines cost — usually far less per minute at volume — plus the hours to provision, patch, secure, and replace them, forever. Below a few thousand minutes a month, the maintenance hours are worth more than the minutes saved. Far above that, the minutes dominate and self-hosting wins — if someone actually owns the fleet.",
+      "This page compares the three real options on the axes that decide it, including the option most comparisons skip: keeping GitHub's workflow files exactly as they are and buying per-second minutes on machines a provider maintains.",
+    ],
+    sections: [
+      {
+        heading: "The three options, compared",
+        body: [],
+        table: {
+          caption: "GitHub-hosted vs do-it-yourself self-hosted vs SolveLang runner minutes",
+          columns: ["Axis", "GitHub-hosted", "DIY self-hosted", "SolveLang runner minutes"],
+          rows: [
+            ["Billing", "$0.006/min Linux, rounded up to the whole minute, per job", "Your cloud or hardware bill, whether the machines are busy or idle", "$0.004/min metered per second, 10-second minimum; prepaid packs 5,000/$20 · 25,000/$100 · 100,000/$400"],
+            ["Who maintains the machines", "GitHub", "You — provisioning, images, patching, runner updates, replacement", "SolveLang — a fresh machine per job, destroyed when the job ends"],
+            ["Idle cost", "None", "You pay for capacity waiting for work", "None — at a zero balance no machines launch at all"],
+            ["Your network and hardware", "GitHub's machines only", "Yes — jobs can reach your internal network and special hardware", "SolveLang's machines; your internal network is not reachable"],
+            ["Workflow changes", "None", "Route jobs with `runs-on: [self-hosted, <your label>]`", "Route jobs with `runs-on: [self-hosted, solvelang-runners-standard]`"],
+          ],
+          note: "GitHub's rate is the January 2026 rate card as published on our minutes-cost page (read November 28, 2026). SolveLang's prices are its published prices.",
+        },
+      },
+      {
+        heading: "When self-hosting pays",
+        body: [],
+        steps: [
+          "Your volume is high and steady — thousands of minutes a month, most of the day, so the machines you maintain are rarely idle.",
+          "Your jobs need something GitHub's machines cannot give you: your internal network, licensed software, GPUs or other special hardware, or very large machines.",
+          "Someone on the team owns the fleet as a named responsibility — updates, images, security, and the 2 a.m. failure are theirs.",
+          "Your repositories are private. GitHub warns against self-hosted runners on public repositories, because a fork pull request can execute arbitrary code on the runner machine.",
+        ],
+      },
+      {
+        heading: "When it does not",
+        body: [],
+        steps: [
+          "Volume is low or spiky: a queue at 9 a.m. and silence the rest of the day means paying for idle capacity and still queueing at the peak.",
+          "Nobody owns the fleet. An unpatched runner fleet is a security liability inside your network, and runner software that falls behind stops picking up jobs.",
+          "The real problem is the shape of the bill, not the rate: if half your GitHub bill is rounded-up partial minutes, per-second metering removes that half without a single machine to maintain.",
+        ],
+        code: [
+          {
+            intro: "Routing a job is one line either way. A job that asks for SolveLang's Standard pool:",
+            code: ["jobs:", "  test:", "    runs-on: [self-hosted, solvelang-runners-standard]"],
+            outro:
+              "The pool can also be chosen per pull request with a label: `solvelang-runners-high-power` runs the pull request's jobs on the High-Power pool; `solvelang-runners-standard` keeps them on Standard. Jobs already running are not moved.",
+          },
+        ],
+      },
+      {
+        heading: "The middle path, stated plainly",
+        body: [
+          "SolveLang runner minutes exist for the teams in the second list who still want the first list's economics: per-second billing at $0.004/min on machines SolveLang maintains, a fresh machine per job, and a prepaid balance that can never overrun — at zero balance, no machines launch and a job simply waits for another runner. Connecting GitHub earns 300 free trial minutes once per GitHub account, which is enough to price your real jobs before spending anything.",
+          "What the middle path cannot do: reach inside your network, or run on your special hardware. If that is your requirement, self-host properly, with an owner — or keep those specific jobs on your own runners and meter the rest per second; the two mix freely, because routing is per job.",
+        ],
+      },
+    ],
+    limits: [
+      "This page cannot do your arithmetic: your minutes, your job shapes, and your cloud prices decide it. The free CI Bill Check measures your real runs and prices them under both meters.",
+      "Self-hosted runners for GitHub Actions require the runner application to stay current; GitHub forces updates on a cadence you do not choose, and an out-of-date runner can be blocked from taking jobs.",
+      "SolveLang minutes are billed only for jobs a SolveLang runner actually ran, and prepaid minutes expire 12 months after purchase.",
+    ],
+    links: [
+      { href: "/learn/reduce-github-actions-costs/", label: "How to reduce GitHub Actions costs" },
+      { href: "/docs/runner-minutes/", label: "Buy runner minutes and run jobs on SolveLang runners" },
+      { href: "/runner-pricing-compared/", label: "Runner pricing, compared" },
+      { href: "/ci-bill-check/", label: "CI Bill Check — measure your own runs" },
+    ],
+  },
+  {
+    slug: "github-merge-queue-vs-mergify-vs-solvelang",
+    question: "GitHub merge queue vs Mergify vs SolveLang — which one?",
+    title: "GitHub merge queue vs Mergify vs SolveLang",
+    summary:
+      "GitHub's built-in queue costs nothing extra but only covers public organization repositories and private repositories on Enterprise Cloud, and tests merge groups inside GitHub's own model. Mergify is the mature hosted queue: $21 per seat per month, free for up to 5 users, configured in YAML. SolveLang Merge Governance runs the queue on your own runners at $19–$50 per developer per month, with the combined tree tested once and every decision written to an audit log.",
+    updated: UPDATED,
+    author: AUTHOR,
+    intro: [
+      "All three tools exist to keep a busy main branch green. They differ in where the queue runs, what it costs, how it is configured, and which repositories can use it at all — and for many teams the availability line decides before any feature comparison starts: per GitHub's documentation (read December 20, 2026), GitHub's merge queue is available in public repositories owned by an organization, and in private repositories owned by organizations using GitHub Enterprise Cloud.",
+      "Every competitor price and behaviour below is from that vendor's own pricing page or documentation, read December 20, 2026, with the source named under the table.",
+    ],
+    sections: [
+      {
+        heading: "Side by side",
+        body: [],
+        table: {
+          caption: "GitHub merge queue vs Mergify vs SolveLang Merge Governance",
+          columns: ["Axis", "GitHub merge queue", "Mergify", "SolveLang Merge Governance"],
+          rows: [
+            ["Where the queue runs", "Inside GitHub", "Mergify's hosted cloud", "On your own runners, inside your own infrastructure; the control plane sees metadata and check results, never a checkout"],
+            ["Availability", "Public repositories owned by an organization; private repositories only for organizations on GitHub Enterprise Cloud", "Any GitHub repository the app is installed on", "Any repository you connect through the GitHub App installation"],
+            ["Price", "Included in GitHub plans — Team $4/user/mo; Enterprise Cloud $21/user/mo", "Free for open source and private teams up to 5 users; Max $21/seat/mo (15% less billed yearly); Enterprise custom", "Indie $19, Regular $20, Plus $50 per developer/mo"],
+            ["Configuration", "Branch protection / ruleset settings in GitHub", "YAML configuration file in the repository (`.mergify.yml`)", "One-click console — connect, enable per repository, set batch size and pause/freeze windows; no YAML"],
+            ["What gets tested", "Merge groups: base plus the pull requests ahead in the queue; workflows must trigger on `merge_group`", "The speculative result of merging queued pull requests, per its docs", "The exact combined landing tree, once per batch, judged before anything lands"],
+            ["Batch failure", "The failing pull request is removed from the queue and the merge group is rebuilt, per GitHub's docs", "The failing pull request is removed and the queue re-validates the remainder, per its docs", "The failing pull request is ejected with its reason; the rest are re-judged on the rebuilt combined tree"],
+            ["Audit trail", "Queue events on the pull request timeline", "Dashboard and monitoring, per its pricing page", "A decision audit log: every merge and every block, with its reason, exportable"],
+            ["Extras in the box", "None — it is one feature of the platform", "Test Engine (flaky-test tooling) is included on every plan", "The same account carries per-second runner minutes, so the queue's CI can itself be metered per second"],
+          ],
+          note: "Sources, all read December 20, 2026: GitHub Docs, “Managing a merge queue” (availability, merge-group behaviour, settings); github.com/pricing (Team $4, Enterprise $21 per user/mo); mergify.com/pricing (Free up to 5 users, Max $21/seat/mo, yearly −15%, Test Engine on every plan); SolveLang's published prices.",
+        },
+      },
+      {
+        heading: "Where each one wins — stated plainly",
+        body: [
+          "GitHub's queue wins when it is available to you and enough: if your repositories are public, or your organization already pays for Enterprise Cloud, the queue is already in the platform at no extra line item, with nothing new to install or trust. Its settings — merge method, build concurrency, merge limits, status check timeout — cover the common cases.",
+          "Mergify wins on maturity and breadth. It has run queues in production for years, its configuration covers priorities, scopes, two-step CI, scheduled merges and freezes, and its Test Engine attacks flaky tests in the same subscription. If you want the most battle-tested hosted queue and your code may live in a vendor's cloud, it is the safe pair of hands — at $21 per active seat per month.",
+          "SolveLang wins where the queue runs and what the CI costs. The queue executes on your own runners, so code and merge decisions stay inside your infrastructure, every decision is written to an audit log with its reason, and — when the queue's checks run on SolveLang minutes — the combined-tree testing is metered per second at $0.004/min instead of per rounded minute. It is the youngest of the three, and this page will not pretend otherwise.",
+        ],
+      },
+      {
+        heading: "The deciding questions",
+        body: [],
+        steps: [
+          "Can GitHub's queue even see your repositories? Private repositories outside Enterprise Cloud rule it out today.",
+          "May your code and merge decisions be processed in a vendor's cloud? If not, the hosted queues are out, whatever their features.",
+          "What does the queue's own CI cost? A queue multiplies combined-tree runs; whether those minutes are rounded up per job or metered per second is a real monthly number — measure it with the CI Bill Check.",
+          "Do you need a written reason for every merge and block — for reviewers, auditors, or your future selves? That is a feature, and not every queue has it.",
+        ],
+      },
+    ],
+    limits: [
+      "Prices move. This page is dated December 20, 2026 and names its sources; re-read the vendor's pricing page before a purchase decision, exactly as we did.",
+      "Feature behaviour for GitHub and Mergify is summarised from their public documentation, not from running their products; where a behaviour matters to you, their docs are the authority.",
+      "SolveLang Merge Governance is live since December 18, 2026 and young: it does not offer Mergify's rule-expression breadth (arbitrary conditions on labels, authors, and file paths) in its customer console today.",
+    ],
+    links: [
+      { href: "/learn/what-is-a-merge-queue/", label: "What is a merge queue?" },
+      { href: "/merge-queue-alternatives/", label: "Merge queue alternatives — the full comparison" },
+      { href: "/vs/mergify/", label: "SolveLang vs Mergify, in depth" },
+      { href: "/learn/set-up-merge-governance/", label: "Set up Merge Governance" },
+    ],
+  },
 ];
 
 export function learnBySlug(slug: string): LearnEntry {
