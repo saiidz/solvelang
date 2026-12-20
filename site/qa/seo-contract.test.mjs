@@ -643,3 +643,17 @@ test("seo contract stays inside the site tree (api-access service lives in the p
   const movedTree = "services/" + "api-access";
   assert.equal(contract.includes(movedTree), false);
 });
+
+test("runner-cost-calculator page carries the published method and the Jan 2026 rates (visibility move 6)", () => {
+  assert.match(routes, /segment: "runner-cost-calculator", classification: "english-only-technical", sitemap: true/);
+  const page = read("app/(english)/runner-cost-calculator/page.tsx");
+  assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/runner-cost-calculator\/"/);
+  assert.match(page, /The method, published/);
+  assert.match(page, /January 2026 rate card/);
+  const core = read("app/runner-cost-calculator/core/calculator.ts");
+  assert.match(core, /export function priceRunnerCosts/);
+  assert.match(core, /SOLVELANG_MINIMUM_SECONDS = 10/);
+  const app = read("app/runner-cost-calculator/RunnerCostCalculatorApp.tsx");
+  assert.match(app, /No signup, nothing sent anywhere/);
+  assert.match(app, /buildCalculatorUrl/);
+});

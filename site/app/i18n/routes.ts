@@ -38,6 +38,7 @@ export const publicRoutes = [
   { segment: "server-audit", classification: "english-only-technical", sitemap: true },
   { segment: "security-scan", classification: "english-only-technical", sitemap: true },
   { segment: "ci-bill-check", classification: "english-only-technical", sitemap: true },
+  { segment: "runner-cost-calculator", classification: "english-only-technical", sitemap: true },
   { segment: "runner-pricing-compared", classification: "english-only-technical", sitemap: true },
   { segment: "runson-alternative", classification: "english-only-technical", sitemap: true },
   { segment: "merge-queue-alternatives", classification: "english-only-technical", sitemap: true },
