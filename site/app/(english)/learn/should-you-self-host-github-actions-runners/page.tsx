@@ -1,0 +1,16 @@
+import type { Metadata } from "next";
+import { alternatesForRoute } from "../../../i18n/seo";
+import { LearnArticle } from "../LearnArticle";
+import { learnBySlug } from "../learn-data";
+
+const entry = learnBySlug("should-you-self-host-github-actions-runners");
+
+export const metadata: Metadata = {
+  title: entry.title,
+  description: entry.summary,
+  alternates: alternatesForRoute("learn/should-you-self-host-github-actions-runners"),
+};
+
+export default function Page() {
+  return <LearnArticle entry={entry} />;
+}
