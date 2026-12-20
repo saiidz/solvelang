@@ -415,6 +415,120 @@ export const blogPosts: BlogPost[] = [
       },
     ],
   },
+  {
+    slug: "how-does-solvelang-round-minutes",
+    title: "How does SolveLang round my minutes?",
+    question: "How does SolveLang round my minutes?",
+    description:
+      "No — SolveLang bills per second with a 10-second minimum per run, so a 47-second job costs 47 seconds, not a rounded-up minute. The prepaid packs, the 2× on-demand rate, and the auto-reload cap, answered straight.",
+    category: "Costs",
+    datePublished: "2026-12-20",
+    dateModified: "2026-12-20",
+    intro: [
+      "Short answer: no. SolveLang bills per second, with a 10-second minimum per run. A 47-second job costs 47 seconds — not a rounded-up minute. Hosted CI typically bills whole minutes, so a month of short jobs is where the difference compounds: each 40-second run billed as a full minute elsewhere is billed as its real seconds here.",
+    ],
+    sections: [
+      {
+        heading: "The packs",
+        paragraphs: [
+          "Prepaid runner minutes: 5,000 minutes / $20 · 25,000 / $100 · 100,000 / $400 — the same per-second metering applies whichever pack you hold. On-demand usage beyond a pack bills at 2× the pack rate, and an auto-reload cap (set by you) bounds what can ever be charged automatically.",
+        ],
+      },
+    ],
+    ladder: {
+      heading: "The free check",
+      paragraphs: [
+        "Not sure what your current CI bill is really made of? SolveLang's free CI bill check works it out from your own numbers — and the free three-PR audit shows the metering on your real pull requests before you pay anything.",
+      ],
+      linkLabel: "Run the free CI Bill Check",
+      href: "/ci-bill-check/",
+    },
+    faq: [
+      {
+        question: "Does SolveLang round up to the full minute?",
+        answer:
+          "No. Billing is per second with a 10-second minimum per run — a 47-second job costs 47 seconds, not a rounded-up minute.",
+      },
+      {
+        question: "What happens when my pack runs out?",
+        answer:
+          "On-demand usage beyond a pack bills at 2× the pack rate, and the auto-reload cap you set bounds what can ever be charged automatically.",
+      },
+    ],
+    cta: {
+      eyebrow: "SolveLang Runner Minutes",
+      heading: "Pay for the seconds you run",
+      body: "Prepaid packs of 5,000 minutes for $20, 25,000 for $100, and 100,000 for $400 — metered per second with a 10-second minimum, whichever pack you hold.",
+      linkLabel: "See Runner Minutes pricing",
+      href: "/pricing/",
+    },
+    sources: [
+      {
+        label: "SolveLang pricing — Runner Minutes packs and per-second metering",
+        url: "https://www.solve-lang.com/pricing/",
+      },
+    ],
+  },
+  {
+    slug: "what-should-a-ci-bill-look-like",
+    title: "What should a CI bill actually look like?",
+    question: "What should a CI bill actually look like?",
+    description:
+      "Hosted CI bills in whole minutes and bills every retry, cache miss, and queued rerun the same way. The honest test for any CI bill — ours included — is one formula, and a break-even that lands between roughly 14,700 and 157,000 minutes a month.",
+    category: "Costs",
+    datePublished: "2026-12-20",
+    dateModified: "2026-12-20",
+    intro: [
+      "Short answer: because hosted CI bills in whole minutes and bills every retry, cache miss and queued rerun the same way. The honest way to judge any CI bill — ours included — is one formula: your real consumed seconds, at a published per-second rate, against the same work billed in rounded minutes.",
+    ],
+    sections: [
+      {
+        heading: "The break-even formula (check us with it)",
+        paragraphs: [
+          "Whether self-hosted minutes beat hosted CI depends on your volume: across typical team shapes the break-even lands between roughly 14,700 and 157,000 minutes a month. Below your break-even, hosted convenience wins; above it, per-second prepaid minutes win — often by a wide margin, because the rounding waste grows with every short job. Anyone who quotes you a single magic threshold without your numbers is selling, not calculating.",
+        ],
+      },
+      {
+        heading: "What SolveLang publishes, so you can check",
+        paragraphs: [
+          "Per-second billing, 10-second minimum. Prepaid packs 5,000 / $20 · 25,000 / $100 · 100,000 / $400. On-demand at 2×, auto-reload capped by you, trial of 300 minutes once per GitHub account.",
+        ],
+      },
+    ],
+    ladder: {
+      heading: "Run the formula on your own usage",
+      paragraphs: [
+        "The free CI bill check runs the formula on your real usage; the free three-PR audit proves it on your own code.",
+      ],
+      linkLabel: "Run the free CI Bill Check",
+      href: "/ci-bill-check/",
+    },
+    faq: [
+      {
+        question: "At what volume do per-second minutes beat hosted CI?",
+        answer:
+          "It depends on your team shape: across typical shapes the break-even lands between roughly 14,700 and 157,000 minutes a month. Below your break-even, hosted convenience wins; above it, per-second prepaid minutes win.",
+      },
+      {
+        question: "How can I check my own CI bill?",
+        answer:
+          "The free CI bill check runs the formula on your real usage, and the free three-PR audit proves it on your own code. SolveLang also offers a trial of 300 minutes once per GitHub account.",
+      },
+    ],
+    cta: {
+      eyebrow: "SolveLang Runner Minutes",
+      heading: "The published shelf, so you can check",
+      body: "Per-second billing with a 10-second minimum: packs of 5,000 minutes for $20, 25,000 for $100, and 100,000 for $400 — on-demand at 2×, an auto-reload cap you set, and 300 trial minutes once per GitHub account.",
+      linkLabel: "See the published pricing",
+      href: "/pricing/",
+    },
+    sources: [
+      {
+        label: "SolveLang pricing — Runner Minutes packs and per-second metering",
+        url: "https://www.solve-lang.com/pricing/",
+      },
+    ],
+  },
 ];
 
 export function getBlogPost(slug: string): BlogPost | undefined {
