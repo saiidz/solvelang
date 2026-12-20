@@ -74,11 +74,11 @@ const rows: { axis: string; cells: string[] }[] = [
   {
     axis: "Price",
     cells: [
-      "$20/dev/mo",
-      "$21/seat/mo after a free tier for up to 5 users",
-      "From $20/dev/mo",
-      "$40/user/mo — merge queue inside the Team plan",
-      "Free for up to 5 committers",
+      "Indie $19/dev/mo · Regular $20/dev/mo · Plus $50/dev/mo",
+      "$21/seat/mo monthly (15% less billed yearly), after a free tier for up to 5 users",
+      "Team $20/dev/mo · Scale $50/dev/mo",
+      "$40/user/mo billed annually — merge queue inside the Team plan (a basic queue in the $20 Starter plan)",
+      "Free for up to 5 committers; its pricing page no longer publishes a per-seat Team price",
     ],
   },
 ];
@@ -98,7 +98,7 @@ const faqs: { q: string; a: string }[] = [
   },
   {
     q: "How much does a merge queue cost?",
-    a: "Published prices, December 2026: SolveLang Merge Governance is $20 per developer per month. Mergify is $21 per seat per month after a free tier for up to 5 users. Aviator starts from $20 per developer per month. Graphite includes its merge queue in the $40 per user per month Team plan. Trunk is free for up to 5 committers.",
+    a: "Published prices, checked December 20, 2026: SolveLang Merge Governance is Indie $19, Regular $20, and Plus $50 per developer per month. Mergify is $21 per seat per month (15% less billed yearly) after a free tier for up to 5 users. Aviator is $20 per developer per month on Team and $50 on Scale. Graphite includes its merge queue in the $40 per user per month Team plan, billed annually. Trunk is free for up to 5 committers; its pricing page no longer publishes a per-seat Team price.",
   },
   {
     q: "Can a merge queue run on my own CI runners?",
@@ -194,7 +194,7 @@ export default function MergeQueueAlternativesPage() {
             </table>
           </div>
           <p className="mt-4 max-w-3xl text-sm leading-6 text-muted">
-            Prices: published prices, December 2026, from each vendor’s public pricing page — re-read December 18, 2026, and no rate had moved. SolveLang’s status: Merge Governance is live today for governed merges; the queue engine has been live on production repositories since December 18, 2026.
+            Prices: published prices, December 2026, from each vendor’s own pricing page — re-read December 20, 2026 (mergify.com/pricing, aviator.co/pricing, graphite.dev/pricing, trunk.io/pricing). One change since the December 18 read: Trunk’s page no longer publishes a per-seat Team price; no other rate had moved. SolveLang’s status: Merge Governance is live today for governed merges; the queue engine has been live on production repositories since December 18, 2026.
           </p>
         </section>
 
