@@ -320,9 +320,7 @@ export function LiveCenterRunners({ board }: { board: LiveCenterBoardView }) {
               <li key={`${job.name}-${index}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-2.5">
                 <span aria-hidden="true" className="text-muted">○</span>
                 <span className="min-w-0 break-words text-sm font-medium text-body">{job.name}</span>
-                <span className="inline-block rounded-full border border-line bg-panel px-2 py-0.5 text-[11px] text-body">
-                  Queued — waiting for a runner
-                </span>
+                <span className="text-xs text-muted">Queued — waiting for a runner</span>
                 <span className="text-xs text-muted">{job.workflowName}</span>
               </li>
             ))}

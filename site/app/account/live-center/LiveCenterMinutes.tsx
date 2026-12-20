@@ -211,7 +211,7 @@ export function LiveCenterMinutes({ minutes }: { minutes: LiveCenterMinutesView 
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h3 className="text-base font-semibold text-ink">{tenant.label}</h3>
                 <span className="text-xs text-muted">{tenant.tenantId}</span>
-                <span className="inline-block rounded-full border border-line bg-panel px-2 py-0.5 text-[11px] text-body">
+                <span className={`text-xs font-medium ${tenant.paused ? "text-warning" : "text-success"}`}>
                   {tenant.paused ? "Paused" : "Active"}
                 </span>
               </div>
