@@ -125,7 +125,7 @@ function MinutesSectionBlocks({
                 <span className="text-muted">{job.repo}</span>
                 <span className="text-muted">{job.machine}</span>
                 <span
-                  className="inline-block rounded-full border border-line bg-panel px-2 py-0.5 text-[11px] text-body"
+                  className="text-xs text-muted"
                   title={
                     job.lane === "spot"
                       ? "Ran on a spot machine — cheaper, and can be reclaimed by the provider."
