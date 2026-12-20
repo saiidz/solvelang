@@ -42,6 +42,7 @@ import {
   LcPager,
   PrRow,
   githubRepoUrl,
+  githubRunUrl,
 } from "@/app/account/live-center/LiveCenterPrRows";
 import { LiveCenterQueue } from "@/app/account/live-center/LiveCenterQueue";
 import { LiveCenterRuns, LiveCenterRunners } from "@/app/account/live-center/LiveCenterRuns";
@@ -498,7 +499,13 @@ function Overview({
                     {glyph.glyph}
                   </span>
                   <div className="min-w-0 flex-1">
-                    <p className="break-words font-medium text-body">{run.workflowName}</p>
+                    {run.runId !== null ? (
+                      <a href={githubRunUrl(board.repoLabel, run.runId)} target="_blank" rel="noreferrer" className="break-words font-medium text-body underline-offset-2 hover:underline">
+                        {run.workflowName}
+                      </a>
+                    ) : (
+                      <p className="break-words font-medium text-body">{run.workflowName}</p>
+                    )}
                     <p className="text-xs text-muted">
                       Commit {run.headSha ? run.headSha.slice(0, 7) : "—"} · {run.jobs.length} job
                       {run.jobs.length === 1 ? "" : "s"} · {run.status}
