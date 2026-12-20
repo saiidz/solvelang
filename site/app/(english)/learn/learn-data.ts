@@ -325,6 +325,122 @@ export const learnGuides: readonly LearnEntry[] = [
       { href: "/learn/set-up-merge-governance/", label: "Set up Merge Governance" },
     ],
   },
+  {
+    slug: "set-up-merge-governance",
+    question: "How do I set up SolveLang Merge Governance?",
+    title: "Set up Merge Governance",
+    summary:
+      "Sign in, connect GitHub through the app installation, press Enable on a repository — its pull requests enter your queue automatically. No YAML file, no label, no manual step after Enable. Then set the batch size and freeze windows, and choose how seats work.",
+    updated: UPDATED,
+    author: AUTHOR,
+    intro: [
+      "Merge Governance is set up from your SolveLang account, in the browser, in this order: connect GitHub, enable a repository, set the queue rules, choose the seat mode. The whole flow is clicks — there is no configuration file to write and nothing to add to your repository. The queue engine has been live since December 18, 2026.",
+      "Plans: Indie $19, Regular $20, Plus $50 per developer per month. Seats are explicit — a developer is covered by a purchased seat, and you choose whether seats are added by hand or automatically (step 5).",
+    ],
+    sections: [
+      {
+        heading: "The setup, step by step",
+        body: [],
+        steps: [
+          "Sign in to your SolveLang account and open Account → Merge Governance (`/account/merge-governance/`).",
+          "Choose Connect GitHub. That starts the GitHub App installation — pick the repositories the installation may access. Only repositories covered by an installation can be enabled; a repository that is not connected through an installation yet cannot be enabled.",
+          "Back on the Merge Governance page, press Enable on a repository. From that click its pull requests enter your queue automatically — no label to add, no manual step, nothing to paste into the repository.",
+          "Set the queue rules for the repository: the batch size (how many ready pull requests are tested as one combined tree) and pause — pause the queue now, or set freeze windows by day, time, and timezone for the hours merges should hold.",
+          "Choose the seat mode. Manual: you buy seats first, then invite each developer; a seat activates when they accept, and only against a purchased seat. Automatic: the first time a developer connected through your GitHub access uses Merge Governance, a seat is added and billed automatically.",
+          "Open a pull request against the governed branch and watch it appear in your queue on the same page, with its state — queued, merged, or dequeued with its reason.",
+        ],
+      },
+      {
+        heading: "What the queue judges by",
+        body: [
+          "Enable does not ask you to re-type your checks. Governance judges pull requests by the required checks already configured on the branch — the same checks your branch protection requires — and lands a batch only when the combined tree is fully green. Every merge and every block is written to the decision audit log with its reason.",
+          "Your code never leaves your infrastructure: the control plane works from webhooks, pull request metadata, and check results — never a checkout. The checks themselves run on your runners.",
+        ],
+      },
+      {
+        heading: "Optional: run the queue's CI on per-second minutes",
+        body: [
+          "Queue testing spends CI runs. If those runs execute on GitHub-hosted runners they are billed per rounded minute; on SolveLang runner minutes they are metered per second at $0.004/min. Routing is one line in the workflow file, and the same account holds both balances.",
+        ],
+        code: [
+          {
+            intro: "A job that runs on SolveLang's Standard pool:",
+            code: ["jobs:", "  test:", "    runs-on: [self-hosted, solvelang-runners-standard]"],
+            outro:
+              "Packs are 5,000 minutes for $20, 25,000 for $100, and 100,000 for $400, metered per second with a 10-second minimum per job. Connecting GitHub earns 300 free trial minutes once per GitHub account. The runner-minutes guide in the documentation covers pools, labels, and metering in full.",
+          },
+        ],
+      },
+      {
+        heading: "Coming from Mergify?",
+        body: [
+          "There is no `.mergify.yml` to port line by line — the concepts map onto console settings instead: batch size, required checks, pause and freeze windows. The migration guide maps each Mergify concept to its SolveLang equivalent, and states plainly which Mergify features have no equivalent in the customer console today.",
+        ],
+      },
+    ],
+    limits: [
+      "Onboarding is assisted today: if your organization needs something the console does not expose yet, write to hello@solve-lang.com and a human sets it up with you.",
+      "A repository must be covered by the GitHub App installation before it can be enabled — repository access is controlled in your GitHub installation settings, not in SolveLang.",
+      "Governance can only judge by required checks that exist: a branch with no required checks configured gives the queue nothing to hold a merge against.",
+    ],
+    links: [
+      { href: "/account/merge-governance/", label: "Your Merge Governance account page" },
+      { href: "/learn/merge-governance-troubleshooting/", label: "Troubleshooting — the errors and what they mean" },
+      { href: "/learn/migrate-from-mergify/", label: "Migrating from Mergify — the concept map" },
+      { href: "/docs/runner-minutes/", label: "Runner minutes — pools, labels, metering" },
+    ],
+  },
+  {
+    slug: "merge-governance-troubleshooting",
+    question: "Merge Governance is not working — what do the errors mean?",
+    title: "Merge Governance troubleshooting",
+    summary:
+      "The four messages the Merge Governance page can show you, what each one actually means, and the fix — including the December 20, 2026 enable failure, whose cause was on our side and is fixed. Every message quoted here is the page's own text.",
+    updated: UPDATED,
+    author: AUTHOR,
+    intro: [
+      "This page covers the setup failures we can evidence — the messages the shipped product itself shows, each with its cause and its fix. If your message is not here, email hello@solve-lang.com with the repository name and the time it happened; the decision audit log and the service logs let us answer with the record, not a guess.",
+    ],
+    sections: [
+      {
+        heading: "“This repository is not connected through an installation yet, so it cannot be enabled.”",
+        body: [
+          "What it means: the repository is not covered by your GitHub App installation's repository access, so there is no installation for governance to attach to. Enable is refused before anything is written.",
+          "The fix: in GitHub, open Settings → Applications → the SolveLang Merge Governor app → Repository access, and add the repository (or allow all repositories). Then reload the Merge Governance page and press Enable again. Repository access is yours to grant and revoke in GitHub at any time — SolveLang cannot widen it from its side.",
+        ],
+      },
+      {
+        heading: "“This repository could not be enabled just now.”",
+        body: [
+          "What it means today: a transient failure on our side — press Enable again after a moment.",
+          "What it meant on December 20, 2026, stated plainly because it is the most instructive failure we have: the first one-click enable ever pressed failed with exactly this message. The cause was a contract mismatch — the deployed service required a list of checks with every enable request, and the one-click flow by design sends none, because the gate is discovered from the branch's own required checks. The corrected service code had been merged on December 19, but the stack had not been redeployed since December 9; the redeploy shipped the same day, December 20, 2026, and enable has worked without a checks list since. If you ever see this message persistently, it is ours to fix, not your settings — tell us the repository and the time.",
+        ],
+      },
+      {
+        heading: "Enabled, but the queue is not there yet",
+        body: [
+          "Right after Enable, the page can show “Merge Governance is being switched on — your queue will appear here once it is live.” That is a real intermediate state, not an error: the enable is recorded and the queue is being stood up. Give it a few minutes and reload.",
+          "If instead the page shows “Your queue could not be loaded just now. Nothing is wrong with your connection settings.” — believe it: that message means the read failed on our side. Reload; if it persists, email us with the time it happened.",
+        ],
+      },
+      {
+        heading: "“That developer already has an active seat.”",
+        body: [
+          "What it means: the developer you tried to invite already holds an active seat on your account, so the invite was refused rather than double-billing a seat. Nothing is broken and nothing was charged. In automatic seat mode this cannot happen at all — a seat is added once, the first time a developer uses Merge Governance through your GitHub access.",
+        ],
+      },
+    ],
+    limits: [
+      "This page lists the failures the product itself reports. A pull request that never enters the queue for a content reason — a merge conflict with the base branch, or failed required checks — is not an error state: it appears in the queue record as dequeued, with its reason.",
+      "Error text is quoted from the product as shipped on December 20, 2026; if a later release rewords a message, this page is updated with it.",
+    ],
+    links: [
+      { href: "/learn/set-up-merge-governance/", label: "Set up Merge Governance" },
+      { href: "/solutions/", label: "Solutions library — problems and their fixes" },
+      { href: "/support/", label: "Support" },
+      { href: "/learn/what-is-a-merge-queue/", label: "What is a merge queue?" },
+    ],
+  },
 ];
 
 export function learnBySlug(slug: string): LearnEntry {
