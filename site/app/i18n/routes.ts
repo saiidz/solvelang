@@ -87,6 +87,8 @@ export const publicRoutes = [
   { segment: "learn/reduce-github-actions-costs", classification: "english-only-technical", sitemap: true },
   { segment: "learn/should-you-self-host-github-actions-runners", classification: "english-only-technical", sitemap: true },
   { segment: "learn/github-merge-queue-vs-mergify-vs-solvelang", classification: "english-only-technical", sitemap: true },
+  { segment: "learn/set-up-merge-governance", classification: "english-only-technical", sitemap: true },
+  { segment: "learn/merge-governance-troubleshooting", classification: "english-only-technical", sitemap: true },
   { segment: "demo/support-triage", classification: "english-only-technical", sitemap: true },
   { segment: "checkout", classification: "checkout-sensitive", sitemap: false },
   { segment: "success", classification: "noindex-utility", sitemap: false },
