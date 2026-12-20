@@ -4,6 +4,8 @@
 
 ![SolveLang running in the browser: a two-file workspace executes locally and prints its deterministic output](docs/demo/solvelang-run.gif)
 
+**SolveLang: per-second GitHub Actions runner minutes (5,000/$20) + merge queue/governance that runs on your own runners**
+
 > **A readable, explainable workflow language and local-first analysis toolkit for AI-assisted business and coding workflows.**
 
 Start the SolveLang MCP server — Solve Context tools for your AI coding agent — straight from npm, no install:
