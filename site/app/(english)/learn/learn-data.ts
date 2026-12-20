@@ -441,6 +441,71 @@ export const learnGuides: readonly LearnEntry[] = [
       { href: "/learn/what-is-a-merge-queue/", label: "What is a merge queue?" },
     ],
   },
+  {
+    slug: "migrate-from-mergify",
+    question: "How do I migrate from Mergify to SolveLang Merge Governance?",
+    title: "Migrating from Mergify to SolveLang Merge Governance",
+    summary:
+      "Connect GitHub, enable the repository, set the batch size and freeze windows, and deactivate Mergify's queue for that repository in the same sitting — exactly one queue may govern a branch. Your branch protection and required checks stay exactly as they are. This page maps each Mergify concept to its SolveLang equivalent, and lists what has no equivalent today.",
+    updated: UPDATED,
+    author: AUTHOR,
+    intro: [
+      "The migration is a console sitting, not a project: there is no SolveLang config file to write, because governance settings live on the repository's queue page in your account. What you are really moving is concepts — Mergify expresses them in `.mergify.yml`; SolveLang expresses the ones it supports as settings, and judges merges by the required checks your branch protection already defines.",
+      "Read the “no equivalent today” list before you start. If your Mergify setup leans on priorities, two-step CI, or arbitrary condition expressions, those do not exist in SolveLang's customer console yet, and this page will not pretend a mapping exists.",
+    ],
+    sections: [
+      {
+        heading: "The concept map",
+        body: [],
+        table: {
+          caption: "Mergify concepts → SolveLang Merge Governance equivalents",
+          columns: ["Mergify concept", "SolveLang equivalent", "Notes"],
+          rows: [
+            ["A queue rule for a repository", "The repository's queue, enabled from Account → Merge Governance", "One queue per repository in the console today; enabling is one click after connecting GitHub"],
+            ["`queue_conditions` / `merge_conditions` on checks (e.g. `check-success = ci`)", "The branch's required checks, as configured in branch protection", "Enable sends no checks list: the gate is discovered from the branch's own required checks. Keep your branch protection exactly as it is"],
+            ["`batch_size` in a queue rule", "The Batch size setting on the queue page", "How many ready pull requests are tested as one combined tree"],
+            ["Queue freeze — scheduled or manual", "Pause, and Freeze windows (days, start/end time, timezone)", "Set on the queue page; resume clears the freeze"],
+            ["Removing a repository from Mergify's config", "Deactivate Mergify's queue for the repository in the same sitting as you enable SolveLang", "Exactly one queue may govern a branch at a time — never run both"],
+            ["`.mergify.yml` itself", "Nothing to port — delete it once Mergify no longer governs any repository in the repo", "SolveLang keeps no configuration in your repository"],
+          ],
+          note: "Mergify's configuration concepts are described from Mergify's public documentation and pricing page, read December 20, 2026. SolveLang's settings are the ones the shipped account page exposes.",
+        },
+      },
+      {
+        heading: "What has no equivalent today — stated plainly",
+        body: [],
+        steps: [
+          "Priority rules (by label, author, or any condition): the console has no priority lanes today; the queue is first-come, judged in order.",
+          "Arbitrary condition expressions over labels, authors, file paths, or titles: governance judges by required checks and the settings above, not by an expression language.",
+          "Two-step CI (a reduced check set to enter the queue, the full set to merge): not offered; the combined tree runs the required checks once.",
+          "Mergify's Test Engine (flaky-test metrics and quarantine): SolveLang has no equivalent in the Merge Governance console today.",
+          "Mergify's pull-request automation rules (auto-approve, auto-assign, comment actions): those are not queue governance; GitHub's own branch protection and CODEOWNERS keep doing that job unchanged.",
+        ],
+      },
+      {
+        heading: "The sitting, step by step",
+        body: [],
+        steps: [
+          "Note your Mergify batch size and any freeze schedules — those are the settings you will re-enter.",
+          "In SolveLang: sign in, open Account → Merge Governance, Connect GitHub, and make sure the repository is covered by the installation's repository access.",
+          "Press Enable on the repository, then set the batch size and freeze windows to match what you noted.",
+          "In the same sitting, deactivate Mergify's queue for that repository, so exactly one queue governs the branch.",
+          "Open a small pull request and watch it queue, get judged on the combined tree, and land — with its reason in the decision audit log. Then remove `.mergify.yml` when no repository in the repo is governed by Mergify anymore.",
+        ],
+      },
+    ],
+    limits: [
+      "This guide maps the concepts the customer console exposes as shipped on December 20, 2026. Anything under assisted onboarding is arranged with a human — write to hello@solve-lang.com.",
+      "Seats differ in shape: Mergify bills active contributors automatically; SolveLang seats are explicit — manual (buy seats, then invite; a seat activates on acceptance) or automatic (a seat is added and billed on first use through your GitHub access). Choose the mode during setup.",
+      "Prices, for the same sitting: Mergify Max is $21/seat/mo (free up to 5 users; mergify.com/pricing, read December 20, 2026); SolveLang is Indie $19, Regular $20, Plus $50 per developer/mo.",
+    ],
+    links: [
+      { href: "/learn/set-up-merge-governance/", label: "Set up Merge Governance" },
+      { href: "/vs/mergify/", label: "SolveLang vs Mergify, side by side" },
+      { href: "/merge-queue-alternatives/", label: "Merge queue alternatives — the full comparison" },
+      { href: "/learn/merge-governance-troubleshooting/", label: "Troubleshooting" },
+    ],
+  },
 ];
 
 export function learnBySlug(slug: string): LearnEntry {

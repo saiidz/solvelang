@@ -90,6 +90,7 @@ export const publicRoutes = [
   { segment: "learn/github-merge-queue-vs-mergify-vs-solvelang", classification: "english-only-technical", sitemap: true },
   { segment: "learn/set-up-merge-governance", classification: "english-only-technical", sitemap: true },
   { segment: "learn/merge-governance-troubleshooting", classification: "english-only-technical", sitemap: true },
+  { segment: "learn/migrate-from-mergify", classification: "english-only-technical", sitemap: true },
   { segment: "demo/support-triage", classification: "english-only-technical", sitemap: true },
   { segment: "checkout", classification: "checkout-sensitive", sitemap: false },
   { segment: "success", classification: "noindex-utility", sitemap: false },
