@@ -1,4 +1,5 @@
 import type { Metadata } from "next";
+import Link from "next/link";
 import { CiBillCheckApp } from "../../ci-bill-check/CiBillCheckApp";
 
 export const metadata: Metadata = {
@@ -35,6 +36,7 @@ export default function CiBillCheckPage() {
             </tbody>
           </table>
           <p className="mt-3 text-sm leading-6 text-muted">GitHub’s published per-minute rates for standard GitHub-hosted runners — GitHub’s pricing reference, January 2026 rate card; read November 28, 2026.</p>
+          <p className="mt-3 text-sm leading-6 text-muted">The rate is only half the meter: larger-runner pricing, the plan allowances, and where the rounding bites are laid out in <Link href="/blog/github-actions-cost-per-minute/" className="font-semibold text-accent underline">How much does GitHub Actions cost per minute?</Link></p>
         </div>
       </section>
       <CiBillCheckApp />
