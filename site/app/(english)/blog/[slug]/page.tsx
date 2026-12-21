@@ -100,6 +100,13 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             </p>
           </section>
         ) : null}
+        {post.related ? (
+          <p className="mt-10">
+            <Link href={post.related.href} className="font-semibold text-accent underline">
+              {post.related.label}
+            </Link>
+          </p>
+        ) : null}
         <aside className="mt-12 max-w-3xl rounded-3xl border border-line bg-panel p-6 sm:p-8">
           <p className="text-sm font-semibold uppercase tracking-[0.24em] text-accent">{post.cta.eyebrow}</p>
           <h2 className="mt-3 text-2xl font-semibold tracking-tight">{post.cta.heading}</h2>

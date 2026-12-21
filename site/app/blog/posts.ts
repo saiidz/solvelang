@@ -35,6 +35,9 @@ export type BlogPost = {
   // (measurement-first: the figures are the published shelf, never a
   // savings promise — see the flaky-test post).
   ladder?: BlogLadder;
+  // Optional single related-reading link rendered between the ladder
+  // and the CTA (internal linking between posts).
+  related?: { label: string; href: string };
   faq: BlogFaq[];
   cta: BlogCta;
   sources: { label: string; url: string }[];
@@ -99,13 +102,13 @@ export const blogPosts: BlogPost[] = [
   },
   {
     slug: "what-is-a-flaky-test",
-    title: "What is a flaky test?",
+    title: "What is a flaky test — and what it costs you",
     question: "What is a flaky test, and how do I tell if a failure is flaky?",
     description:
       "A flaky test is one that passes and fails on the same code with no change in between. The definition that matters, how to spot one in GitHub Actions, and why the flip rate is the number to watch.",
     category: "Testing",
     datePublished: "2026-12-04",
-    dateModified: "2026-12-18",
+    dateModified: "2026-12-21",
     intro: [
       "A flaky test is a test that produces different results on the same code: it fails, you re-run it with no change, and it passes. That is the whole definition, and it is stricter than it sounds — a test that fails because the code is broken is not flaky, and a test that fails because the environment changed is telling you something different. The flaky one fails because of something inside the test's own timing, ordering, or shared state.",
     ],
@@ -423,7 +426,7 @@ export const blogPosts: BlogPost[] = [
       "No — SolveLang bills per second with a 10-second minimum per run, so a 47-second job costs 47 seconds, not a rounded-up minute. The prepaid packs, the 2× on-demand rate, and the auto-reload cap, answered straight.",
     category: "Costs",
     datePublished: "2026-12-20",
-    dateModified: "2026-12-20",
+    dateModified: "2026-12-21",
     intro: [
       "Short answer: no. SolveLang bills per second, with a 10-second minimum per run. A 47-second job costs 47 seconds — not a rounded-up minute. Hosted CI typically bills whole minutes, so a month of short jobs is where the difference compounds: each 40-second run billed as a full minute elsewhere is billed as its real seconds here.",
     ],
@@ -443,7 +446,11 @@ export const blogPosts: BlogPost[] = [
       linkLabel: "Run the free CI Bill Check",
       href: "/ci-bill-check/",
     },
-    faq: [
+    related: {
+    label: "What is a flaky test — and what it costs you",
+    href: "/blog/what-is-a-flaky-test/",
+  },
+  faq: [
       {
         question: "Does SolveLang round up to the full minute?",
         answer:
@@ -477,7 +484,7 @@ export const blogPosts: BlogPost[] = [
       "Hosted CI bills in whole minutes and bills every retry, cache miss, and queued rerun the same way. The honest test for any CI bill — ours included — is one formula, and a break-even that lands between roughly 14,700 and 157,000 minutes a month.",
     category: "Costs",
     datePublished: "2026-12-20",
-    dateModified: "2026-12-20",
+    dateModified: "2026-12-21",
     intro: [
       "Short answer: because hosted CI bills in whole minutes and bills every retry, cache miss and queued rerun the same way. The honest way to judge any CI bill — ours included — is one formula: your real consumed seconds, at a published per-second rate, against the same work billed in rounded minutes.",
     ],
@@ -503,7 +510,11 @@ export const blogPosts: BlogPost[] = [
       linkLabel: "Run the free CI Bill Check",
       href: "/ci-bill-check/",
     },
-    faq: [
+    related: {
+    label: "What is a flaky test — and what it costs you",
+    href: "/blog/what-is-a-flaky-test/",
+  },
+  faq: [
       {
         question: "At what volume do per-second minutes beat hosted CI?",
         answer:
