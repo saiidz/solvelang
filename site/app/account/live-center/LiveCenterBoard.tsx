@@ -1,7 +1,9 @@
 "use client";
 
-// The Live Center board: the approved sidebar console (owner order
-// Dec 22, 2026) — QUEUE: Queue dashboard, Statistics, Queue
+// The Live Center board: the approved console (owner order Dec 22,
+// 2026) — ONE sidebar only (the account rail, untouched); the
+// console navigation is a TOP MENU directly below the activated
+// repository bar. QUEUE: Queue dashboard, Statistics, Queue
 // settings (1-click), Priorities & scopes; GOVERNANCE: Protections
 // & freezes, Activity log, Conflict resolution; ACCOUNT: Pull
 // requests, Checks, Runners, Inbox, Seats & billing, Minutes. Merge
@@ -107,7 +109,7 @@ const REFRESH_MS = 60_000;
 type Phase = "loading" | "ready" | "signed-out" | "error";
 type TabId = LiveCenterTabId;
 
-const SIDEBAR: { section: string; tabs: { id: TabId; label: string }[] }[] = [
+const TOP_MENU: { section: string; tabs: { id: TabId; label: string }[] }[] = [
   {
     section: "Queue",
     tabs: [
@@ -137,7 +139,7 @@ const SIDEBAR: { section: string; tabs: { id: TabId; label: string }[] }[] = [
     ],
   },
 ];
-const TABS = SIDEBAR.flatMap((group) => group.tabs);
+const TABS = TOP_MENU.flatMap((group) => group.tabs);
 
 const PR_FILTERS: { id: LiveCenterBoardFilter; label: string }[] = [
   { id: "all", label: "All" },
@@ -701,7 +703,6 @@ export function LiveCenterBoard() {
   const [minutes, setMinutes] = useState<LiveCenterMinutesView | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<TabId>("overview");
-  const [menuOpen, setMenuOpen] = useState(false);
   const [prFilter, setPrFilter] = useState<LiveCenterBoardFilter>("all");
   const [paused, setPaused] = useState(false);
   const [frozen, setFrozen] = useState(false);
@@ -734,7 +735,7 @@ export function LiveCenterBoard() {
     frozenRef.current = frozen;
   }, [paused, frozen]);
 
-  // The sidebar's "Runner minutes" entry deep-links here as
+  // The account rail's "Runner minutes" entry deep-links here as
   // /account/live-center/#minutes: resolve the active tab from the
   // URL hash on mount and whenever the hash changes (a hash-only
   // navigation while already on this page fires hashchange, not a
@@ -1189,7 +1190,6 @@ export function LiveCenterBoard() {
     setActionError({ message: "Batch size must be a whole number between 1 and 50.", details: [] });
   const goTab = (id: TabId) => {
     setTab(id);
-    setMenuOpen(false);
   };
 
   return (
@@ -1336,29 +1336,22 @@ export function LiveCenterBoard() {
           onEnable={(repository) => void enableRepository(repository)}
         />
 
-        <div className="mt-5 grid grid-cols-1 items-start gap-4 lg:grid-cols-[248px_minmax(0,1fr)]">
-          <div className="min-w-0">
-            <button
-              type="button"
-              aria-expanded={menuOpen}
-              aria-controls="live-center-sidebar"
-              onClick={() => setMenuOpen((value) => !value)}
-              className={`${LC_BTN} w-full lg:hidden`}
-            >
-              {menuOpen ? "Hide menu" : `Menu — ${activeTabLabel}`}
-            </button>
+        <div className="mt-5 min-w-0">
             <nav
-              id="live-center-sidebar"
+              id="live-center-top-menu"
               aria-label="Live Center views"
-              className={`${menuOpen ? "mt-3 block" : "hidden"} rounded-3xl p-3 text-white lg:mt-0 lg:block`}
+              className="max-w-full rounded-3xl p-3 text-white"
               style={LC_NAVY_STYLE}
             >
-              {SIDEBAR.map((group) => (
-                <div key={group.section} className="mb-3 last:mb-0">
-                  <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
+              {TOP_MENU.map((group) => (
+                <div
+                  key={group.section}
+                  className="mb-2 flex flex-wrap items-center gap-x-1.5 gap-y-1 last:mb-0"
+                >
+                  <p className="w-full px-2 pt-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/60 sm:w-24 sm:shrink-0 sm:pt-0">
                     {group.section}
                   </p>
-                  <ul className="space-y-1">
+                  <ul className="flex min-w-0 flex-1 flex-wrap gap-1">
                     {group.tabs.map((entry) => {
                       const counter = tabCounter(entry.id);
                       const active = tab === entry.id || (entry.id === "overview" && tab === "queue");
@@ -1368,15 +1361,19 @@ export function LiveCenterBoard() {
                             type="button"
                             onClick={() => goTab(entry.id)}
                             aria-current={active ? "page" : undefined}
-                            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition ${
+                            className={`flex min-h-11 max-w-full items-center gap-2 rounded-xl px-3 py-2 text-left text-sm transition ${
                               active
-                                ? "bg-white/15 font-semibold text-white"
+                                ? "bg-white font-semibold text-[#071B36] shadow-sm"
                                 : "text-white/80 hover:bg-white/10 hover:text-white"
                             }`}
                           >
                             <span className="min-w-0 break-words">{entry.label}</span>
                             {counter !== null ? (
-                              <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 font-mono text-xs text-white">
+                              <span
+                                className={`shrink-0 rounded-full px-2 py-0.5 font-mono text-xs ${
+                                  active ? "bg-[#071B36]/10 text-[#071B36]" : "bg-white/15 text-white"
+                                }`}
+                              >
                                 {counter}
                               </span>
                             ) : null}
@@ -1388,9 +1385,8 @@ export function LiveCenterBoard() {
                 </div>
               ))}
             </nav>
-          </div>
 
-          <div className="min-w-0">
+          <div className="mt-4 min-w-0">
             {tab === "seats" ? (
               <SeatsPanel
                 seats={seats}

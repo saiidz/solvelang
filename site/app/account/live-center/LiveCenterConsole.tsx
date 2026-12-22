@@ -1,7 +1,7 @@
 "use client";
 
-// Approved sidebar console panes (owner order Dec 22, 2026; Dec 16
-// preview checklist): Queue dashboard, Queue settings (1-click),
+// Approved console panes under the top menu (owner order Dec 22,
+// 2026; Dec 16 preview checklist): Queue dashboard, Queue settings (1-click),
 // Priorities & scopes, Protections & freezes, Activity log, and
 // Conflict resolution. Real data only: every number reads the tenant
 // board / decisions payloads, and every control the backend does not
