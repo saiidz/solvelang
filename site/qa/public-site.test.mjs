@@ -1351,11 +1351,13 @@ test("S5c bindings shape maps to the connected view and failures map to not conn
   const view = normalizeGitHubBindings({
     connected: true,
     installations: [{ accountLogin: "octo", state: "active" }],
-    repositories: [{ fullName: "octo/repo", installationId: 42 }],
+    repositories: [{ fullName: "octo/repo", installationId: 42, governanceEnabled: true, paused: false }],
   });
   assert.equal(view.connected, true);
   assert.deepEqual(view.accounts, [{ login: "octo", state: "active" }]);
-  assert.deepEqual(view.repositories, [{ fullName: "octo/repo", installationId: 42 }]);
+  assert.deepEqual(view.repositories, [
+    { fullName: "octo/repo", installationId: 42, governanceEnabled: true, paused: false },
+  ]);
   assert.equal(normalizeGitHubBindings(null).connected, false);
   assert.equal(normalizeGitHubBindings({}).connected, false);
   assert.equal(normalizeGitHubBindings({ connected: false }).connected, false);

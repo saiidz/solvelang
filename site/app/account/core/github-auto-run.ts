@@ -8,7 +8,8 @@
 //   GET /customer/github/bindings (api-access, session cookie)
 //     -> { connected: boolean,
 //          installations: [{ accountLogin, state }],
-//          repositories: [{ fullName, installationId }] }
+//          repositories: [{ fullName, installationId,
+//                           governanceEnabled, paused }] }
 //     A 503 or any error means the bindings service is not there yet;
 //     the page treats that exactly like "not connected" (the caller
 //     normalizes null in that case) and never shows an error dump.
@@ -33,6 +34,8 @@ export type GitHubBindingsAccount = {
 export type GitHubBindingsRepository = {
   fullName: string;
   installationId: number | null;
+  governanceEnabled: boolean;
+  paused: boolean;
 };
 
 export type GitHubBindingsView = {
@@ -107,7 +110,12 @@ export function normalizeGitHubBindings(raw: unknown): GitHubBindingsView {
   const repositories = asArray(root.repositories)
     .map((item) => {
       const entry = asRecord(item);
-      return { fullName: asText(entry.fullName), installationId: asNumber(entry.installationId) };
+      return {
+        fullName: asText(entry.fullName),
+        installationId: asNumber(entry.installationId),
+        governanceEnabled: entry.governanceEnabled === true,
+        paused: entry.paused === true,
+      };
     })
     .filter((repository) => repository.fullName !== "");
   return { connected: true, accounts, repositories };

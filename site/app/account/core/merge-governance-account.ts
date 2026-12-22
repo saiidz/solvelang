@@ -24,7 +24,7 @@
 //        { accountId } — the PURCHASER's account id; the invitee
 //        identity is derived server-side from the session email
 
-import type { GitHubBindingsRepository } from "./github-auto-run";
+import type { GitHubBindingsRepository, GitHubBindingsView } from "./github-auto-run";
 import type { LiveCenterBoardView, LiveCenterFreezeWindow } from "./live-center";
 import { describeFreezeWindow } from "./live-center";
 
@@ -227,19 +227,36 @@ export function selectedRepo(fullName: string): MgovSelectedRepo | null {
   return split ? { owner: split.owner, repo: split.repo, fullName } : null;
 }
 
-// The repository the Live Center opens on: the first connected
-// repository with a governable name, or null when none is connected
-// yet (the screen then shows the Connect GitHub state). Bindings
-// carry no governance flag, so no repository is claimed governed
-// here — the board read itself is the proof.
+// The repository the Live Center opens on: the first already-enabled
+// repository with a governable name, falling back to the first
+// connected repository when none is enabled yet. Null means nothing
+// is connected (the screen then shows the Connect GitHub state).
 export function initialRepository(
-  repositories: readonly { fullName: string }[],
+  repositories: readonly { fullName: string; governanceEnabled?: boolean }[],
 ): MgovSelectedRepo | null {
+  for (const repository of repositories) {
+    if (!repository.governanceEnabled) continue;
+    const target = selectedRepo(repository.fullName);
+    if (target) return target;
+  }
   for (const repository of repositories) {
     const target = selectedRepo(repository.fullName);
     if (target) return target;
   }
   return null;
+}
+
+// The repository selector is a slim bar once governance is running:
+// it starts expanded only for first-run discovery — nothing selected
+// yet, or no repository enabled yet, so Connect/Enable is visible
+// without hunting. The customer's own Show/Hide choice overrides
+// this default in the panel.
+export function repositoryPanelStartsExpanded(
+  bindings: GitHubBindingsView | null,
+  selected: MgovSelectedRepo | null,
+): boolean {
+  if (!bindings || !selected) return true;
+  return !bindings.repositories.some((repository) => repository.governanceEnabled);
 }
 
 export function mgovBoardPath(repo: MgovSelectedRepo): string {
