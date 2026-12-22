@@ -94,6 +94,7 @@ export const publicRoutes = [
   { segment: "learn/migrate-from-mergify", classification: "english-only-technical", sitemap: true },
   { segment: "learn/how-much-of-a-github-actions-bill-is-round-up", classification: "english-only-technical", sitemap: true },
   { segment: "learn/how-to-review-ai-generated-code", classification: "english-only-technical", sitemap: true },
+  { segment: "learn/solvelang-mcp-server", classification: "english-only-technical", sitemap: true },
   { segment: "demo/support-triage", classification: "english-only-technical", sitemap: true },
   { segment: "checkout", classification: "checkout-sensitive", sitemap: false },
   { segment: "success", classification: "noindex-utility", sitemap: false },
