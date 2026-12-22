@@ -100,12 +100,19 @@ export default async function BlogPostPage({ params }: { params: Promise<{ slug:
             </p>
           </section>
         ) : null}
-        {post.related ? (
-          <p className="mt-10">
-            <Link href={post.related.href} className="font-semibold text-accent underline">
-              {post.related.label}
-            </Link>
-          </p>
+        {post.related?.length ? (
+          <div className="mt-10">
+            <p className="text-sm font-semibold uppercase tracking-[0.24em] text-accent">Related reading</p>
+            <ul className="mt-3 space-y-2">
+              {post.related.map((link) => (
+                <li key={link.href}>
+                  <Link href={link.href} className="font-semibold text-accent underline">
+                    {link.label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
         ) : null}
         <aside className="mt-12 max-w-3xl rounded-3xl border border-line bg-panel p-6 sm:p-8">
           <p className="text-sm font-semibold uppercase tracking-[0.24em] text-accent">{post.cta.eyebrow}</p>
