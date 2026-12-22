@@ -269,3 +269,40 @@ test("normalizeDecisions keeps typed rows and drops junk", () => {
   assert.deepEqual(normalizeDecisions(null), []);
   assert.deepEqual(normalizeDecisions({ decisions: "nope" }), []);
 });
+
+test("Overview is the approved console: dashboard, statistics graphics, one-click controls", () => {
+  const board = readFileSync("app/account/live-center/LiveCenterBoard.tsx", "utf8");
+  const stats = readFileSync("app/account/live-center/LiveCenterStats.tsx", "utf8");
+  const panels = readFileSync("app/account/live-center/LiveCenterGovernance.tsx", "utf8");
+  for (const label of [
+    "Merge Governance console",
+    "Queue dashboard",
+    "queued pull request",
+    "Head of queue:",
+    "Batch forming:",
+    "<OverviewStatistics board={board} />",
+    'variant="overview"',
+  ]) {
+    assert.ok(board.includes(label), `Overview carries ${label}`);
+  }
+  assert.ok(
+    board.indexOf("Merge Governance console") < board.indexOf("need attention"),
+    "the dashboard is visible before the attention list",
+  );
+  for (const label of [
+    "OverviewStatistics",
+    "Entered vs merged",
+    '"Entered"',
+    '"Merged"',
+    '"Removed"',
+    '"Merge rate"',
+    '"Median queue time"',
+    "No recorded days yet — entered 0 · merged 0",
+  ]) {
+    assert.ok(stats.includes(label), `Overview statistics carry ${label}`);
+  }
+  assert.ok(board.includes('label: "Statistics"'), "the full Statistics tab remains");
+  assert.ok(board.includes("<LiveCenterStats board={board} />"), "the Statistics tab keeps day-by-day detail");
+  assert.ok(panels.includes("One-click queue controls"), "Overview controls are prominent");
+  assert.ok(panels.includes('variant === "overview"'), "Overview reuses the queue controls");
+});

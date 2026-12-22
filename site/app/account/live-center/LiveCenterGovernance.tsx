@@ -223,12 +223,14 @@ export function QueueControls({
   busy,
   onWriteRules,
   onInvalidBatch,
+  variant = "full",
 }: {
   board: LiveCenterBoardView;
   decisions: MgovDecisionRow[];
   busy: boolean;
   onWriteRules: (rules: Record<string, unknown>) => void;
   onInvalidBatch: () => void;
+  variant?: "full" | "overview";
 }) {
   const state = governanceState(board);
   // Seeded from the reported rules; the parent remounts this panel
@@ -247,74 +249,94 @@ export function QueueControls({
     onWriteRules(rules);
   }
 
+  const statePanel = (
+    <div className={LC_PANEL}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-body">
+          {state.kind === "paused" ? (
+            <>
+              Merges are <strong className="text-ink">paused</strong> — nothing merges until
+              SolveLang resumes them.
+            </>
+          ) : state.kind === "frozen" ? (
+            <>
+              Merges are <strong className="text-ink">frozen</strong> until{" "}
+              {formatFreezeInstant(state.frozenUntil)} — no batches are planned while the
+              freeze is in force.
+            </>
+          ) : (
+            <>
+              Merges are <strong className="text-ink">active</strong> — ready pull requests
+              merge in batches of {board.rules?.batchSize ?? "—"}.
+            </>
+          )}
+        </p>
+        {state.kind === "active" ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onWriteRules(pauseRules(browserTimeZone()))}
+            className={PRIMARY_BTN}
+          >
+            Pause merges
+          </button>
+        ) : state.kind === "frozen" ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onWriteRules(resumeRules())}
+            className={PRIMARY_BTN}
+          >
+            Resume merges
+          </button>
+        ) : null}
+      </div>
+      <p className="mt-2 text-sm text-muted">
+        Pause merges stops the queue itself. The Pause and Freeze buttons in the header only
+        stop this page from refreshing — they never touch the queue.
+      </p>
+    </div>
+  );
+
+  const batchPanel = (
+    <div className={LC_PANEL}>
+      <h3 className="font-semibold text-ink">Batch size</h3>
+      <p className="mt-1 text-sm text-muted">
+        How many pull requests may merge in one batch.
+      </p>
+      <div className="mt-3 flex items-center gap-2">
+        <input
+          aria-label="Batch size"
+          inputMode="numeric"
+          value={batchRaw}
+          onChange={(event) => setBatchRaw(event.target.value)}
+          className={`${INPUT} w-24`}
+        />
+        <button type="button" disabled={busy} onClick={saveBatchSize} className={PRIMARY_BTN}>
+          Save
+        </button>
+      </div>
+    </div>
+  );
+
+  if (variant === "overview") {
+    return (
+      <div aria-label="One-click queue controls" className="space-y-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-accent">
+          One-click queue controls
+        </h3>
+        {statePanel}
+        {batchPanel}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <div className={LC_PANEL}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-body">
-            {state.kind === "paused" ? (
-              <>
-                Merges are <strong className="text-ink">paused</strong> — nothing merges until
-                SolveLang resumes them.
-              </>
-            ) : state.kind === "frozen" ? (
-              <>
-                Merges are <strong className="text-ink">frozen</strong> until{" "}
-                {formatFreezeInstant(state.frozenUntil)} — no batches are planned while the
-                freeze is in force.
-              </>
-            ) : (
-              <>
-                Merges are <strong className="text-ink">active</strong> — ready pull requests
-                merge in batches of {board.rules?.batchSize ?? "—"}.
-              </>
-            )}
-          </p>
-          {state.kind === "active" ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onWriteRules(pauseRules(browserTimeZone()))}
-              className={LC_BTN}
-            >
-              Pause merges
-            </button>
-          ) : state.kind === "frozen" ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onWriteRules(resumeRules())}
-              className={PRIMARY_BTN}
-            >
-              Resume merges
-            </button>
-          ) : null}
-        </div>
-        <p className="mt-2 text-sm text-muted">
-          Pause merges stops the queue itself. The Pause and Freeze buttons in the header only
-          stop this page from refreshing — they never touch the queue.
-        </p>
-      </div>
+      {statePanel}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className={LC_PANEL}>
-          <h3 className="font-semibold text-ink">Batch size</h3>
-          <p className="mt-1 text-sm text-muted">
-            How many pull requests may merge in one batch.
-          </p>
-          <div className="mt-3 flex items-center gap-2">
-            <input
-              aria-label="Batch size"
-              inputMode="numeric"
-              value={batchRaw}
-              onChange={(event) => setBatchRaw(event.target.value)}
-              className={`${INPUT} w-24`}
-            />
-            <button type="button" disabled={busy} onClick={saveBatchSize} className={PRIMARY_BTN}>
-              Save
-            </button>
-          </div>
-        </div>
+        {batchPanel}
         <div className={LC_PANEL}>
           <h3 className="font-semibold text-ink">Gate checks</h3>
           {board.rules?.requiredChecks && board.rules.requiredChecks.length > 0 ? (
