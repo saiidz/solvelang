@@ -342,9 +342,9 @@ export const learnGuides: readonly LearnEntry[] = [
         heading: "The setup, step by step",
         body: [],
         steps: [
-          "Sign in to your SolveLang account and open Account → Merge Governance (`/account/merge-governance/`).",
+          "Sign in to your SolveLang account and open the Live Center (`/account/live-center/`) — Merge Governance lives there, with your queue, statistics, configuration, and seats.",
           "Choose Connect GitHub. That starts the GitHub App installation — pick the repositories the installation may access. Only repositories covered by an installation can be enabled; a repository that is not connected through an installation yet cannot be enabled.",
-          "Back on the Merge Governance page, press Enable on a repository. From that click its pull requests enter your queue automatically — no label to add, no manual step, nothing to paste into the repository.",
+          "Back in the Live Center, press Enable on a repository. From that click its pull requests enter your queue automatically — no label to add, no manual step, nothing to paste into the repository.",
           "Set the queue rules for the repository: the batch size (how many ready pull requests are tested as one combined tree) and pause — pause the queue now, or set freeze windows by day, time, and timezone for the hours merges should hold.",
           "Choose the seat mode. Manual: you buy seats first, then invite each developer; a seat activates when they accept, and only against a purchased seat. Automatic: the first time a developer connected through your GitHub access uses Merge Governance, a seat is added and billed automatically.",
           "Open a pull request against the governed branch and watch it appear in your queue on the same page, with its state — queued, merged, or dequeued with its reason.",
@@ -379,12 +379,12 @@ export const learnGuides: readonly LearnEntry[] = [
       },
     ],
     limits: [
-      "Onboarding is assisted today: if your organization needs something the console does not expose yet, write to hello@solve-lang.com and a human sets it up with you.",
+      "Setup is self-serve in the Live Center; if your organization needs something the console does not expose yet, write to hello@solve-lang.com and a human sets it up with you.",
       "A repository must be covered by the GitHub App installation before it can be enabled — repository access is controlled in your GitHub installation settings, not in SolveLang.",
       "Governance can only judge by required checks that exist: a branch with no required checks configured gives the queue nothing to hold a merge against.",
     ],
     links: [
-      { href: "/account/merge-governance/", label: "Your Merge Governance account page" },
+      { href: "/account/live-center/", label: "Your Live Center — queue, statistics, configuration, seats" },
       { href: "/learn/merge-governance-troubleshooting/", label: "Troubleshooting — the errors and what they mean" },
       { href: "/learn/migrate-from-mergify/", label: "Migrating from Mergify — the concept map" },
       { href: "/docs/runner-minutes/", label: "Runner minutes — pools, labels, metering" },
@@ -395,7 +395,7 @@ export const learnGuides: readonly LearnEntry[] = [
     question: "Merge Governance is not working — what do the errors mean?",
     title: "Merge Governance troubleshooting",
     summary:
-      "The four messages the Merge Governance page can show you, what each one actually means, and the fix — including the December 20, 2026 enable failure, whose cause is on our side. Every message quoted here is the page's own text.",
+      "The four messages the Live Center can show you, what each one actually means, and the fix — including the December 20, 2026 enable failure, whose cause is on our side. Every message quoted here is the page's own text.",
     updated: UPDATED,
     author: AUTHOR,
     intro: [
@@ -406,7 +406,7 @@ export const learnGuides: readonly LearnEntry[] = [
         heading: "“This repository is not connected through an installation yet, so it cannot be enabled.”",
         body: [
           "What it means: the repository is not covered by your GitHub App installation's repository access, so there is no installation for governance to attach to. Enable is refused before anything is written.",
-          "The fix: in GitHub, open Settings → Applications → the SolveLang Merge Governor app → Repository access, and add the repository (or allow all repositories). Then reload the Merge Governance page and press Enable again. Repository access is yours to grant and revoke in GitHub at any time — SolveLang cannot widen it from its side.",
+          "The fix: in GitHub, open Settings → Applications → the SolveLang Merge Governor app → Repository access, and add the repository (or allow all repositories). Then reload the Live Center and press Enable again. Repository access is yours to grant and revoke in GitHub at any time — SolveLang cannot widen it from its side.",
         ],
       },
       {
