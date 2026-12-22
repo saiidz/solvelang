@@ -4,9 +4,9 @@
 // repository, in plain language — how big a batch is and when it
 // widens, which labels jump the queue, which checks are required,
 // and the scheduled merge freezes with the next freeze and
-// unfreeze. Read-only in this version: the rules are set by the
-// workspace admin, and the page says so — there is no edit control
-// here yet.
+// unfreeze. This tab shows what is in force; the controls that
+// change it — pause/resume merges and batch size — live on the
+// Queue tab, where Merge Governance moved into the Live Center.
 
 import type { LiveCenterBoardView } from "@/app/account/core/live-center";
 import {
@@ -25,8 +25,8 @@ export function LiveCenterConfig({ board }: { board: LiveCenterBoardView }) {
     <section aria-label="Configuration" className="space-y-4">
       {summary.paused ? (
         <p className="rounded-xl border border-amber-300/25 bg-amber-400/[0.07] px-3 py-2 text-sm text-amber-100">
-          This repository&rsquo;s queue is paused. Nothing merges until the workspace
-          admin resumes it — a pause is stronger than any schedule below.
+          This repository&rsquo;s queue is paused. Nothing merges until it is resumed —
+          a pause is stronger than any schedule below.
         </p>
       ) : null}
       {summary.frozen && !summary.paused ? (
@@ -104,8 +104,8 @@ export function LiveCenterConfig({ board }: { board: LiveCenterBoardView }) {
               <div className="flex flex-wrap gap-x-2">
                 <dt className="text-slate-400">Rules version</dt>
                 <dd className="text-slate-200">
-                  Version {rules.version} — the version rises every time the
-                  workspace admin changes these rules.
+                  Version {rules.version} — the version rises every time these
+                  rules change.
                 </dd>
               </div>
             </dl>
@@ -151,10 +151,9 @@ export function LiveCenterConfig({ board }: { board: LiveCenterBoardView }) {
       <div className={LC_PANEL}>
         <h2 className="font-semibold text-slate-100">Who sets these rules</h2>
         <p className="mt-1 text-sm text-slate-400">
-          In this version the merge rules are set by your workspace admin, and this
-          page shows what is in force. Changing them from this page is a later
-          addition — until then, ask your admin to make the change and it will
-          appear here on the next refresh.
+          These are your repository&rsquo;s own merge rules, and this tab shows what is
+          in force. Pause or resume merges and change the batch size on the Queue
+          tab — the change appears here on the next refresh.
         </p>
       </div>
     </section>
