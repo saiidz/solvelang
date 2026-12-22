@@ -864,6 +864,25 @@ export function LiveCenterBoard() {
     }
   }
 
+  async function loadAccount(): Promise<CustomerDashboard> {
+    return customerApi<CustomerDashboard>(API_BASE, "/customer/account", { method: "GET" });
+  }
+
+  async function loadBindings(
+    fallback?: GitHubBindingsView,
+  ): Promise<GitHubBindingsView> {
+    try {
+      const raw = await customerApi<unknown>(API_BASE, "/customer/github/bindings", { method: "GET" });
+      const view = normalizeGitHubBindings(raw);
+      setBindings(view);
+      return view;
+    } catch {
+      const view = fallback ?? NOT_CONNECTED_BINDINGS;
+      setBindings(view);
+      return view;
+    }
+  }
+
   async function enableRepository(repository: GitHubBindingsRepository) {
     if (!dashboard || busy) return;
     const request = buildEnableRequest(repository);
@@ -882,6 +901,21 @@ export function LiveCenterBoard() {
       });
       selectedRef.current = target;
       setSelected(target);
+      // Re-read the reported governance state so the selector shows
+      // Governed and drops the Enable button immediately. If that
+      // read fails, the successful Enable itself is the proof used
+      // for this one repository; every other row stays as reported.
+      const fallback = bindings
+        ? {
+            ...bindings,
+            repositories: bindings.repositories.map((entry) =>
+              entry.fullName === repository.fullName
+                ? { ...entry, governanceEnabled: true, paused: false }
+                : entry,
+            ),
+          }
+        : undefined;
+      await loadBindings(fallback);
       await loadBoard(target);
     } catch (caught) {
       setActionError(errorBox(caught, "This repository could not be enabled just now."));
@@ -1012,7 +1046,7 @@ export function LiveCenterBoard() {
         // account pages: this call fails with 401 invalid_session
         // unless the customer is signed in, and nothing else is
         // requested without a proven session. There is no guest view.
-        const account = await customerApi<CustomerDashboard>(API_BASE, "/customer/account", { method: "GET" });
+        const account = await loadAccount();
         if (!active) return;
         setDashboard(account);
         setPhase("ready");
@@ -1026,15 +1060,8 @@ export function LiveCenterBoard() {
       // Connected repositories decide which board opens. A bindings
       // failure reads as not connected, exactly as the standalone
       // Merge Governance page treated it — never an error dump.
-      let view: GitHubBindingsView;
-      try {
-        const raw = await customerApi<unknown>(API_BASE, "/customer/github/bindings", { method: "GET" });
-        view = normalizeGitHubBindings(raw);
-      } catch {
-        view = NOT_CONNECTED_BINDINGS;
-      }
+      const view = await loadBindings();
       if (!active) return;
-      setBindings(view);
       const initial = initialRepository(view.repositories);
       if (initial) {
         selectedRef.current = initial;
@@ -1302,7 +1329,6 @@ export function LiveCenterBoard() {
           apiBase={API_BASE}
           bindings={bindings}
           selected={selected}
-          boardLoaded={board !== null}
           busy={busy}
           connectBusy={connectBusy}
           connectFailed={connectFailed}

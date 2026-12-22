@@ -12,6 +12,7 @@ import {
   mgovBoardPath,
   mgovDecisionsPath,
   normalizeDecisions,
+  repositoryPanelStartsExpanded,
   selectedRepo,
   pauseNowWindow,
   pauseRules,
@@ -22,6 +23,7 @@ import {
   splitRepoFullName,
 } from "./merge-governance-account";
 import type { LiveCenterBoardView } from "./live-center";
+import { normalizeGitHubBindings } from "./github-auto-run";
 
 test("splitRepoFullName accepts owner/repo and rejects anything else", () => {
   assert.deepEqual(splitRepoFullName("acme/alpha"), { owner: "acme", repo: "alpha" });
@@ -34,14 +36,14 @@ test("splitRepoFullName accepts owner/repo and rejects anything else", () => {
 });
 
 test("buildEnableRequest needs a split name and a positive installation id", () => {
-  assert.deepEqual(buildEnableRequest({ fullName: "acme/alpha", installationId: 4242 }), {
+  assert.deepEqual(buildEnableRequest({ fullName: "acme/alpha", installationId: 4242, governanceEnabled: false, paused: false }), {
     installationId: 4242,
     owner: "acme",
     repo: "alpha",
   });
-  assert.equal(buildEnableRequest({ fullName: "acme/alpha", installationId: null }), null);
-  assert.equal(buildEnableRequest({ fullName: "acme/alpha", installationId: 0 }), null);
-  assert.equal(buildEnableRequest({ fullName: "no-slash", installationId: 4242 }), null);
+  assert.equal(buildEnableRequest({ fullName: "acme/alpha", installationId: null, governanceEnabled: false, paused: false }), null);
+  assert.equal(buildEnableRequest({ fullName: "acme/alpha", installationId: 0, governanceEnabled: false, paused: false }), null);
+  assert.equal(buildEnableRequest({ fullName: "no-slash", installationId: 4242, governanceEnabled: false, paused: false }), null);
 });
 
 test("pause covers the whole week in the visitor timezone; resume clears windows only", () => {
@@ -186,7 +188,31 @@ test("Merge Governance capabilities live in the Live Center panels", () => {
   assert.ok(board.includes('label: "Statistics"'), "statistics stay a Live Center tab");
 });
 
-test("Live Center opens on the first governable connected repository", () => {
+test("bindings normalization carries strict governance state", () => {
+  const view = normalizeGitHubBindings({
+    connected: true,
+    installations: [{ accountLogin: "acme", state: "active" }],
+    repositories: [
+      { fullName: "acme/alpha", installationId: 42, governanceEnabled: true, paused: true },
+      { fullName: "acme/beta", installationId: 42, governanceEnabled: "yes", paused: 1 },
+      { fullName: "acme/gamma", installationId: 42 },
+    ],
+  });
+  assert.deepEqual(view.repositories, [
+    { fullName: "acme/alpha", installationId: 42, governanceEnabled: true, paused: true },
+    { fullName: "acme/beta", installationId: 42, governanceEnabled: false, paused: false },
+    { fullName: "acme/gamma", installationId: 42, governanceEnabled: false, paused: false },
+  ]);
+});
+
+test("Live Center opens on the first enabled repository, then falls back to connected", () => {
+  assert.deepEqual(
+    initialRepository([
+      { fullName: "acme/alpha", governanceEnabled: false },
+      { fullName: "acme/beta", governanceEnabled: true },
+    ]),
+    { owner: "acme", repo: "beta", fullName: "acme/beta" },
+  );
   assert.deepEqual(initialRepository([{ fullName: "acme/alpha" }, { fullName: "acme/beta" }]), {
     owner: "acme",
     repo: "alpha",
@@ -195,6 +221,33 @@ test("Live Center opens on the first governable connected repository", () => {
   assert.deepEqual(initialRepository([{ fullName: "no-slash" }, { fullName: "acme/beta" }])?.fullName, "acme/beta");
   assert.equal(initialRepository([]), null);
   assert.equal(selectedRepo("../escaped"), null);
+});
+
+test("repository selector starts expanded only for first-run discovery", () => {
+  const selected = selectedRepo("acme/alpha");
+  assert.ok(selected);
+  const bindings = (governanceEnabled: boolean) => ({
+    connected: true,
+    accounts: [{ login: "acme", state: "active" }],
+    repositories: [
+      { fullName: "acme/alpha", installationId: 42, governanceEnabled, paused: false },
+    ],
+  });
+  assert.equal(repositoryPanelStartsExpanded(null, selected), true);
+  assert.equal(repositoryPanelStartsExpanded(bindings(true), null), true);
+  assert.equal(repositoryPanelStartsExpanded(bindings(false), selected), true);
+  assert.equal(repositoryPanelStartsExpanded(bindings(true), selected), false);
+
+  const panels = readFileSync("app/account/live-center/LiveCenterGovernance.tsx", "utf8");
+  assert.ok(panels.includes('aria-expanded={expanded}'), "the selector toggle reports its state");
+  assert.ok(panels.includes('"Hide repositories" : "Show repositories"'), "the toggle names both actions");
+  assert.ok(
+    panels.includes("!repository.governanceEnabled && request"),
+    "Enable is offered only when governance is not already enabled",
+  );
+  assert.ok(panels.includes("repository.paused"), "paused state is shown from bindings");
+  const board = readFileSync("app/account/live-center/LiveCenterBoard.tsx", "utf8");
+  assert.ok(board.includes("await loadBindings(fallback)"), "Enable re-reads reported governance state");
 });
 
 test("tenant board and decisions paths are encoded and carry no tenant id", () => {
