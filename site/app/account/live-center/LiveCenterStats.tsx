@@ -364,7 +364,7 @@ function BarRows({
     <ul className="mt-3 space-y-2">
       {rows.map((row) => (
         <li key={row.label} className="flex items-center gap-3 text-sm">
-          <span className="w-36 min-w-0 shrink-0 truncate text-body">{row.label}</span>
+          <span title={row.label} className="w-40 min-w-0 shrink-0 break-words text-body sm:w-52">{row.label}</span>
           <span aria-hidden="true" className="h-2.5 flex-1 overflow-hidden rounded-full bg-panel-alt">
             {row.value !== null ? (
               <span className={`block h-full ${row.className}`} style={{ width: `${(row.value / max) * 100}%` }} />
@@ -535,6 +535,12 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
 
   return (
     <section aria-label="Statistics" className="space-y-6">
+      <div>
+        <p className="text-xs font-semibold uppercase tracking-wide text-accent">
+          Merge Governance console
+        </p>
+        <h2 className="mt-1 text-lg font-bold text-ink">Statistics</h2>
+      </div>
       <p className="max-w-3xl text-sm text-muted">
         How the queue and its checks have been doing over the last {period.days || 14} days. Every
         card shows its latest recorded value and the shape of the days behind it — where a card

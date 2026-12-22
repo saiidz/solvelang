@@ -13,6 +13,7 @@
 import { useState, type ReactNode } from "react";
 import {
   formatDurationMs,
+  queueBadgeFor,
   formatFreezeInstant,
   formatRelativeTime,
   sevenDaySummary,
@@ -91,6 +92,14 @@ export function QueueDashboard({
   onOpenSettings: () => void;
 }) {
   const week = sevenDaySummary(board.history);
+  // Summary counts use the exact badge definition the rows render
+  // (queueBadgeFor: TESTING = checks running or failing), so the
+  // summary can never disagree with the rows below it.
+  const badgeCounts = { TESTING: 0, "NEXT BATCH": 0, QUEUED: 0 };
+  for (const pr of board.pullRequests) {
+    const badge = queueBadgeFor(pr, board.batch);
+    if (badge in badgeCounts) badgeCounts[badge as keyof typeof badgeCounts] += 1;
+  }
   const state = governanceState(board);
   const frozen = state.kind !== "active";
   const head = board.pullRequests[0] ?? null;
@@ -110,6 +119,11 @@ export function QueueDashboard({
               {board.batch.proposed
                 ? ` · Batch forming: ${board.batch.members.map((m) => `#${m.number ?? "?"}`).join(", ")}`
                 : ""}
+            </p>
+            <p className="mt-1 text-sm text-muted">
+              {badgeCounts.TESTING} testing now (checks running or failing, the TESTING rows
+              below) · {badgeCounts["NEXT BATCH"]} in the next batch · {badgeCounts.QUEUED}{" "}
+              queued
             </p>
           </div>
           <span

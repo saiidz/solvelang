@@ -128,6 +128,48 @@ function Chip({ className, children, title }: { className: string; children: Rea
   );
 }
 
+// Proof-comment callout (approved-layout element). The board and
+// decisions payloads carry no proof-comment field today, so this
+// renders the real gate evidence for the newest commit and says so
+// plainly — it never fabricates a governor proof comment. When the
+// backend ships a proofComment field on the board PR payload, this
+// callout renders that text instead.
+function ProofCallout({ pr }: { pr: LiveCenterPullRequest }) {
+  const gateWord =
+    pr.gate.state === "passed"
+      ? "Gate passed"
+      : pr.gate.state === "failing"
+        ? "Gate failing"
+        : pr.gate.state === "pending"
+          ? "Gate pending"
+          : pr.gate.state === "missing"
+            ? "Gate checks not reported yet"
+            : "Gate state not reported";
+  return (
+    <div className="mt-3 rounded-xl border border-accent bg-accent-soft p-3" role="note" aria-label="Merge proof">
+      <p className="text-xs font-semibold uppercase tracking-wide text-accent">Merge proof</p>
+      <p className="mt-1 text-sm text-body">
+        {gateWord}
+        {pr.gate.checks.length > 0 ? <> — required: {pr.gate.checks.join(", ")}</> : null}
+        {" · "}
+        {pr.passed}/{pr.total} checks passed
+        {pr.failed > 0 ? ` · ${pr.failed} failing` : ""}
+        {pr.pending > 0 ? ` · ${pr.pending} running or queued` : ""}
+        {pr.headSha ? (
+          <>
+            {" · commit "}
+            <span className="font-mono text-xs">{shortSha(pr.headSha)}</span>
+          </>
+        ) : null}
+      </p>
+      <p className="mt-1 text-xs text-muted">
+        Live gate evidence from the board read. The governor does not post a proof comment yet —
+        nothing here is quoted from one.
+      </p>
+    </div>
+  );
+}
+
 function CheckDetail({ pr }: { pr: LiveCenterPullRequest }) {
   const [showPassed, setShowPassed] = useState(false);
   const runs = pr.checkRuns;
@@ -325,7 +367,7 @@ export function PrRow({
           >
             {expanded ? "▾" : "▸"} {detailLabel}
           </button>
-          {expanded ? <CheckDetail pr={pr} /> : null}
+          {expanded ? (<><ProofCallout pr={pr} /><CheckDetail pr={pr} /></>) : null}
         </div>
       </div>
     </div>

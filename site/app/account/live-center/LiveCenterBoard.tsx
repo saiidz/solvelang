@@ -1195,7 +1195,7 @@ export function LiveCenterBoard() {
   return (
     <main
       className="w-full bg-canvas text-body"
-      style={{ fontFamily: "'Manrope', var(--font-geist-sans), Arial, Helvetica, sans-serif" }}
+      style={{ fontFamily: "var(--font-manrope), Manrope, var(--font-geist-sans), Arial, Helvetica, sans-serif" }}
     >
       <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <div ref={wrapRef}>
