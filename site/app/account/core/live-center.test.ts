@@ -577,15 +577,17 @@ test("normalizeLiveCenterMinutes maps the owner's per-tenant breakdown with labe
   assert.deepEqual(normalizeLiveCenterMinutes({ configured: false }).tenants, []);
 });
 
-test("the board page proves the session before fetching the board and handles the not-configured state", () => {
+test("the board page proves the session before fetching anything and handles the not-connected state", () => {
   const board = readFileSync("app/account/live-center/LiveCenterBoard.tsx", "utf8");
   const accountCheck = board.indexOf('"/customer/account"');
-  const boardFetch = board.indexOf('"/customer/live-center/board"');
-  assert.ok(accountCheck >= 0 && boardFetch > accountCheck, "check the signed-in account before fetching the board");
-  assert.ok(board.includes("mgov_not_configured"), "the 503 not-configured code is handled");
-  assert.ok(board.includes("not switched on yet"), "the not-configured state is friendly");
+  const bindingsFetch = board.indexOf('"/customer/github/bindings"');
+  assert.ok(accountCheck >= 0 && bindingsFetch > accountCheck, "check the signed-in account before fetching repositories");
+  assert.ok(board.includes("mgovBoardPath("), "the board is the tenant-scoped Merge Governance board");
+  assert.equal(board.includes('"/customer/live-center/board"'), false, "the pilot board endpoint is no longer read");
+  assert.ok(board.includes("Connect GitHub above and press Enable"), "the not-connected state is friendly");
+  assert.ok(board.includes("Merge Governance is being switched on"), "the 503 board state is friendly");
   assert.ok(board.includes('"/customer/live-center/minutes"'), "the minutes seam is fetched");
-  for (const heading of ["Overview", "Pull requests", "Queue", "Checks", "Runners", "Statistics", "Inbox", "Minutes"]) {
+  for (const heading of ["Overview", "Pull requests", "Queue", "Checks", "Runners", "Statistics", "Configuration", "Inbox", "Seats & billing", "Minutes"]) {
     assert.ok(board.includes(heading), `tab rendered: ${heading}`);
   }
 });

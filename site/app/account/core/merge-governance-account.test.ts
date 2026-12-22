@@ -151,13 +151,39 @@ test("seat mutation builders validate shape and never carry the invitee identity
   assert.equal(buildAcceptRequest("dev@example.com"), null);
 });
 
-test("the account screen derives the tenant from the session and never sends one", () => {
-  const screen = readFileSync("app/account/merge-governance/MergeGovernanceAccount.tsx", "utf8");
+test("the Live Center derives the tenant from the session and never sends one", () => {
+  const screen = readFileSync("app/account/live-center/LiveCenterBoard.tsx", "utf8");
   assert.ok(screen.includes('"/customer/merge-governance/enable"'), "enable goes through the tenant proxy");
-  assert.ok(screen.includes("/customer/merge-governance/board?"), "board goes through the tenant proxy");
+  assert.ok(screen.includes("mgovBoardPath("), "board goes through the tenant proxy path builder");
   assert.ok(screen.includes('"/customer/merge-governance/rules"'), "rules go through the tenant proxy");
+  assert.ok(screen.includes('"/customer/github/bindings"'), "repositories come from the bindings read");
+  assert.ok(screen.includes('"/customer/github/connect-link"'), "connect goes through the tenant proxy");
+  assert.equal(screen.includes("/customer/live-center/board"), false, "the pilot board endpoint is no longer read");
   assert.equal(screen.includes("tenantId:"), false, "no client-supplied tenant id anywhere in the screen");
   assert.equal(screen.includes("x-admin-token"), false, "the pilot admin token never reaches the browser");
+});
+
+test("Merge Governance capabilities live in the Live Center panels", () => {
+  const panels = readFileSync("app/account/live-center/LiveCenterGovernance.tsx", "utf8");
+  for (const label of [
+    "Connect GitHub",
+    "Enable",
+    "Pause merges",
+    "Resume merges",
+    "Batch size",
+    "Gate checks",
+    "Scheduled freezes",
+    "Latest decisions",
+    "Seats &amp; billing",
+    "Invite a developer",
+    "Accept invitation",
+    "Buy or add seats",
+  ]) {
+    assert.ok(panels.includes(label), `the Live Center carries ${label}`);
+  }
+  const board = readFileSync("app/account/live-center/LiveCenterBoard.tsx", "utf8");
+  assert.ok(board.includes('label: "Seats & billing"'), "seats have their own Live Center tab");
+  assert.ok(board.includes('label: "Statistics"'), "statistics stay a Live Center tab");
 });
 
 test("Live Center opens on the first governable connected repository", () => {

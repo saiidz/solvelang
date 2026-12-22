@@ -1,11 +1,17 @@
 "use client";
 
-// The Live Center board: one signed-in page with nine tabs —
+// The Live Center board: one signed-in page with ten tabs —
 // Overview, Pull requests, Queue, Checks, Runners, Statistics,
-// Configuration, Inbox, and Minutes — fed by the Merge Governance
-// pilot through the session-gated api-access proxy. The session is
-// proven first (GET /customer/account); the board is never requested
-// without it, and there is no guest view.
+// Configuration, Inbox, Seats & billing, and Minutes. Merge
+// Governance lives here (owner order Dec 21, 2026): connect GitHub,
+// pick a repository, Enable, work the queue, and manage seats, all
+// in this one home. The board is the tenant-scoped Merge Governance
+// board for the selected repository (GET
+// /customer/merge-governance/board?owner&repo) through the
+// session-gated api-access proxy; the tenant is this session's
+// account, never anything the browser sends. The session is proven
+// first (GET /customer/account); nothing is requested without it,
+// and there is no guest view.
 //
 // Header controls, in plain words: Pause stops the automatic
 // refresh while you read; Freeze pins the page to the snapshot on
@@ -38,6 +44,33 @@ import {
   paginateList,
 } from "@/app/account/core/live-center";
 import {
+  normalizeGitHubBindings,
+  NOT_CONNECTED_BINDINGS,
+  type GitHubBindingsRepository,
+  type GitHubBindingsView,
+} from "@/app/account/core/github-auto-run";
+import {
+  buildAcceptRequest,
+  buildEnableRequest,
+  buildInviteRequest,
+  buildModeRequest,
+  initialRepository,
+  mgovBoardPath,
+  mgovDecisionsPath,
+  normalizeDecisions,
+  seatSummaryView,
+  selectedRepo,
+  type MgovDecisionRow,
+  type MgovSeatMode,
+  type MgovSeatsView,
+  type MgovSelectedRepo,
+} from "@/app/account/core/merge-governance-account";
+import {
+  QueueControls,
+  RepositoryPanel,
+  SeatsPanel,
+} from "@/app/account/live-center/LiveCenterGovernance";
+import {
   LC_BTN,
   LC_PANEL,
   LcPager,
@@ -62,7 +95,7 @@ const LiveCenterMinutes = dynamic(() => import("@/app/account/live-center/LiveCe
 const API_BASE = normalizeApiBase(process.env.NEXT_PUBLIC_API_ACCESS_BASE_URL);
 const REFRESH_MS = 60_000;
 
-type Phase = "loading" | "ready" | "not-configured" | "signed-out" | "error";
+type Phase = "loading" | "ready" | "signed-out" | "error";
 type TabId = LiveCenterTabId;
 
 const TABS: { id: TabId; label: string }[] = [
@@ -74,6 +107,7 @@ const TABS: { id: TabId; label: string }[] = [
   { id: "stats", label: "Statistics" },
   { id: "config", label: "Configuration" },
   { id: "inbox", label: "Inbox" },
+  { id: "seats", label: "Seats & billing" },
   { id: "minutes", label: "Minutes" },
 ];
 
@@ -697,6 +731,21 @@ export function LiveCenterBoard() {
   const [frozen, setFrozen] = useState(false);
   const [refreshing, setRefreshing] = useState(false);
   const [refreshNote, setRefreshNote] = useState("");
+  const [dashboard, setDashboard] = useState<CustomerDashboard | null>(null);
+  const [bindings, setBindings] = useState<GitHubBindingsView | null>(null);
+  const [seats, setSeats] = useState<MgovSeatsView | null>(null);
+  const [seatNotice, setSeatNotice] = useState("");
+  const [selected, setSelected] = useState<MgovSelectedRepo | null>(null);
+  const [boardError, setBoardError] = useState("");
+  const [decisions, setDecisions] = useState<MgovDecisionRow[]>([]);
+  const [busy, setBusy] = useState(false);
+  const [actionError, setActionError] = useState<{ message: string; details: string[] } | null>(null);
+  const [connectBusy, setConnectBusy] = useState(false);
+  const [connectFailed, setConnectFailed] = useState(false);
+  const selectedRef = useRef<MgovSelectedRepo | null>(null);
+  useEffect(() => {
+    selectedRef.current = selected;
+  }, [selected]);
   const startedRef = useRef(false);
   const refreshingRef = useRef(false);
   const pausedRef = useRef(false);
@@ -722,10 +771,6 @@ export function LiveCenterBoard() {
   }, []);
 
   function handleLoadError(caught: unknown) {
-    if (caught instanceof CustomerApiError && caught.status === 503 && caught.code === "mgov_not_configured") {
-      setPhase("not-configured");
-      return;
-    }
     if (caught instanceof CustomerApiError && caught.status === 401) {
       setPhase("signed-out");
       return;
@@ -745,6 +790,217 @@ export function LiveCenterBoard() {
     }
   }
 
+  function errorBox(caught: unknown, fallback: string): { message: string; details: string[] } {
+    if (caught instanceof CustomerApiError) {
+      return { message: caught.message, details: caught.details ?? [] };
+    }
+    return { message: fallback, details: [] };
+  }
+
+  async function loadDecisions(repo: MgovSelectedRepo) {
+    try {
+      const raw = await customerApi<unknown>(API_BASE, mgovDecisionsPath(repo.fullName), { method: "GET" });
+      if (selectedRef.current?.fullName === repo.fullName) setDecisions(normalizeDecisions(raw));
+    } catch {
+      if (selectedRef.current?.fullName === repo.fullName) setDecisions([]);
+    }
+  }
+
+  // Reads the tenant board for one repository and renders it as
+  // reported. A failed read keeps the last good board only when the
+  // caller asks (the minute refresh); a repository switch clears it
+  // so one repository's queue is never shown under another's name.
+  async function loadBoard(repo: MgovSelectedRepo, keepBoard = false): Promise<boolean> {
+    if (!keepBoard) {
+      setBoard(null);
+      setDecisions([]);
+    }
+    setBoardError("");
+    try {
+      const raw = await customerApi<unknown>(API_BASE, mgovBoardPath(repo), { method: "GET" });
+      if (selectedRef.current?.fullName !== repo.fullName) return false;
+      setBoard(normalizeLiveCenterBoard(raw));
+      void loadDecisions(repo);
+      return true;
+    } catch (caught) {
+      if (selectedRef.current?.fullName !== repo.fullName) return false;
+      if (caught instanceof CustomerApiError && caught.status === 401) {
+        setPhase("signed-out");
+        return false;
+      }
+      setBoardError(
+        caught instanceof CustomerApiError && caught.status === 503
+          ? "Merge Governance is being switched on — your queue will appear here once it is live."
+          : "Your queue could not be loaded just now. Nothing is wrong with your connection settings.",
+      );
+      return false;
+    }
+  }
+
+  async function loadSeats() {
+    try {
+      const raw = await customerApi<unknown>(API_BASE, "/customer/subscriptions/merge-governance/seats", { method: "GET" });
+      setSeats(seatSummaryView(raw));
+    } catch {
+      setSeats(null);
+    }
+  }
+
+  async function connectGitHub() {
+    if (connectBusy) return;
+    setConnectBusy(true);
+    setConnectFailed(false);
+    try {
+      const result = await customerApi<{ installUrl?: string }>(API_BASE, "/customer/github/connect-link", { method: "GET" });
+      if (result.installUrl) {
+        window.location.assign(result.installUrl);
+        return;
+      }
+      setConnectFailed(true);
+    } catch {
+      setConnectFailed(true);
+    } finally {
+      setConnectBusy(false);
+    }
+  }
+
+  async function enableRepository(repository: GitHubBindingsRepository) {
+    if (!dashboard || busy) return;
+    const request = buildEnableRequest(repository);
+    const target = selectedRepo(repository.fullName);
+    if (!request || !target) {
+      setActionError({ message: "This repository is not connected through an installation yet, so it cannot be enabled.", details: [] });
+      return;
+    }
+    setBusy(true);
+    setActionError(null);
+    try {
+      await customerApi<Record<string, never>>(API_BASE, "/customer/merge-governance/enable", {
+        method: "POST",
+        csrfToken: dashboard.csrfToken,
+        body: JSON.stringify(request),
+      });
+      selectedRef.current = target;
+      setSelected(target);
+      await loadBoard(target);
+    } catch (caught) {
+      setActionError(errorBox(caught, "This repository could not be enabled just now."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function selectRepository(fullName: string) {
+    const target = selectedRepo(fullName);
+    if (!target) return;
+    selectedRef.current = target;
+    setSelected(target);
+    await loadBoard(target);
+  }
+
+  async function writeRules(rules: Record<string, unknown>) {
+    if (!dashboard || !selected || busy) return;
+    setBusy(true);
+    setActionError(null);
+    try {
+      await customerApi<Record<string, never>>(API_BASE, "/customer/merge-governance/rules", {
+        method: "POST",
+        csrfToken: dashboard.csrfToken,
+        body: JSON.stringify({ owner: selected.owner, repo: selected.repo, rules }),
+      });
+      await loadBoard(selected, true);
+    } catch (caught) {
+      setActionError(errorBox(caught, "Your setting could not be saved just now."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function setSeatMode(mode: MgovSeatMode) {
+    if (!dashboard || busy) return;
+    const request = buildModeRequest(mode);
+    if (!request) return;
+    setBusy(true);
+    setActionError(null);
+    setSeatNotice("");
+    try {
+      await customerApi<Record<string, never>>(API_BASE, "/customer/subscriptions/merge-governance/seats/mode", {
+        method: "POST",
+        csrfToken: dashboard.csrfToken,
+        body: JSON.stringify(request),
+      });
+      await loadSeats();
+    } catch (caught) {
+      setActionError(errorBox(caught, "Seat mode could not be changed just now."));
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function inviteSeat(inviteRaw: string): Promise<boolean> {
+    if (!dashboard || busy) return false;
+    const request = buildInviteRequest(inviteRaw);
+    if (!request) {
+      setActionError({ message: "Enter an email address or a GitHub username to invite.", details: [] });
+      return false;
+    }
+    setBusy(true);
+    setActionError(null);
+    setSeatNotice("");
+    try {
+      const result = await customerApi<{ result?: string }>(API_BASE, "/customer/subscriptions/merge-governance/seats/invite", {
+        method: "POST",
+        csrfToken: dashboard.csrfToken,
+        body: JSON.stringify(request),
+      });
+      setSeatNotice(
+        result.result === "already_active"
+          ? "That developer already has an active seat."
+          : result.result === "already_invited"
+            ? "That developer is already invited."
+            : "Invited. They activate when they accept, against a purchased seat.",
+      );
+      await loadSeats();
+      return true;
+    } catch (caught) {
+      setActionError(errorBox(caught, "That invitation could not be sent just now."));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
+  async function acceptInvite(acceptAccountRaw: string): Promise<boolean> {
+    if (!dashboard || busy) return false;
+    const request = buildAcceptRequest(acceptAccountRaw);
+    if (!request) {
+      setActionError({ message: "Enter the purchaser's account ID (acct_…) to accept against.", details: [] });
+      return false;
+    }
+    setBusy(true);
+    setActionError(null);
+    setSeatNotice("");
+    try {
+      const result = await customerApi<{ result?: string }>(API_BASE, "/customer/subscriptions/merge-governance/seats/accept", {
+        method: "POST",
+        csrfToken: dashboard.csrfToken,
+        body: JSON.stringify(request),
+      });
+      setSeatNotice(
+        result.result === "already_active"
+          ? "Your seat is already active."
+          : "Your seat is active — welcome aboard.",
+      );
+      await loadSeats();
+      return true;
+    } catch (caught) {
+      setActionError(errorBox(caught, "That invitation could not be accepted just now."));
+      return false;
+    } finally {
+      setBusy(false);
+    }
+  }
+
   useEffect(() => {
     if (startedRef.current) return;
     startedRef.current = true;
@@ -754,17 +1010,36 @@ export function LiveCenterBoard() {
       try {
         // The session gate comes first, exactly like the other
         // account pages: this call fails with 401 invalid_session
-        // unless the customer is signed in, and the board is never
+        // unless the customer is signed in, and nothing else is
         // requested without a proven session. There is no guest view.
-        await customerApi<CustomerDashboard>(API_BASE, "/customer/account", { method: "GET" });
-        const raw = await customerApi<unknown>(API_BASE, "/customer/live-center/board", { method: "GET" });
+        const account = await customerApi<CustomerDashboard>(API_BASE, "/customer/account", { method: "GET" });
         if (!active) return;
-        setBoard(normalizeLiveCenterBoard(raw));
+        setDashboard(account);
         setPhase("ready");
         void loadMinutes();
+        void loadSeats();
       } catch (caught) {
         if (!active) return;
         handleLoadError(caught);
+        return;
+      }
+      // Connected repositories decide which board opens. A bindings
+      // failure reads as not connected, exactly as the standalone
+      // Merge Governance page treated it — never an error dump.
+      let view: GitHubBindingsView;
+      try {
+        const raw = await customerApi<unknown>(API_BASE, "/customer/github/bindings", { method: "GET" });
+        view = normalizeGitHubBindings(raw);
+      } catch {
+        view = NOT_CONNECTED_BINDINGS;
+      }
+      if (!active) return;
+      setBindings(view);
+      const initial = initialRepository(view.repositories);
+      if (initial) {
+        selectedRef.current = initial;
+        setSelected(initial);
+        await loadBoard(initial);
       }
     }
 
@@ -772,6 +1047,7 @@ export function LiveCenterBoard() {
     return () => {
       active = false;
     };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   async function refresh(manual: boolean) {
@@ -783,16 +1059,12 @@ export function LiveCenterBoard() {
     refreshingRef.current = true;
     setRefreshing(true);
     try {
-      const raw = await customerApi<unknown>(API_BASE, "/customer/live-center/board", { method: "GET" });
-      setBoard(normalizeLiveCenterBoard(raw));
-      setRefreshNote("");
-      void loadMinutes();
-    } catch (caught) {
-      if (caught instanceof CustomerApiError && (caught.status === 401 || (caught.status === 503 && caught.code === "mgov_not_configured"))) {
-        handleLoadError(caught);
-      } else {
-        setRefreshNote("Couldn't refresh just now — showing the last good board.");
+      const repo = selectedRef.current;
+      if (repo) {
+        const ok = await loadBoard(repo, true);
+        setRefreshNote(ok ? "" : "Couldn't refresh just now — showing the last good board.");
       }
+      void loadMinutes();
     } finally {
       refreshingRef.current = false;
       setRefreshing(false);
@@ -884,27 +1156,8 @@ export function LiveCenterBoard() {
     );
   }
 
-  if (phase === "not-configured") {
-    return (
-      <main className="w-full bg-canvas text-body">
-        <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
-        <h1 className="text-2xl font-bold text-ink">Live Center is not switched on yet</h1>
-        <p className="mt-2 max-w-xl text-sm text-muted">
-          This account&rsquo;s Live Center has not been connected to a repository yet, so there is
-          no queue to show. Connecting a repository is what turns it on — the board then fills
-          with that repository&rsquo;s pull requests, checks, runners, and minutes on its own.
-        </p>
-        <p className="mt-4">
-          <Link href="/account/" className={LC_BTN}>
-            Back to your account
-          </Link>
-        </p>
-        </div>
-      </main>
-    );
-  }
 
-  if (phase === "error" || !board) {
+  if (phase === "error") {
     return (
       <main className="w-full bg-canvas text-body">
         <div className="mx-auto w-full max-w-6xl px-4 py-10 sm:px-6 lg:px-8">
@@ -937,21 +1190,39 @@ export function LiveCenterBoard() {
             <p className="text-xs text-muted">Live Center › {activeTabLabel}</p>
             <h1 className="mt-0.5 text-2xl font-bold text-ink">Live Center</h1>
             <p className="mt-1 text-sm text-muted">
-              Your merge queue, checks, runners, and minutes for{" "}
-              <a
-                href={githubRepoUrl(board.repoLabel)}
-                target="_blank"
-                rel="noreferrer"
-                className="font-medium text-body underline-offset-2 hover:underline"
-              >
-                {board.repoLabel || "your repository"}
-              </a>{" "}
+              Your merge queue, checks, runners, statistics, and seats
+              {selected ? (
+                <>
+                  {" "}for{" "}
+                  <a
+                    href={githubRepoUrl(selected.fullName)}
+                    target="_blank"
+                    rel="noreferrer"
+                    className="font-medium text-body underline-offset-2 hover:underline"
+                  >
+                    {selected.fullName}
+                  </a>
+                </>
+              ) : null}{" "}
               — this page refreshes itself every minute
-              {board.generatedAt
+              {board?.generatedAt
                 ? `; data as of ${formatDataAsOf(board.generatedAt) || formatRelativeTime(board.generatedAt) || "just now"}`
                 : ""}
               .
             </p>
+            {seats ? (
+              <p className="mt-2 text-sm text-muted">
+                Seats: {seats.purchasedSeats} purchased · {seats.activeSeats} active ·{" "}
+                {seats.availableSeats} available.{" "}
+                <button
+                  type="button"
+                  onClick={() => setTab("seats")}
+                  className="font-semibold text-accent underline"
+                >
+                  Manage seats and billing
+                </button>
+              </p>
+            ) : null}
           </div>
           <div className="flex flex-wrap gap-2">
             <button
@@ -984,11 +1255,11 @@ export function LiveCenterBoard() {
           </div>
         </div>
 
-        {board.dataStale && !frozen ? (
+        {board?.dataStale && !frozen ? (
           <p className="mt-3 rounded-xl border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
             This board is showing the last good snapshot
-            {board.generatedAt
-              ? ` — data as of ${formatDataAsOf(board.generatedAt) || formatRelativeTime(board.generatedAt)}`
+            {board?.generatedAt
+              ? ` — data as of ${formatDataAsOf(board?.generatedAt) || formatRelativeTime(board?.generatedAt)}`
               : ""}{" "}
             — GitHub could not be re-read just now, so runner, queue, and check states may have
             changed since then. Nothing on this page is presented as current until a fresh read
@@ -998,7 +1269,7 @@ export function LiveCenterBoard() {
         {frozen ? (
           <p className="mt-3 rounded-xl border border-accent bg-accent-soft px-3 py-2 text-sm text-accent">
             This page is frozen on the snapshot from{" "}
-            {board.generatedAt ? formatRelativeTime(board.generatedAt) || "just now" : "this load"} —
+            {board?.generatedAt ? formatRelativeTime(board?.generatedAt) || "just now" : "this load"} —
             the numbers cannot move while you compare them. Unfreeze to see fresh numbers.
           </p>
         ) : null}
@@ -1013,6 +1284,32 @@ export function LiveCenterBoard() {
             {refreshNote}
           </p>
         ) : null}
+
+        {actionError ? (
+          <div role="alert" className="mt-4 rounded-xl border border-danger bg-danger-soft p-4 text-sm text-danger">
+            <p>{actionError.message}</p>
+            {actionError.details.length > 0 ? (
+              <ul className="mt-2 list-disc space-y-1 pl-5">
+                {actionError.details.map((detail) => (
+                  <li key={detail}>{detail}</li>
+                ))}
+              </ul>
+            ) : null}
+          </div>
+        ) : null}
+
+        <RepositoryPanel
+          apiBase={API_BASE}
+          bindings={bindings}
+          selected={selected}
+          boardLoaded={board !== null}
+          busy={busy}
+          connectBusy={connectBusy}
+          connectFailed={connectFailed}
+          onConnect={() => void connectGitHub()}
+          onSelect={(fullName) => void selectRepository(fullName)}
+          onEnable={(repository) => void enableRepository(repository)}
+        />
 
         <nav aria-label="Live Center views" className="mt-5 flex flex-wrap gap-1 border-y border-line py-2">
           {TABS.map((entry) => {
@@ -1041,6 +1338,45 @@ export function LiveCenterBoard() {
         </nav>
 
         <div className="mt-5">
+          {tab === "seats" ? (
+            <SeatsPanel
+              seats={seats}
+              busy={busy}
+              seatNotice={seatNotice}
+              onMode={(mode) => void setSeatMode(mode)}
+              onInvite={inviteSeat}
+              onAccept={acceptInvite}
+            />
+          ) : tab === "minutes" ? (
+            minutes ? (
+              <LiveCenterMinutes minutes={minutes} />
+            ) : (
+              <p className="text-sm text-muted">Loading your minutes…</p>
+            )
+          ) : !board ? (
+            <div className={LC_PANEL}>
+              {boardError ? (
+                <p className="rounded-xl border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
+                  {boardError}
+                </p>
+              ) : selected ? (
+                <p className="text-sm text-muted">Loading your queue for {selected.fullName}…</p>
+              ) : bindings && !bindings.connected ? (
+                <p className="text-sm text-body">
+                  Connect GitHub above and press Enable on a repository — its queue, checks,
+                  runners, and statistics then fill these tabs on their own.
+                </p>
+              ) : bindings && bindings.repositories.length === 0 ? (
+                <p className="text-sm text-body">
+                  No repositories are available to govern yet. Install the SolveLang app on the
+                  repositories you want governed, then come back here.
+                </p>
+              ) : (
+                <p className="text-sm text-muted">Loading your connected repositories…</p>
+              )}
+            </div>
+          ) : (
+            <>
           {tab === "overview" ? (
             <Overview
               board={board}
@@ -1055,16 +1391,31 @@ export function LiveCenterBoard() {
           {tab === "prs" ? (
             <PullRequestsView board={board} filter={prFilter} onFilterChange={setPrFilter} />
           ) : null}
-          {tab === "queue" ? <LiveCenterQueue board={board} /> : null}
+          {tab === "queue" ? (
+            <div className="space-y-4">
+              <QueueControls
+                key={`${selected?.fullName ?? ""}-${board.rules?.batchSize ?? ""}`}
+                board={board}
+                decisions={decisions}
+                busy={busy}
+                onWriteRules={(rules) => void writeRules(rules)}
+                onInvalidBatch={() =>
+                  setActionError({
+                    message: "Batch size must be a whole number between 1 and 50.",
+                    details: [],
+                  })
+                }
+              />
+              <LiveCenterQueue board={board} />
+            </div>
+          ) : null}
           {tab === "runs" ? <LiveCenterRuns board={board} /> : null}
           {tab === "runners" ? <LiveCenterRunners board={board} /> : null}
           {tab === "stats" ? <LiveCenterStats board={board} /> : null}
           {tab === "config" ? <LiveCenterConfig board={board} /> : null}
           {tab === "inbox" ? <LiveCenterInbox board={board} /> : null}
-          {tab === "minutes" && minutes ? <LiveCenterMinutes minutes={minutes} /> : null}
-          {tab === "minutes" && !minutes ? (
-            <p className="text-sm text-muted">Loading your minutes…</p>
-          ) : null}
+            </>
+          )}
         </div>
       </div>
       </div>
