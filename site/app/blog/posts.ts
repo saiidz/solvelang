@@ -35,9 +35,9 @@ export type BlogPost = {
   // (measurement-first: the figures are the published shelf, never a
   // savings promise — see the flaky-test post).
   ladder?: BlogLadder;
-  // Optional single related-reading link rendered between the ladder
-  // and the CTA (internal linking between posts).
-  related?: { label: string; href: string };
+  // Optional related-reading links rendered between the ladder
+  // and the CTA (internal linking between posts and money pages).
+  related?: { label: string; href: string }[];
   faq: BlogFaq[];
   cta: BlogCta;
   sources: { label: string; url: string }[];
@@ -137,6 +137,20 @@ export const blogPosts: BlogPost[] = [
       linkLabel: "Price your real runs with the free CI Bill Check",
       href: "/ci-bill-check/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=flaky-test",
     },
+    related: [
+      {
+        label: "How much does GitHub Actions cost per minute?",
+        href: "/blog/github-actions-cost-per-minute/",
+      },
+      {
+        label: "Estimate your own bill with the Runner Cost Calculator",
+        href: "/runner-cost-calculator/",
+      },
+      {
+        label: "See SolveLang pricing",
+        href: "/pricing/",
+      },
+    ],
     faq: [
       {
         question: "Is a test that fails only in CI flaky?",
@@ -171,7 +185,7 @@ export const blogPosts: BlogPost[] = [
       "GitHub Actions per-minute rates by operating system — Linux $0.006, Windows $0.010, macOS $0.062 for standard runners — plus larger-runner rates, the included dollar allowances, and why the rounding matters as much as the rate.",
     category: "Costs",
     datePublished: "2026-12-04",
-    dateModified: "2026-12-13",
+    dateModified: "2026-12-21",
     intro: [
       "For standard GitHub-hosted runners on private repositories, the published per-minute rates are: Linux (2-core) $0.006 per minute, Windows (2-core) $0.010 per minute, and macOS $0.062 per minute. The macOS number is the one to stare at: a macOS minute costs roughly ten Linux minutes, and both draw from the same included allowance.",
     ],
@@ -190,6 +204,16 @@ export const blogPosts: BlogPost[] = [
           "Most Actions bills are not decided by the test suite. They are decided by how many jobs run, on which operating systems, with how much setup repeated in each. A workflow that fans out to thirty jobs pays thirty setups and thirty round-ups. Cutting the bill usually means fewer, better-cached jobs — and moving anything macOS-shaped that does not strictly need macOS.",
           "It is also the comparison point for alternatives: any runner service, hosted or self-hosted, is competing against $0.006 per Linux minute with per-minute rounding. SolveLang's Runner Minutes, for reference, meter per second with a ten-second minimum at $0.004 per minute on the standard ladder — the rounding difference alone is worth checking against your own job-length distribution before you compare headline rates.",
         ],
+      },
+    ],
+    related: [
+      {
+        label: "Estimate your own bill with the Runner Cost Calculator",
+        href: "/runner-cost-calculator/",
+      },
+      {
+        label: "See SolveLang pricing",
+        href: "/pricing/",
       },
     ],
     faq: [
@@ -446,10 +470,20 @@ export const blogPosts: BlogPost[] = [
       linkLabel: "Run the free CI Bill Check",
       href: "/ci-bill-check/",
     },
-    related: {
-    label: "What is a flaky test — and what it costs you",
-    href: "/blog/what-is-a-flaky-test/",
-  },
+    related: [
+      {
+        label: "What is a flaky test — and what it costs you",
+        href: "/blog/what-is-a-flaky-test/",
+      },
+      {
+        label: "How much does GitHub Actions cost per minute?",
+        href: "/blog/github-actions-cost-per-minute/",
+      },
+      {
+        label: "Estimate your own bill with the Runner Cost Calculator",
+        href: "/runner-cost-calculator/",
+      },
+    ],
   faq: [
       {
         question: "Does SolveLang round up to the full minute?",
@@ -510,10 +544,20 @@ export const blogPosts: BlogPost[] = [
       linkLabel: "Run the free CI Bill Check",
       href: "/ci-bill-check/",
     },
-    related: {
-    label: "What is a flaky test — and what it costs you",
-    href: "/blog/what-is-a-flaky-test/",
-  },
+    related: [
+      {
+        label: "What is a flaky test — and what it costs you",
+        href: "/blog/what-is-a-flaky-test/",
+      },
+      {
+        label: "How much does GitHub Actions cost per minute?",
+        href: "/blog/github-actions-cost-per-minute/",
+      },
+      {
+        label: "Estimate your own bill with the Runner Cost Calculator",
+        href: "/runner-cost-calculator/",
+      },
+    ],
   faq: [
       {
         question: "At what volume do per-second minutes beat hosted CI?",
