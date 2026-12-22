@@ -327,6 +327,17 @@ test("Overview is the approved console: dashboard, statistics graphics, one-clic
   ]) {
     assert.ok(statsTab.includes(label), `Statistics tab carries ${label}`);
   }
+  // QC Dec 22, 2026: a card with a real value never prints the
+  // empty-history note beside it, and a merge rate above 100% explains
+  // itself instead of being capped.
+  for (const label of [
+    "hasHistory",
+    "if (hasHistory) return",
+    "Above 100% when pull requests that entered before the window merge inside it.",
+    "mergeRate > 100 ? OVER_100_NOTE",
+  ]) {
+    assert.ok(stats.includes(label), `Statistics copy cure carries ${label}`);
+  }
   assert.ok(panels.includes("One-click queue controls"), "Overview controls are prominent");
   assert.ok(panels.includes('variant === "overview"'), "Overview reuses the queue controls");
 });
