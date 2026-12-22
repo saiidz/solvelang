@@ -698,3 +698,49 @@ test("formatDataAsOf (Item 5): renders an absolute stamp, empty for garbage", ()
   assert.match(formatDataAsOf("2026-11-28T19:42:07.000Z"), /Nov 28, 2026/);
   assert.equal(formatDataAsOf("not-a-date"), "");
 });
+
+test("sevenDaySummary sums only the last seven recorded days, medians stay medians", async () => {
+  const { sevenDaySummary } = await import("./live-center");
+  const day = (n: number) => ({
+    day: `2026-12-${String(n).padStart(2, "0")}`,
+    entered: n, merged: 1, removed: 0, mergedRatePct: null,
+    queueTimeMedianMs: n * 1000, openPrs: null, failingPrs: null,
+    checksPassed: 10, checksFailed: 1, checksPending: null, runtimeMedianMs: 500,
+  });
+  const summary = sevenDaySummary({
+    merged: [], removed: [],
+    daily: [1, 2, 3, 4, 5, 6, 7, 8].map(day),
+    period: { days: 14, entered: 36, merged: 8, removed: 0 },
+  });
+  assert.equal(summary.days.length, 7);
+  assert.equal(summary.entered, 35);
+  assert.equal(summary.merged, 7);
+  assert.equal(summary.queueTimeMedianMs, 5000);
+  assert.equal(summary.checksPassed, 70);
+  assert.equal(summary.checksPending, null, "unreported check field stays null, never 0");
+  const empty = sevenDaySummary({ merged: [], removed: [], daily: [], period: { days: 0, entered: 0, merged: 0, removed: 0 } });
+  assert.equal(empty.queueTimeMedianMs, null);
+  assert.equal(empty.checksPassed, null);
+});
+
+test("queueBadgeFor maps real stage/batch state to approved badges", async () => {
+  const { queueBadgeFor } = await import("./live-center");
+  const batch = { proposed: true, members: [{ number: 7, title: "x" }] };
+  assert.equal(queueBadgeFor({ number: 7, stage: "checking" }, batch), "TESTING");
+  assert.equal(queueBadgeFor({ number: 7, stage: "failing" }, batch), "TESTING");
+  assert.equal(queueBadgeFor({ number: 7, stage: "ready" }, batch), "NEXT BATCH");
+  assert.equal(queueBadgeFor({ number: 8, stage: "ready" }, batch), "QUEUED");
+  assert.equal(queueBadgeFor({ number: 7, stage: "queue" }, { proposed: false, members: [] }), "QUEUED");
+});
+
+test("liveCenterTabFromHash resolves approved sidebar names and legacy ids", () => {
+  assert.equal(liveCenterTabFromHash("#queue-dashboard"), "overview");
+  assert.equal(liveCenterTabFromHash("#statistics"), "stats");
+  assert.equal(liveCenterTabFromHash("#queue-settings"), "config");
+  assert.equal(liveCenterTabFromHash("#priorities"), "priorities");
+  assert.equal(liveCenterTabFromHash("#protections-freezes"), "protections");
+  assert.equal(liveCenterTabFromHash("#activity-log"), "activity");
+  assert.equal(liveCenterTabFromHash("#conflict-resolution"), "conflicts");
+  assert.equal(liveCenterTabFromHash("#queue"), "queue");
+  assert.equal(liveCenterTabFromHash("#config"), "config");
+});

@@ -1540,6 +1540,69 @@ export function normalizeLiveCenterMinutes(raw: unknown): LiveCenterMinutesView 
   };
 }
 
+
+// --- Approved sidebar console (owner order Dec 22, 2026) ----------
+// Pure derivations for the Queue dashboard / Statistics graphics.
+// Everything reads the board history the payload already carries;
+// a field the payload does not report stays null/empty here so the
+// console renders an honest empty state instead of a mock number.
+
+export type LiveCenterSevenDaySummary = {
+  days: LiveCenterHistoryDay[];
+  entered: number;
+  merged: number;
+  removed: number;
+  // Median of the recorded daily queue-time medians (null when no
+  // day recorded one) — labelled as such, never dressed as a mean.
+  queueTimeMedianMs: number | null;
+  checksPassed: number | null;
+  checksFailed: number | null;
+  checksPending: number | null;
+  runtimeMedianMs: number | null;
+};
+
+function medianOf(values: (number | null)[]): number | null {
+  const nums = values.filter((v): v is number => v !== null && Number.isFinite(v)).sort((a, b) => a - b);
+  if (nums.length === 0) return null;
+  const mid = Math.floor(nums.length / 2);
+  return nums.length % 2 === 1 ? nums[mid] : Math.round((nums[mid - 1] + nums[mid]) / 2);
+}
+
+export function sevenDaySummary(history: LiveCenterHistory): LiveCenterSevenDaySummary {
+  const days = history.daily.slice(-7);
+  const sumNullable = (pick: (day: LiveCenterHistoryDay) => number | null): number | null => {
+    const vals = days.map(pick).filter((v): v is number => v !== null);
+    return vals.length === 0 ? null : vals.reduce((a, b) => a + b, 0);
+  };
+  return {
+    days,
+    entered: days.reduce((sum, day) => sum + day.entered, 0),
+    merged: days.reduce((sum, day) => sum + day.merged, 0),
+    removed: days.reduce((sum, day) => sum + day.removed, 0),
+    queueTimeMedianMs: medianOf(days.map((day) => day.queueTimeMedianMs)),
+    checksPassed: sumNullable((day) => day.checksPassed),
+    checksFailed: sumNullable((day) => day.checksFailed),
+    checksPending: sumNullable((day) => day.checksPending),
+    runtimeMedianMs: medianOf(days.map((day) => day.runtimeMedianMs)),
+  };
+}
+
+export type LiveCenterQueueBadge = "TESTING" | "NEXT BATCH" | "QUEUED" | "MERGED" | "DEQUEUED";
+
+// Badge from real state only: a PR whose checks are running/failing
+// is TESTING; a member of the planner's proposed batch (checks not
+// running) is NEXT BATCH; every other queued PR is QUEUED.
+export function queueBadgeFor(
+  pr: Pick<LiveCenterPullRequest, "number" | "stage">,
+  batch: Pick<LiveCenterBatch, "proposed" | "members">,
+): LiveCenterQueueBadge {
+  if (pr.stage === "checking" || pr.stage === "failing") return "TESTING";
+  if (batch.proposed && pr.number !== null && batch.members.some((m) => m.number === pr.number)) {
+    return "NEXT BATCH";
+  }
+  return "QUEUED";
+}
+
 // Board tab addressing. The board keeps its active tab in internal
 // state, but the account sidebar's "Runner minutes" entry deep-links
 // to the Minutes view as /account/live-center/#minutes, so the board
@@ -1554,6 +1617,10 @@ export type LiveCenterTabId =
   | "runners"
   | "stats"
   | "config"
+  | "priorities"
+  | "protections"
+  | "activity"
+  | "conflicts"
   | "inbox"
   | "seats"
   | "minutes";
@@ -1566,6 +1633,10 @@ export const LIVE_CENTER_TAB_IDS: readonly LiveCenterTabId[] = [
   "runners",
   "stats",
   "config",
+  "priorities",
+  "protections",
+  "activity",
+  "conflicts",
   "inbox",
   "seats",
   "minutes",
@@ -1573,9 +1644,20 @@ export const LIVE_CENTER_TAB_IDS: readonly LiveCenterTabId[] = [
 
 export const LIVE_CENTER_DEFAULT_TAB: LiveCenterTabId = "overview";
 
+const LIVE_CENTER_HASH_ALIASES: Record<string, LiveCenterTabId> = {
+  dashboard: "overview",
+  "queue-dashboard": "overview",
+  statistics: "stats",
+  "queue-settings": "config",
+  settings: "config",
+  "priorities-scopes": "priorities",
+  "protections-freezes": "protections",
+  "activity-log": "activity",
+  "conflict-resolution": "conflicts",
+};
+
 export function liveCenterTabFromHash(hash: string | null | undefined): LiveCenterTabId {
   const name = typeof hash === "string" ? hash.replace(/^#/, "").trim() : "";
-  return (LIVE_CENTER_TAB_IDS as readonly string[]).includes(name)
-    ? (name as LiveCenterTabId)
-    : LIVE_CENTER_DEFAULT_TAB;
+  if ((LIVE_CENTER_TAB_IDS as readonly string[]).includes(name)) return name as LiveCenterTabId;
+  return LIVE_CENTER_HASH_ALIASES[name] ?? LIVE_CENTER_DEFAULT_TAB;
 }
