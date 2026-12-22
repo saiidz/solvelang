@@ -66,8 +66,9 @@ export function LiveCenterQueue({ board }: { board: LiveCenterBoardView }) {
         <strong className="text-body">Pause</strong> (in the header) stops this page from
         refreshing while you read it. <strong className="text-body">Freeze</strong> pins this
         page to the snapshot you are looking at now, so the numbers cannot move while you compare
-        them. The queue itself is governed by your repository&rsquo;s merge rules — these two
-        controls change only what this page shows you.
+        them. Those two change only what this page shows you —{" "}
+        <strong className="text-body">Pause merges</strong> above is the control that stops the
+        queue itself.
       </p>
 
       <div className={`${LC_PANEL}`}>
