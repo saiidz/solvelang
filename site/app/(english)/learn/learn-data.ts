@@ -731,6 +731,118 @@ export const learnGuides: readonly LearnEntry[] = [
       { href: "/blog/how-to-review-ai-generated-code/", label: "How do I review AI-generated code before merging? (blog)" },
     ],
   },
+  {
+    slug: "solvelang-mcp-server",
+    question: "How do I connect the SolveLang MCP server to Claude Code?",
+    title: "SolveLang MCP server: connect Claude Code and other MCP clients",
+    summary:
+      "Connect the SolveLang MCP server two ways: locally over stdio with npx --yes @solvelang/mcp-server@0.5.0 for the full read-only workspace tool set in Claude Code, Codex, or any MCP client, or through the hosted https://mcp.solve-lang.com/mcp endpoint for clients that cannot run a local process. Both lanes are read-only analysis — no workflow execution, no repository mutation.",
+    updated: "December 21, 2026",
+    author: AUTHOR,
+    intro: [
+      "The SolveLang MCP server gives an AI coding client deterministic, read-only analysis tools: workflow structure checks, preflight reports, and Solve Graph exploration over your workspace. It is built for analysis and explanation, not for executing workflows or mutating a repository — installing it does not authorize repository writes, production execution, credential access, or billing changes.",
+      "There are two ways to connect, and choosing between them is the only real decision. Run the published package locally over stdio when your client works in a real repository — that is the full tool set, bounded to the workspace you point it at, with no token and no SolveLang account needed. Use the hosted HTTPS endpoint when the client cannot run a local process — cloud agents and server-side connectors — accepting that it analyzes only the JSON you send in each request and never reads a server-side workspace.",
+    ],
+    sections: [
+      {
+        heading: "Local package or hosted endpoint?",
+        body: [
+          "The local package is the right default for Claude Code, Codex, and other coding agents on your machine. The hosted endpoint exists for the clients that cannot spawn a local stdio process. The differences that matter:",
+        ],
+        table: {
+          caption: "The two SolveLang MCP connections compared",
+          columns: ["", "Local stdio package", "Hosted endpoint"],
+          rows: [
+            ["Command / URL", "`npx --yes @solvelang/mcp-server@0.5.0`", "`https://mcp.solve-lang.com/mcp` (Streamable HTTP)"],
+            ["Tool set", "The full workspace tool set — 32 read-only tools in the published package", "10 public read-only tools over caller-supplied JSON"],
+            ["Workspace access", "Reads only the workspace root you configure", "None — analyzes the JSON sent in each request"],
+            ["Account / token", "No token, no SolveLang account", "Anonymous tier needs neither; the authenticated lane takes your account bearer token"],
+            ["Rate limit", "Your machine, your pace", "Anonymous 15 requests/min per address; authenticated 60 requests/min"],
+            ["Best for", "Claude Code, Codex, and coding agents in a real repository", "Cloud agents, server-side connectors, ChatGPT-style clients"],
+          ],
+          note: "Both lanes are read-only. Neither executes workflows, writes to a repository, or touches credentials.",
+        },
+      },
+      {
+        heading: "Connect Claude Code (local package)",
+        body: [
+          "Prerequisite: Node.js 20 or newer. The published line is version 0.5.0 on npm; pin it, so an upgrade is a deliberate change rather than a surprise. Register the server with Claude Code, pointing it at the workspace it may read:",
+        ],
+        code: [
+          {
+            intro: "Manual registration (works everywhere):",
+            code: [
+              "claude mcp add --transport stdio \\",
+              "  --env SOLVELANG_WORKSPACE_ROOT=/absolute/path/to/workspace \\",
+              "  solvelang -- npx --yes @solvelang/mcp-server@0.5.0",
+            ],
+            outro: "Replace the workspace path with the absolute path of the repository you want analyzed. Workspace-path tools stay bounded to that root.",
+          },
+          {
+            intro: "Or install the maintained plugin, which carries the same MCP configuration plus the workflow-review skill:",
+            code: [
+              "/plugin marketplace add saiidz/solvelang",
+              "/plugin install solvelang@solvelang",
+            ],
+            outro: "Reload plugins or start a new Claude Code session after installing, so the new surfaces load cleanly.",
+          },
+        ],
+        steps: [
+          "Install Node.js 20 or newer if `node --version` says otherwise.",
+          "Run the registration command above (or install the plugin).",
+          "Start a fresh Claude Code session in the workspace.",
+          "Ask the client to call `solvelang_capabilities` — it reports the tools the installed package actually exposes, which is the list to trust over any documentation, including this page.",
+        ],
+      },
+      {
+        heading: "Connect Codex and other MCP clients",
+        body: [
+          "Any client that speaks MCP over stdio can run the same package. For Codex, the manual configuration is TOML:",
+        ],
+        code: [
+          {
+            code: [
+              "[mcp_servers.solvelang]",
+              "command = \"npx\"",
+              "args = [\"--yes\", \"@solvelang/mcp-server@0.5.0\"]",
+              "",
+              "[mcp_servers.solvelang.env]",
+              "SOLVELANG_WORKSPACE_ROOT = \"/absolute/path/to/workspace\"",
+            ],
+            outro: "Restart the client, then call `solvelang_capabilities` to inspect the exposed tools. Other stdio clients take the same three facts — command `npx`, the pinned package as its argument, and the workspace-root environment variable — in whatever config shape they use.",
+          },
+        ],
+      },
+      {
+        heading: "Connect through the hosted endpoint",
+        body: [
+          "Point a server-side connector at `https://mcp.solve-lang.com/mcp`. It has two lanes on the same endpoint. The anonymous lane needs no token and no account: it covers only the 10 public remote tools over caller-supplied JSON, throttled at 15 requests per minute per address. The authenticated lane takes your SolveLang account bearer token in an `Authorization: Bearer` header, raises the limit to 60 requests per minute, and unlocks the account and workspace surfaces — which refuse credential-free and invalid-token requests with 401.",
+          "There is no OAuth flow on this endpoint, so OAuth login commands do not apply and will fail with a protected-resource-metadata error; that error is expected, and the bearer setup is the way in. Tokens are generated in your own account under API keys, in the MCP tokens section, and can be revoked from the same page.",
+        ],
+      },
+      {
+        heading: "What the tools answer",
+        body: [
+          "The tool set is analysis, stated plainly. Workflow tools inspect raw n8n workflow JSON for deterministic structural findings and produce Markdown or JSON preflight reports from the same bounded in-memory analysis — without executing the workflow. Solve Graph tools find nodes, search, traverse dependencies and dependents, compute change impact, and find bounded shortest paths. A capabilities tool reports the active limits and the operations that are intentionally unavailable, so the client can see the boundary instead of guessing at it.",
+          "A good first prompt, once connected: “Use the SolveLang MCP tools to review this workflow. Report critical and high findings first. Do not claim runtime execution, credential verification, repository mutation, or production deployment.” That last sentence matters — the tools produce structural evidence, and the honest report says exactly that and no more. The same evidence discipline is what the AI-generated-code review guide below applies to pull requests generally.",
+        ],
+      },
+    ],
+    limits: [
+      "Read-only by design: the server analyzes and explains. It does not execute workflows, mutate repositories, verify credentials, or deploy anything, and a finding from it is structural evidence — not proof about runtime behavior.",
+      "The hosted endpoint never reads a server-side workspace; it analyzes only the JSON in each request, and its anonymous lane is limited to the 10 public tools at 15 requests/min per address (60/min authenticated).",
+      "The published package is v0.5.0 and distributes that tagged release. Newer work on the repository's main branch reaches you only through a separately published release — do not assume a tool exists in your install because it exists in the source. `solvelang_capabilities` on your own install is the authority.",
+      "Facts on this page — the pinned command, the endpoint, the tool counts, and the rate limits — were re-read on the live MCP setup and documentation pages on December 21, 2026; those pages are the authority if they ever differ.",
+    ],
+    links: [
+      { href: "/docs/mcp-server-local-setup/", label: "Documentation — local MCP server setup in full" },
+      { href: "/docs/remote-mcp-endpoint/", label: "Documentation — the remote MCP endpoint" },
+      { href: "/learn/how-to-review-ai-generated-code/", label: "How to review AI-generated code — the evidence discipline behind the tools" },
+      { href: "/ai-code-verification/", label: "AI code verification — how the grading works, with the published proof" },
+      { href: "/pricing/", label: "Pricing — every published price on one page" },
+      { href: "/blog/github-actions-cost-per-minute/", label: "What a GitHub Actions minute really costs (blog)" },
+    ],
+  },
 ];
 
 export function learnBySlug(slug: string): LearnEntry {
