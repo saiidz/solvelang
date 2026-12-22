@@ -411,6 +411,12 @@ export function SeatsPanel({
   return (
     <section aria-label="Seats and billing" className={LC_PANEL}>
       <h2 className="text-lg font-bold text-ink">Seats &amp; billing</h2>
+      <p className="mt-2 max-w-3xl text-sm leading-6 text-muted">
+        Published Merge Governance seat plans: Indie $19 per developer/mo · Regular $20 per
+        developer/mo ($240/yr) · Plus $50 per developer/mo ($600/yr). Checkout shows the exact
+        plan and total before payment; adding seats to an existing subscription prorates that
+        subscription&apos;s plan.
+      </p>
       {seats ? (
         <>
           <p className="mt-2 text-sm text-body">

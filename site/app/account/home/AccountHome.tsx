@@ -297,7 +297,7 @@ export function AccountHome() {
               <h3 className="text-lg font-bold">When you are ready to buy</h3>
               <ul className="mt-3 list-disc space-y-2 pl-5 leading-7 text-slate-300">
                 <li>Runner Minutes billed per second, 10-second minimum: 5,000 minutes $20 · 25,000 $100 · 100,000 $400 — your balance and its expiry are always visible here in your account.</li>
-                <li>Merge Governance, $20 per developer/mo — governed merges with assisted onboarding. The merge-queue engine is in validation, and we say so.</li>
+                <li>Merge Governance — Indie $19, Regular $20 ($240/yr), Plus $50 ($600/yr) per developer/mo. The queue engine is live governing production repositories, with self-serve Enable in the Live Center and assisted onboarding available.</li>
                 <li>Verification for private repositories (the $900 pilot, credited in full on conversion), the Repo Fix Audit at $399, Team Context at $8/seat/mo, API Access from $49/mo.</li>
               </ul>
             </div>

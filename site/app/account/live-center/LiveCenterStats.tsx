@@ -227,6 +227,94 @@ export function OverviewStatistics({ board }: { board: LiveCenterBoardView }) {
   );
 }
 
+function DayByDayTable({ daily }: { daily: LiveCenterHistoryDay[] }) {
+  const hasRecordedDay = daily.some(
+    (day) =>
+      day.entered > 0 ||
+      day.merged > 0 ||
+      day.removed > 0 ||
+      day.openPrs !== null ||
+      day.checksPassed !== null ||
+      day.checksFailed !== null ||
+      day.checksPending !== null,
+  );
+  const duration = (value: number | null) =>
+    value === null ? "—" : formatDurationMs(value);
+  const columns = [
+    "Day",
+    "Entered",
+    "Merged",
+    "Removed",
+    "Merge rate",
+    "Median queue time",
+    "Open PRs",
+    "Failing PRs",
+    "Checks passed",
+    "Checks failed",
+    "Checks pending",
+    "Median check runtime",
+  ];
+
+  return (
+    <div className={LC_PANEL}>
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <h3 className="font-semibold text-ink">Day by day</h3>
+          <p className="mt-1 text-sm text-muted">
+            Queue events and the latest board snapshot recorded for each day.
+          </p>
+        </div>
+        <p className="text-xs text-muted">— means not recorded for that day.</p>
+      </div>
+      {daily.length === 0 || !hasRecordedDay ? (
+        <p className="mt-4 text-sm text-muted">
+          No recorded days yet. This table fills in as pull requests enter, merge, and leave
+          the queue; nothing is back-filled or estimated.
+        </p>
+      ) : null}
+      {daily.length > 0 ? (
+        <div className="mt-4 max-w-full overflow-x-auto rounded-2xl border border-line">
+          <table className="min-w-[920px] w-full border-collapse text-left text-sm">
+            <caption className="sr-only">
+              Merge Governance statistics by day: entered, merged, removed, merge rate, median
+              queue time, open and failing pull requests, check totals, and median check runtime.
+            </caption>
+            <thead className="bg-panel-inset text-xs uppercase tracking-wide text-muted">
+              <tr>
+                {columns.map((column) => (
+                  <th key={column} scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">
+                    {column}
+                  </th>
+                ))}
+              </tr>
+            </thead>
+            <tbody>
+              {daily.map((day, index) => (
+                <tr key={`${day.day || "day"}-${index}`} className="border-t border-line text-body">
+                  <th scope="row" className="whitespace-nowrap px-3 py-2 font-mono font-semibold text-ink">
+                    {day.day || `Day ${index + 1}`}
+                  </th>
+                  <td className="px-3 py-2">{day.entered}</td>
+                  <td className="px-3 py-2">{day.merged}</td>
+                  <td className="px-3 py-2">{day.removed}</td>
+                  <td className="px-3 py-2">{pct(day.mergedRatePct)}</td>
+                  <td className="whitespace-nowrap px-3 py-2">{duration(day.queueTimeMedianMs)}</td>
+                  <td className="px-3 py-2">{num(day.openPrs)}</td>
+                  <td className="px-3 py-2">{num(day.failingPrs)}</td>
+                  <td className="px-3 py-2">{num(day.checksPassed)}</td>
+                  <td className="px-3 py-2">{num(day.checksFailed)}</td>
+                  <td className="px-3 py-2">{num(day.checksPending)}</td>
+                  <td className="whitespace-nowrap px-3 py-2">{duration(day.runtimeMedianMs)}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
 export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
   const daily: LiveCenterHistoryDay[] = board.history.daily;
   const latest = daily.length > 0 ? daily[daily.length - 1] : null;
@@ -308,6 +396,8 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
         switched on, and nothing is back-filled or estimated.
       </p>
       <StatGroup title="Merge queue" cards={queueCards} />
+      <EnteredVsMergedChart daily={daily} days={period.days || 14} />
+      <DayByDayTable daily={daily} />
       <StatGroup title="Checks" cards={checkCards} />
     </section>
   );
