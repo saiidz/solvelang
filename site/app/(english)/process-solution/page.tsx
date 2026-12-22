@@ -20,7 +20,7 @@ export default function ProcessSolutionPage() {
               <p className="mt-5 max-w-3xl leading-7 text-muted">
                 Process Solution is a merge-governance control plane for GitHub teams. It builds the exact tree that will land — base plus batch together — runs one capped battery on it, and lands that tree only on FULL GREEN. Every decision is written to an audit log, and the savings are proved on a scoreboard your team can read.
               </p>
-              <p className="mt-4 max-w-3xl text-sm leading-7 text-body"><strong>Live status:</strong> Process Solution is live. The merge-governance service is deployed and running — binding rules, kill switches, and every decision written to the audit log — and the queue engine is in validation, with assisted onboarding today. Public pricing is live — Regular $20 per developer/mo ($240/yr), Plus $50 per developer/mo ($600/yr) — onboarding is assisted today; write to hello@solve-lang.com to start.</p>
+              <p className="mt-4 max-w-3xl text-sm leading-7 text-body"><strong>Live status:</strong> Process Solution is live. The merge-governance service is deployed and running — binding rules, kill switches, and every decision written to the audit log — and the queue engine governs production repositories today, with self-serve Enable in the Live Center. Public pricing is live — Indie $19 per developer/mo, Regular $20 per developer/mo ($240/yr), Plus $50 per developer/mo ($600/yr). Assisted onboarding is available if you want a human alongside: write to hello@solve-lang.com.</p>
             </div>
             <QueueAnimation />
           </div>
@@ -169,7 +169,7 @@ export default function ProcessSolutionPage() {
             </article>
             <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
               <h3 className="text-lg font-semibold">What does it cost?</h3>
-              <p className="mt-2 text-sm leading-7 text-muted">Regular is $20 per developer/mo ($240/yr) and Plus is $50 per developer/mo ($600/yr), and onboarding is assisted today — write to hello@solve-lang.com to start. Process Solution is live and onboarding teams today.</p>
+              <p className="mt-2 text-sm leading-7 text-muted">Indie is $19 per developer/mo, Regular is $20 per developer/mo ($240/yr), and Plus is $50 per developer/mo ($600/yr). Enable a repository self-serve in the Live Center, with assisted onboarding available — write to hello@solve-lang.com. Process Solution is live and governing production repositories today.</p>
             </article>
             <article className="rounded-3xl border border-line bg-panel p-6 shadow-sm">
               <h3 className="text-lg font-semibold">Does my code leave my infrastructure?</h3>
