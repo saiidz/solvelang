@@ -34,6 +34,13 @@ test("navigation uses the shared account menu and unique internal destinations",
   assert.match(header, /<Link href="\/services\/"/);
   assert.match(header, />Start Free<\/Link>/);
   assert.match(read("app/(english)/account/api-keys/page.tsx"), /\/account\/live-center\//);
+  for (const path of ["app/account/home/AccountHome.tsx", "app/(english)/account/api-keys/page.tsx"]) {
+    const source = read(path);
+    assert.match(source, /Indie \$19, Regular \$20 \(\$240\/yr\), Plus \$50 \(\$600\/yr\) per developer\/mo/);
+    assert.match(source, /queue engine is live governing production repositories/);
+    assert.match(source, /self-serve Enable in the Live Center/);
+    assert.doesNotMatch(source, /merge-queue engine is in validation/);
+  }
   const links = [...primaryLinks, ...toolLinks];
   assert.equal(new Set(links.map((link) => link.href)).size, links.length);
   for (const link of links) {

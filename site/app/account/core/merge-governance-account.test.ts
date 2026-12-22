@@ -186,6 +186,17 @@ test("Merge Governance capabilities live in the Live Center panels", () => {
   const board = readFileSync("app/account/live-center/LiveCenterBoard.tsx", "utf8");
   assert.ok(board.includes('label: "Seats & billing"'), "seats have their own Live Center tab");
   assert.ok(board.includes('label: "Statistics"'), "statistics stay a Live Center tab");
+  for (const price of [
+    "Indie $19 per developer/mo",
+    "Regular $20 per",
+    "developer/mo ($240/yr)",
+    "Plus $50 per developer/mo ($600/yr)",
+    "Checkout shows the exact",
+    "adding seats to an existing subscription prorates that",
+  ]) {
+    assert.ok(panels.includes(price), `Seats tab states published pricing: ${price}`);
+  }
+  assert.equal(panels.includes("$12"), false, "Seats tab never prints a $12 seat price");
 });
 
 test("bindings normalization carries strict governance state", () => {
@@ -303,6 +314,19 @@ test("Overview is the approved console: dashboard, statistics graphics, one-clic
   }
   assert.ok(board.includes('label: "Statistics"'), "the full Statistics tab remains");
   assert.ok(board.includes("<LiveCenterStats board={board} />"), "the Statistics tab keeps day-by-day detail");
+  const statsTab = stats.slice(stats.indexOf("function DayByDayTable"));
+  for (const label of [
+    "<EnteredVsMergedChart daily={daily} days={period.days || 14} />",
+    "<DayByDayTable daily={daily} />",
+    "Day by day",
+    "Median queue time",
+    "Checks passed",
+    "Median check runtime",
+    "No recorded days yet. This table fills in",
+    "max-w-full overflow-x-auto",
+  ]) {
+    assert.ok(statsTab.includes(label), `Statistics tab carries ${label}`);
+  }
   assert.ok(panels.includes("One-click queue controls"), "Overview controls are prominent");
   assert.ok(panels.includes('variant === "overview"'), "Overview reuses the queue controls");
 });
