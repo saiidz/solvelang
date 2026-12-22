@@ -214,3 +214,67 @@ export function buildAcceptRequest(rawAccountId: string): { accountId: string } 
   const accountId = rawAccountId.trim();
   return /^acct_[a-f0-9]{32}$/.test(accountId) ? { accountId } : null;
 }
+
+// --- Live Center home (owner order Dec 21, 2026) ---------------------
+// Merge Governance lives in the Live Center now; these helpers own
+// the tenant-scoped paths and the first-repository choice so the
+// board component stays I/O-only and the shapes stay pinned here.
+
+export type MgovSelectedRepo = { owner: string; repo: string; fullName: string };
+
+export function selectedRepo(fullName: string): MgovSelectedRepo | null {
+  const split = splitRepoFullName(fullName);
+  return split ? { owner: split.owner, repo: split.repo, fullName } : null;
+}
+
+// The repository the Live Center opens on: the first connected
+// repository with a governable name, or null when none is connected
+// yet (the screen then shows the Connect GitHub state). Bindings
+// carry no governance flag, so no repository is claimed governed
+// here — the board read itself is the proof.
+export function initialRepository(
+  repositories: readonly { fullName: string }[],
+): MgovSelectedRepo | null {
+  for (const repository of repositories) {
+    const target = selectedRepo(repository.fullName);
+    if (target) return target;
+  }
+  return null;
+}
+
+export function mgovBoardPath(repo: MgovSelectedRepo): string {
+  return `/customer/merge-governance/board?owner=${encodeURIComponent(repo.owner)}&repo=${encodeURIComponent(repo.repo)}`;
+}
+
+export function mgovDecisionsPath(fullName: string, limit = 25): string {
+  return `/customer/merge-governance/decisions?repo=${encodeURIComponent(fullName)}&limit=${limit}`;
+}
+
+export type MgovDecisionRow = {
+  ts?: string;
+  action?: string;
+  repo?: string;
+  reason?: string;
+  pr?: number;
+};
+
+// Defensive read of the decisions list: typed rows only, anything
+// else drops out rather than rendering half-typed.
+export function normalizeDecisions(raw: unknown): MgovDecisionRow[] {
+  if (!raw || typeof raw !== "object") return [];
+  const list = (raw as Record<string, unknown>).decisions;
+  if (!Array.isArray(list)) return [];
+  const rows: MgovDecisionRow[] = [];
+  for (const entry of list) {
+    if (!entry || typeof entry !== "object") continue;
+    const record = entry as Record<string, unknown>;
+    rows.push({
+      ts: typeof record.ts === "string" ? record.ts : undefined,
+      action: typeof record.action === "string" ? record.action : undefined,
+      repo: typeof record.repo === "string" ? record.repo : undefined,
+      reason: typeof record.reason === "string" ? record.reason : undefined,
+      pr: typeof record.pr === "number" ? record.pr : undefined,
+    });
+  }
+  return rows;
+}
