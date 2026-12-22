@@ -643,6 +643,7 @@ test("liveCenterTabFromHash resolves the Minutes deep link and every tab id", ()
   assert.equal(liveCenterTabFromHash("#prs"), "prs");
   assert.equal(liveCenterTabFromHash("#queue"), "queue");
   assert.equal(liveCenterTabFromHash("#inbox"), "inbox");
+  assert.equal(liveCenterTabFromHash("#seats"), "seats");
   assert.equal(liveCenterTabFromHash("minutes"), "minutes");
 });
 

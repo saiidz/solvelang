@@ -1555,6 +1555,7 @@ export type LiveCenterTabId =
   | "stats"
   | "config"
   | "inbox"
+  | "seats"
   | "minutes";
 
 export const LIVE_CENTER_TAB_IDS: readonly LiveCenterTabId[] = [
@@ -1566,6 +1567,7 @@ export const LIVE_CENTER_TAB_IDS: readonly LiveCenterTabId[] = [
   "stats",
   "config",
   "inbox",
+  "seats",
   "minutes",
 ];
 

@@ -8,6 +8,11 @@ import {
   buildInviteRequest,
   buildModeRequest,
   governanceState,
+  initialRepository,
+  mgovBoardPath,
+  mgovDecisionsPath,
+  normalizeDecisions,
+  selectedRepo,
   pauseNowWindow,
   pauseRules,
   queueSections,
@@ -153,4 +158,35 @@ test("the account screen derives the tenant from the session and never sends one
   assert.ok(screen.includes('"/customer/merge-governance/rules"'), "rules go through the tenant proxy");
   assert.equal(screen.includes("tenantId:"), false, "no client-supplied tenant id anywhere in the screen");
   assert.equal(screen.includes("x-admin-token"), false, "the pilot admin token never reaches the browser");
+});
+
+test("Live Center opens on the first governable connected repository", () => {
+  assert.deepEqual(initialRepository([{ fullName: "acme/alpha" }, { fullName: "acme/beta" }]), {
+    owner: "acme",
+    repo: "alpha",
+    fullName: "acme/alpha",
+  });
+  assert.deepEqual(initialRepository([{ fullName: "no-slash" }, { fullName: "acme/beta" }])?.fullName, "acme/beta");
+  assert.equal(initialRepository([]), null);
+  assert.equal(selectedRepo("../escaped"), null);
+});
+
+test("tenant board and decisions paths are encoded and carry no tenant id", () => {
+  const repo = selectedRepo("acme/alpha.beta-1");
+  assert.ok(repo);
+  assert.equal(mgovBoardPath(repo), "/customer/merge-governance/board?owner=acme&repo=alpha.beta-1");
+  assert.equal(mgovDecisionsPath("acme/alpha"), "/customer/merge-governance/decisions?repo=acme%2Falpha&limit=25");
+  assert.equal(mgovBoardPath(repo).includes("tenant"), false);
+});
+
+test("normalizeDecisions keeps typed rows and drops junk", () => {
+  assert.deepEqual(
+    normalizeDecisions({ decisions: [{ ts: "2026-12-21T00:00:00Z", action: "merge", reason: "gate green", pr: 7 }, "junk", null, { action: 3 }] }),
+    [
+      { ts: "2026-12-21T00:00:00Z", action: "merge", repo: undefined, reason: "gate green", pr: 7 },
+      { ts: undefined, action: undefined, repo: undefined, reason: undefined, pr: undefined },
+    ],
+  );
+  assert.deepEqual(normalizeDecisions(null), []);
+  assert.deepEqual(normalizeDecisions({ decisions: "nope" }), []);
 });
