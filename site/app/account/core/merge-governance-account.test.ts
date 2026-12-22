@@ -281,12 +281,14 @@ test("normalizeDecisions keeps typed rows and drops junk", () => {
   assert.deepEqual(normalizeDecisions({ decisions: "nope" }), []);
 });
 
-test("Queue dashboard is the approved sidebar console first screen", () => {
+test("Queue dashboard is the approved top-menu console first screen", () => {
   const board = readFileSync("app/account/live-center/LiveCenterBoard.tsx", "utf8");
   const console_ = readFileSync("app/account/live-center/LiveCenterConsole.tsx", "utf8");
   const stats = readFileSync("app/account/live-center/LiveCenterStats.tsx", "utf8");
   const panels = readFileSync("app/account/live-center/LiveCenterGovernance.tsx", "utf8");
-  // Sidebar: 7 governance tabs + ACCOUNT section (additive principle).
+  // Top menu below the activated repository bar: QUEUE + GOVERNANCE
+  // + ACCOUNT groups (additive principle). One sidebar only — the
+  // account rail; the console sidebar is gone.
   for (const label of [
     'section: "Queue"',
     'section: "Governance"',
@@ -306,10 +308,17 @@ test("Queue dashboard is the approved sidebar console first screen", () => {
     'label: "Minutes"',
     "Merge Governance ›",
     "Governor App:",
-    "live-center-sidebar",
+    "live-center-top-menu",
+    "const TOP_MENU:",
   ]) {
-    assert.ok(board.includes(label), `Sidebar console carries ${label}`);
+    assert.ok(board.includes(label), `Top-menu console carries ${label}`);
   }
+  assert.ok(!board.includes("live-center-sidebar"), "console sidebar is gone — one sidebar only");
+  assert.ok(!board.includes("248px"), "no console sidebar column remains");
+  assert.ok(
+    board.indexOf("<RepositoryPanel") < board.indexOf('id="live-center-top-menu"'),
+    "top menu renders below the activated repository bar",
+  );
   for (const label of [
     "Merge Governance console",
     "Queue dashboard",
