@@ -1,0 +1,616 @@
+"use client";
+
+// Approved sidebar console panes (owner order Dec 22, 2026; Dec 16
+// preview checklist): Queue dashboard, Queue settings (1-click),
+// Priorities & scopes, Protections & freezes, Activity log, and
+// Conflict resolution. Real data only: every number reads the tenant
+// board / decisions payloads, and every control the backend does not
+// support yet renders an honest "not wired yet" state — never a
+// fake apply, toast, or mock number. Wired today: Freeze queue /
+// Unfreeze (freeze-window rules), Pause merges (Queue settings,
+// via QueueControls), and batch size (rules write).
+
+import { useState, type ReactNode } from "react";
+import {
+  formatDurationMs,
+  formatFreezeInstant,
+  formatRelativeTime,
+  sevenDaySummary,
+  type LiveCenterBoardView,
+} from "@/app/account/core/live-center";
+import {
+  batchSizeRules,
+  browserTimeZone,
+  freezeWindowLine,
+  governanceState,
+  pauseRules,
+  resumeRules,
+  type MgovDecisionRow,
+} from "@/app/account/core/merge-governance-account";
+import { LiveCenterQueue } from "@/app/account/live-center/LiveCenterQueue";
+import { OverviewStatistics } from "@/app/account/live-center/LiveCenterStats";
+import { LC_BTN, LC_PANEL, githubPrUrl } from "@/app/account/live-center/LiveCenterPrRows";
+
+export const LC_CARD = "rounded-3xl border border-line bg-panel p-4 sm:p-5";
+export const LC_PRIMARY =
+  "inline-flex min-h-11 items-center justify-center rounded-xl px-4 py-2 text-sm font-semibold text-white transition hover:opacity-90 disabled:cursor-not-allowed disabled:opacity-50";
+export const LC_PRIMARY_STYLE = {
+  backgroundImage: "linear-gradient(135deg,#1768FF,#2F82FF)",
+} as const;
+export const LC_NAVY_STYLE = {
+  backgroundImage: "linear-gradient(160deg,#071B36,#17335A)",
+} as const;
+
+export function NotWired({ children }: { children: ReactNode }) {
+  return (
+    <p className="mt-2 rounded-xl border border-dashed border-line bg-panel-inset px-3 py-2 text-xs leading-relaxed text-muted">
+      <span className="font-semibold text-body">Not wired yet.</span> {children}
+    </p>
+  );
+}
+
+function HonestToggle({ label, detail }: { label: string; detail: string }) {
+  return (
+    <li className="flex flex-wrap items-center gap-3 py-3">
+      <div className="min-w-0 flex-1 basis-64">
+        <p className="font-medium text-ink">{label}</p>
+        <p className="mt-0.5 text-sm text-muted">{detail}</p>
+      </div>
+      <button
+        type="button"
+        disabled
+        aria-disabled="true"
+        title="Not wired yet — the backend does not accept this setting yet, so this switch cannot change anything."
+        className="inline-flex min-h-11 cursor-not-allowed items-center rounded-full border border-line bg-panel-alt px-4 py-2 text-sm font-semibold text-muted opacity-70"
+      >
+        Not wired yet
+      </button>
+    </li>
+  );
+}
+
+function StatCard({ label, value, note }: { label: string; value: string; note: string }) {
+  return (
+    <div className={LC_CARD}>
+      <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
+      <p className="mt-1 font-mono text-3xl font-bold text-ink">{value}</p>
+      <p className="mt-2 text-xs leading-relaxed text-muted">{note}</p>
+    </div>
+  );
+}
+
+export function QueueDashboard({
+  board,
+  busy,
+  onWriteRules,
+  onOpenSettings,
+}: {
+  board: LiveCenterBoardView;
+  busy: boolean;
+  onWriteRules: (rules: Record<string, unknown>) => void;
+  onOpenSettings: () => void;
+}) {
+  const week = sevenDaySummary(board.history);
+  const state = governanceState(board);
+  const frozen = state.kind !== "active";
+  const head = board.pullRequests[0] ?? null;
+  return (
+    <div className="space-y-4">
+      <section aria-label="Merge Governance console" className={LC_CARD}>
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-accent">
+              Merge Governance console
+            </p>
+            <h2 className="mt-1 text-lg font-bold text-ink">Queue dashboard</h2>
+            <p className="mt-1 text-sm text-muted">
+              {board.pullRequests.length} queued pull request
+              {board.pullRequests.length === 1 ? "" : "s"}
+              {head ? ` · Head of queue: #${head.number ?? "?"} ${head.title}` : " · Head of queue: none"}
+              {board.batch.proposed
+                ? ` · Batch forming: ${board.batch.members.map((m) => `#${m.number ?? "?"}`).join(", ")}`
+                : ""}
+            </p>
+          </div>
+          <span
+            className={`rounded-full px-3 py-1 text-xs font-semibold ${
+              frozen ? "bg-warning-soft text-warning" : "bg-success-soft text-success"
+            }`}
+          >
+            {state.kind === "paused" ? "Paused" : state.kind === "frozen" ? "Frozen" : "Active"}
+          </span>
+        </div>
+
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+          <StatCard
+            label="In queue now"
+            value={String(board.pullRequests.length)}
+            note="Open pull requests in queue order on the latest board read."
+          />
+          <StatCard
+            label="Merged · 7 days"
+            value={String(week.merged)}
+            note={`Sum of merged over the last ${week.days.length} recorded day${week.days.length === 1 ? "" : "s"}.`}
+          />
+          <StatCard
+            label="Dequeued · 7 days"
+            value={String(week.removed)}
+            note="Left the queue without merging, with reasons in the Dequeued filter below."
+          />
+          <StatCard
+            label="Avg queue time"
+            value={week.queueTimeMedianMs !== null ? formatDurationMs(week.queueTimeMedianMs) : "—"}
+            note={
+              week.queueTimeMedianMs !== null
+                ? "Median of the recorded daily queue-time medians (the board reports medians, not a mean)."
+                : "No merged pull request has a recorded queue time in the last 7 recorded days."
+            }
+          />
+        </div>
+
+        {frozen ? (
+          <p role="status" className="mt-4 rounded-xl border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
+            Queue {state.kind === "paused" ? "paused" : "frozen"}
+            {state.frozenUntil ? ` until ${formatFreezeInstant(state.frozenUntil)}` : ""} — no
+            merge-bound batches are planned while this is in force.
+          </p>
+        ) : null}
+
+        <div className="mt-4 flex flex-wrap gap-2">
+          {frozen ? (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onWriteRules(resumeRules())}
+              className={LC_PRIMARY}
+              style={LC_PRIMARY_STYLE}
+            >
+              Unfreeze queue
+            </button>
+          ) : (
+            <button
+              type="button"
+              disabled={busy}
+              onClick={() => onWriteRules(pauseRules(browserTimeZone()))}
+              className={LC_PRIMARY}
+              style={LC_PRIMARY_STYLE}
+            >
+              Freeze queue
+            </button>
+          )}
+          <button
+            type="button"
+            disabled
+            aria-disabled="true"
+            title="Not wired yet — there is no separate pause-batching endpoint; Freeze queue above is the wired stop, and Pause merges lives in Queue settings."
+            className="inline-flex min-h-11 cursor-not-allowed items-center rounded-xl border border-line bg-panel-alt px-4 py-2 text-sm font-semibold text-muted opacity-70"
+          >
+            Pause batching — not wired yet
+          </button>
+          <button type="button" onClick={onOpenSettings} className={`${LC_BTN} min-h-11`}>
+            Queue settings
+          </button>
+        </div>
+        <p className="mt-2 text-xs text-muted">
+          Freeze queue writes an all-day freeze window through the rules endpoint and re-reads the
+          board — the banner above is the board&apos;s own reported state, never a blind flip.
+        </p>
+      </section>
+
+      <LiveCenterQueue board={board} />
+      <OverviewStatistics board={board} />
+    </div>
+  );
+}
+
+function Stepper({
+  label,
+  value,
+  onChange,
+  disabled,
+  hint,
+}: {
+  label: string;
+  value: number;
+  onChange?: (value: number) => void;
+  disabled?: boolean;
+  hint: string;
+}) {
+  const btn =
+    "inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-panel px-3 text-base font-bold text-body disabled:cursor-not-allowed disabled:opacity-50";
+  return (
+    <div className={LC_CARD}>
+      <p className="font-semibold text-ink">{label}</p>
+      <p className="mt-1 text-sm text-muted">{hint}</p>
+      <div className="mt-3 flex items-center gap-2">
+        <button type="button" aria-label={`Decrease ${label}`} disabled={disabled || value <= 1} onClick={() => onChange?.(value - 1)} className={btn}>
+          −
+        </button>
+        <span aria-label={`${label} value`} className="min-w-12 text-center font-mono text-xl font-bold text-ink">
+          {value}
+        </span>
+        <button type="button" aria-label={`Increase ${label}`} disabled={disabled || value >= 50} onClick={() => onChange?.(value + 1)} className={btn}>
+          +
+        </button>
+      </div>
+      {disabled ? <NotWired>The rules endpoint does not accept this setting yet; the value shown is not saved or applied.</NotWired> : null}
+    </div>
+  );
+}
+
+function Segmented({ label, options, hint }: { label: string; options: string[]; hint: string }) {
+  return (
+    <div className={LC_CARD}>
+      <p className="font-semibold text-ink">{label}</p>
+      <p className="mt-1 text-sm text-muted">{hint}</p>
+      <div className="mt-3 flex flex-wrap gap-1 rounded-full border border-line bg-panel-inset p-1" role="group" aria-label={label}>
+        {options.map((option) => (
+          <button
+            key={option}
+            type="button"
+            disabled
+            aria-disabled="true"
+            title="Not wired yet — the backend does not accept this setting yet."
+            className="min-h-11 flex-1 cursor-not-allowed rounded-full px-3 py-2 text-sm font-semibold text-muted opacity-70"
+          >
+            {option}
+          </button>
+        ))}
+      </div>
+      <NotWired>The rules endpoint does not accept this setting yet; nothing here is saved or applied.</NotWired>
+    </div>
+  );
+}
+
+export function QueueSettings({
+  board,
+  busy,
+  onWriteRules,
+  onInvalidBatch,
+}: {
+  board: LiveCenterBoardView;
+  busy: boolean;
+  onWriteRules: (rules: Record<string, unknown>) => void;
+  onInvalidBatch: () => void;
+}) {
+  const reported = board.rules?.batchSize ?? board.batch.batchSize ?? 1;
+  const [batchSize, setBatchSize] = useState(reported > 0 ? reported : 1);
+  const queued = board.pullRequests.length;
+  const batches = queued > 0 ? Math.ceil(queued / batchSize) : 0;
+  const savedRuns = queued > 0 ? queued - batches : 0;
+  const simulated = board.pullRequests.slice(0, batchSize);
+
+  function apply() {
+    const rules = batchSizeRules(batchSize);
+    if (!rules) {
+      onInvalidBatch();
+      return;
+    }
+    onWriteRules(rules);
+  }
+
+  return (
+    <section aria-label="Queue settings" className="space-y-4">
+      <div>
+        <h2 className="text-lg font-bold text-ink">Queue settings (1-click)</h2>
+        <p className="mt-1 max-w-3xl text-sm text-muted">
+          Batch size is wired to the rules endpoint today. Every other control below says plainly
+          that it is not wired yet — Apply saves batch size only and never pretends the rest applied.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <Stepper
+          label="Batch size"
+          value={batchSize}
+          onChange={setBatchSize}
+          hint={`Pull requests checked as one combined tree. Board currently reports ${reported > 0 ? reported : "no batch size"}.`}
+        />
+        <Stepper label="Parallel checks" value={1} disabled hint="How many batches may check at the same time." />
+        <Segmented label="Batch wait" options={["0 min", "5 min", "10 min"]} hint="How long the head batch waits to fill before checking." />
+        <Segmented label="Scheduling" options={["Serial", "Parallel", "Isolated"]} hint="How batches are scheduled against each other." />
+      </div>
+      <div className={LC_CARD}>
+        <ul className="divide-y divide-line">
+          <HonestToggle label="Speculative checks" detail="Check the next batch before the head lands, so a green head never waits on checks." />
+        </ul>
+      </div>
+      <div className="flex flex-wrap items-center gap-3">
+        <button type="button" disabled={busy} onClick={apply} className={LC_PRIMARY} style={LC_PRIMARY_STYLE}>
+          Apply in one click →
+        </button>
+        <p className="text-sm text-muted">
+          Saves batch size {batchSize} through the rules endpoint — no configuration pull request.
+          The board re-reads and shows the reported value.
+        </p>
+      </div>
+
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className={LC_CARD}>
+          <h3 className="font-semibold text-ink">Performance calculator</h3>
+          {queued === 0 ? (
+            <p className="mt-2 text-sm text-muted">
+              The queue is empty right now, so there is nothing real to calculate from. This fills
+              in from the live queue — no sample numbers.
+            </p>
+          ) : (
+            <p className="mt-2 text-sm leading-relaxed text-body">
+              From the live queue: {queued} queued pull request{queued === 1 ? "" : "s"} at batch
+              size {batchSize} form {batches} combined-tree check{batches === 1 ? "" : "s"} instead
+              of {queued} individual ones — {savedRuns} fewer check run{savedRuns === 1 ? "" : "s"}{" "}
+              if every batch passes first try. Arithmetic on the real queue, not a promise: a
+              failing batch splits and re-checks.
+            </p>
+          )}
+        </div>
+        <div className={LC_CARD}>
+          <h3 className="font-semibold text-ink">PR simulator</h3>
+          {simulated.length === 0 ? (
+            <p className="mt-2 text-sm text-muted">
+              No queued pull requests to simulate with. When the queue has pull requests, the first
+              batch at the chosen size is shown here in real queue order.
+            </p>
+          ) : (
+            <>
+              <p className="mt-2 text-sm text-muted">First batch at size {batchSize}, in real queue order:</p>
+              <ul className="mt-2 space-y-1 text-sm text-body">
+                {simulated.map((pr) => (
+                  <li key={pr.number ?? pr.title} className="break-words">
+                    <span className="font-mono font-semibold text-ink">#{pr.number ?? "—"}</span> {pr.title}
+                  </li>
+                ))}
+              </ul>
+            </>
+          )}
+        </div>
+      </div>
+
+      <div className={LC_CARD}>
+        <h3 className="font-semibold text-ink">What Apply actually does</h3>
+        <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-body">
+          <li>Writes the batch size to this repository&apos;s merge rules (rules endpoint).</li>
+          <li>The planner uses it for the next batch it forms — batches already checking finish as they are.</li>
+          <li>This page re-reads the board and shows the reported value; a rejected write shows the server&apos;s own error.</li>
+        </ol>
+      </div>
+    </section>
+  );
+}
+
+export function PrioritiesScopes({ board }: { board: LiveCenterBoardView }) {
+  const labels = board.rules?.priorityLabels ?? [];
+  const scopes = new Map<string, number>();
+  for (const pr of board.pullRequests) {
+    const scope = pr.baseRef || board.defaultBranch || "default branch";
+    scopes.set(scope, (scopes.get(scope) ?? 0) + 1);
+  }
+  return (
+    <section aria-label="Priorities and scopes" className="space-y-4">
+      <div>
+        <h2 className="text-lg font-bold text-ink">Priorities &amp; scopes</h2>
+        <p className="mt-1 max-w-3xl text-sm text-muted">
+          Priority labels in force:{" "}
+          {labels.length > 0 ? (
+            <span className="font-mono font-semibold text-body">{labels.join(", ")}</span>
+          ) : (
+            "none reported — pull requests are planned strictly in queue order."
+          )}
+        </p>
+      </div>
+      <div className={LC_CARD}>
+        <h3 className="font-semibold text-ink">Priority rules</h3>
+        <ul className="divide-y divide-line">
+          <HonestToggle label="Priority labels jump the queue" detail="Labelled pull requests are planned ahead of the rest; the labels in force are shown above." />
+          <HonestToggle label="Hotfix fast lane" detail="A dedicated lane for urgent fixes, checked ahead of the normal queue." />
+          <HonestToggle label="Author fairness" detail="Round-robin between authors so one large stack cannot starve everyone else." />
+          <HonestToggle label="Age boost" detail="Pull requests waiting longest rise gradually so nothing waits forever." />
+        </ul>
+        <NotWired>These rule switches are not accepted by the rules endpoint yet. The priority labels above are the board&apos;s reported state.</NotWired>
+      </div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
+        <div className={LC_CARD}>
+          <h3 className="font-semibold text-ink">Per-scope parallel queues</h3>
+          {scopes.size === 0 ? (
+            <p className="mt-2 text-sm text-muted">No queued pull requests, so no scopes are active right now.</p>
+          ) : (
+            <ul className="mt-2 space-y-1 text-sm text-body">
+              {[...scopes.entries()].map(([scope, count]) => (
+                <li key={scope}>
+                  <span className="font-mono font-semibold text-ink">{scope}</span> — {count} queued
+                </li>
+              ))}
+            </ul>
+          )}
+          <NotWired>Scope splitting is not wired yet; the scopes above are the real base branches in the queue today, merged in one queue.</NotWired>
+        </div>
+        <div className={LC_CARD}>
+          <h3 className="font-semibold text-ink">Barrier scope</h3>
+          <p className="mt-2 text-sm text-muted">
+            A barrier makes every scope wait until all of them are green, for changes that must land
+            together.
+          </p>
+          <NotWired>No barrier is reported by the board and the endpoint does not accept one yet.</NotWired>
+          <h3 className="mt-4 font-semibold text-ink">Batch bisection</h3>
+          <p className="mt-2 text-sm text-muted">
+            When a batch of {board.rules?.batchSize ?? board.batch.batchSize ?? "—"} fails its
+            combined check, it splits in half and re-checks, narrowing to the one pull request that
+            broke it while the rest keep moving.
+          </p>
+          <div aria-hidden="true" className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-body">
+            <span className="rounded-full border border-line bg-panel-inset px-3 py-1">Batch</span>
+            <span>→</span>
+            <span className="rounded-full border border-line bg-panel-inset px-3 py-1">Half A</span>
+            <span className="rounded-full border border-line bg-panel-inset px-3 py-1">Half B</span>
+            <span>→</span>
+            <span className="rounded-full bg-danger-soft px-3 py-1 text-danger">Culprit dequeued</span>
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function ProtectionsFreezes({ board }: { board: LiveCenterBoardView }) {
+  const windows = board.rules?.freezeWindows ?? [];
+  const required = board.rules?.requiredChecks ?? null;
+  return (
+    <section aria-label="Protections and freezes" className="space-y-4">
+      <div>
+        <h2 className="text-lg font-bold text-ink">Protections &amp; freezes</h2>
+        <p className="mt-1 max-w-3xl text-sm text-muted">
+          Required gate:{" "}
+          {required && required.length > 0 ? (
+            <span className="font-mono font-semibold text-body">{required.join(", ")}</span>
+          ) : (
+            "discovered from branch protection — a pull request merges only when its required checks are green."
+          )}
+        </p>
+      </div>
+      <div className={LC_CARD}>
+        <h3 className="font-semibold text-ink">Merge protections</h3>
+        <ul className="divide-y divide-line">
+          <HonestToggle label="Require green gate" detail="The required check must report green on the newest commit before merging." />
+          <HonestToggle label="Require review approval" detail="At least one approving review before a pull request can enter a batch." />
+          <HonestToggle label="Dismiss stale approvals" detail="A new commit dismisses approvals given to the old code." />
+          <HonestToggle label="Block force-push to queue branches" detail="Queued branches cannot be rewritten under the queue." />
+        </ul>
+        <NotWired>Protection switches are not accepted by the rules endpoint yet; the gate above is the board&apos;s reported state.</NotWired>
+      </div>
+      <div className={LC_CARD}>
+        <h3 className="font-semibold text-ink">Scheduled freezes</h3>
+        {windows.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No freezes are scheduled. Merges run whenever the queue is ready.</p>
+        ) : (
+          <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
+            {windows.map((window, index) => (
+              <li key={`${window.startHHMM}-${window.endHHMM}-${index}`} className="rounded-3xl border border-line bg-panel-inset p-4">
+                <p className="font-semibold text-ink">{freezeWindowLine(window)}</p>
+                <p className="mt-1 text-sm text-muted">No merge-bound batches are planned while this window is in force.</p>
+              </li>
+            ))}
+          </ul>
+        )}
+        {board.summary.frozen && board.summary.frozenUntil ? (
+          <p className="mt-3 text-sm text-warning">In force now — merges resume at {formatFreezeInstant(board.summary.frozenUntil)}.</p>
+        ) : board.summary.nextFreezeAt ? (
+          <p className="mt-3 text-sm text-muted">Next freeze starts {formatFreezeInstant(board.summary.nextFreezeAt)}.</p>
+        ) : null}
+      </div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className={LC_CARD}>
+          <h3 className="font-semibold text-ink">Enforcement ruleset</h3>
+          <p className="mt-2 text-sm text-muted">Install a GitHub ruleset so only the Governor can merge to the default branch.</p>
+          <button type="button" disabled aria-disabled="true" title="Not wired yet — no ruleset-install endpoint exists yet." className="mt-3 inline-flex min-h-11 cursor-not-allowed items-center rounded-xl border border-line bg-panel-alt px-4 py-2 text-sm font-semibold text-muted opacity-70">
+            Install enforcement ruleset — not wired yet
+          </button>
+        </div>
+        <div className={LC_CARD}>
+          <h3 className="font-semibold text-ink">Org policies</h3>
+          <NotWired>Organisation-wide policy inheritance is not reported by the board yet.</NotWired>
+        </div>
+        <div className={LC_CARD}>
+          <h3 className="font-semibold text-ink">Comment commands</h3>
+          <NotWired>Queue commands from pull-request comments are not wired yet; use this console.</NotWired>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function ActivityLog({ decisions }: { decisions: MgovDecisionRow[] }) {
+  return (
+    <section aria-label="Activity log" className="space-y-4">
+      <div>
+        <h2 className="text-lg font-bold text-ink">Activity log</h2>
+        <p className="mt-1 max-w-3xl text-sm text-muted">
+          Governor decisions for this repository, newest first, with the reason each was made.
+        </p>
+      </div>
+      <div className={LC_PANEL}>
+        {decisions.length === 0 ? (
+          <p className="text-sm text-muted">
+            No decisions recorded yet for this repository. Entries appear here as the Governor acts —
+            nothing is back-filled.
+          </p>
+        ) : (
+          <ul className="divide-y divide-line">
+            {decisions.map((decision, index) => (
+              <li key={`${decision.ts ?? ""}-${index}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3">
+                <span className="rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">
+                  {decision.action ?? "decision"}
+                </span>
+                {decision.pr ? <span className="font-mono text-sm font-semibold text-ink">#{decision.pr}</span> : null}
+                <span className="min-w-0 flex-1 basis-64 break-words text-sm text-body">
+                  {decision.reason || "No reason recorded."}
+                </span>
+                <span className="text-xs text-muted">
+                  {decision.ts ? `${formatFreezeInstant(decision.ts)} · ${formatRelativeTime(decision.ts)}` : "time not recorded"}
+                </span>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        <div className={LC_CARD}>
+          <h3 className="font-semibold text-ink">Flaky-check engine</h3>
+          <NotWired>Flaky-check detection is not reported by the board yet; failing checks name themselves on each pull-request row.</NotWired>
+        </div>
+        <div className={LC_CARD}>
+          <h3 className="font-semibold text-ink">Slack notifications</h3>
+          <NotWired>No Slack integration is wired yet.</NotWired>
+        </div>
+        <div className={LC_CARD}>
+          <h3 className="font-semibold text-ink">Queue API</h3>
+          <NotWired>No customer Queue API keys are issued yet; this console is the control surface.</NotWired>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+export function ConflictResolution({ board }: { board: LiveCenterBoardView }) {
+  const conflicts = board.pullRequests.filter((pr) => pr.mergeableState === "dirty");
+  const shapes = [
+    { name: "Lockfiles", detail: "package-lock, yarn.lock, Cargo.lock and friends — regenerated, then re-gated." },
+    { name: "Changelogs", detail: "Append-only entries from both sides kept, in date order, then re-gated." },
+    { name: "Generated files", detail: "Regenerated from source instead of hand-merged, then re-gated." },
+  ];
+  return (
+    <section aria-label="Conflict resolution" className="space-y-4">
+      <div>
+        <h2 className="text-lg font-bold text-ink">Conflict resolution</h2>
+        <p className="mt-1 max-w-3xl text-sm text-muted">
+          Mechanical shapes only — lockfiles, changelogs, generated files — always re-gated after
+          resolution. Anything semantic goes to a person; the Governor never guesses at meaning.
+        </p>
+      </div>
+      <div className="grid grid-cols-1 gap-3 md:grid-cols-3">
+        {shapes.map((shape) => (
+          <div key={shape.name} className={LC_CARD}>
+            <h3 className="font-semibold text-ink">{shape.name}</h3>
+            <p className="mt-2 text-sm text-muted">{shape.detail}</p>
+            <NotWired>Automatic resolution is not wired yet — conflicts wait for the author today.</NotWired>
+          </div>
+        ))}
+      </div>
+      <div className={LC_PANEL}>
+        <h3 className="font-semibold text-ink">Conflicts in the queue now</h3>
+        {conflicts.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No queued pull request has merge conflicts on the latest board read.</p>
+        ) : (
+          <ul className="mt-2 divide-y divide-line">
+            {conflicts.map((pr) => (
+              <li key={pr.number ?? pr.title} className="py-3">
+                <a href={githubPrUrl(board.repoLabel, pr.number)} target="_blank" rel="noreferrer" className="break-words font-semibold text-ink underline-offset-2 hover:underline">
+                  #{pr.number ?? "—"} {pr.title}
+                </a>
+                <span className="ml-2 rounded-full bg-danger-soft px-3 py-1 text-xs font-semibold text-danger">Conflicts</span>
+                <p className="mt-1 text-sm text-muted">Semantic or mechanical, this one waits for its author to resolve and push.</p>
+              </li>
+            ))}
+          </ul>
+        )}
+      </div>
+    </section>
+  );
+}

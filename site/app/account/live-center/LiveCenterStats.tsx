@@ -8,7 +8,7 @@
 // is back-filled or estimated.
 
 import type { LiveCenterBoardView, LiveCenterHistoryDay } from "@/app/account/core/live-center";
-import { formatDurationMs } from "@/app/account/core/live-center";
+import { formatDurationMs, sevenDaySummary } from "@/app/account/core/live-center";
 import { LC_PANEL } from "@/app/account/live-center/LiveCenterPrRows";
 
 function Sparkline({
@@ -349,6 +349,107 @@ function DayByDayTable({ daily }: { daily: LiveCenterHistoryDay[] }) {
   );
 }
 
+
+// Approved Statistics graphics (Dec 16 checklist): four 7-day panels
+// from real history fields only. A panel whose fields the payload
+// never reported renders an honest empty state naming the missing
+// data — never mock numbers.
+function BarRows({
+  rows,
+}: {
+  rows: { label: string; value: number | null; display: string; className: string }[];
+}) {
+  const max = Math.max(1, ...rows.map((row) => row.value ?? 0));
+  return (
+    <ul className="mt-3 space-y-2">
+      {rows.map((row) => (
+        <li key={row.label} className="flex items-center gap-3 text-sm">
+          <span className="w-36 min-w-0 shrink-0 truncate text-body">{row.label}</span>
+          <span aria-hidden="true" className="h-2.5 flex-1 overflow-hidden rounded-full bg-panel-alt">
+            {row.value !== null ? (
+              <span className={`block h-full ${row.className}`} style={{ width: `${(row.value / max) * 100}%` }} />
+            ) : null}
+          </span>
+          <span className="shrink-0 font-mono font-semibold text-ink">{row.display}</span>
+        </li>
+      ))}
+    </ul>
+  );
+}
+
+function GraphicsPanels({ board }: { board: LiveCenterBoardView }) {
+  const week = sevenDaySummary(board.history);
+  const days = week.days;
+  const noDays = days.length === 0;
+  const emptyNote = (missing: string) => (
+    <p className="mt-3 text-sm text-muted">
+      No data yet — {missing} Nothing is estimated or back-filled.
+    </p>
+  );
+  const panel = "rounded-3xl border border-line bg-panel p-4 sm:p-5";
+  return (
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
+      <div className={panel}>
+        <h3 className="font-semibold text-ink">PR flow · last 7 days</h3>
+        {noDays ? emptyNote("no recorded days of entered/merged/dequeued history yet.") : (
+          <BarRows rows={[
+            { label: "Entered", value: week.entered, display: String(week.entered), className: "bg-accent" },
+            { label: "Merged", value: week.merged, display: String(week.merged), className: "bg-success" },
+            { label: "Dequeued", value: week.removed, display: String(week.removed), className: "bg-muted" },
+          ]} />
+        )}
+      </div>
+      <div className={panel}>
+        <h3 className="font-semibold text-ink">Check results · last 7 days</h3>
+        {week.checksPassed === null && week.checksFailed === null && week.checksPending === null
+          ? emptyNote("the board history does not report checksPassed / checksFailed / checksPending for these days yet.")
+          : (
+            <BarRows rows={[
+              { label: "Passed", value: week.checksPassed, display: week.checksPassed === null ? "not reported" : String(week.checksPassed), className: "bg-success" },
+              { label: "Failed", value: week.checksFailed, display: week.checksFailed === null ? "not reported" : String(week.checksFailed), className: "bg-danger" },
+              { label: "Pending", value: week.checksPending, display: week.checksPending === null ? "not reported" : String(week.checksPending), className: "bg-warning" },
+            ]} />
+          )}
+      </div>
+      <div className={panel}>
+        <h3 className="font-semibold text-ink">Where queue time goes · last 7 days</h3>
+        {week.queueTimeMedianMs === null && week.runtimeMedianMs === null
+          ? emptyNote("no queueTimeMedianMs or runtimeMedianMs recorded yet, so there is no honest split to show.")
+          : (
+            <>
+              <BarRows rows={[
+                { label: "Queue time (median)", value: week.queueTimeMedianMs, display: week.queueTimeMedianMs === null ? "not reported" : formatDurationMs(week.queueTimeMedianMs), className: "bg-accent" },
+                { label: "Check runtime (median)", value: week.runtimeMedianMs, display: week.runtimeMedianMs === null ? "not reported" : formatDurationMs(week.runtimeMedianMs), className: "bg-success" },
+              ]} />
+              <p className="mt-2 text-xs text-muted">
+                Medians of the recorded daily medians. A finer stage-by-stage breakdown (waiting
+                for review vs checks vs batch) is not reported by the board yet.
+              </p>
+            </>
+          )}
+      </div>
+      <div className={panel}>
+        <h3 className="font-semibold text-ink">Wasted runs &amp; throughput · last 7 days</h3>
+        {noDays ? emptyNote("no recorded days yet, so throughput has nothing real behind it.") : (
+          <>
+            <BarRows rows={days.map((day, index) => ({
+              label: day.day || `Day ${index + 1}`,
+              value: day.merged,
+              display: `${day.merged} merged`,
+              className: "bg-success",
+            }))} />
+            <p className="mt-2 text-xs text-muted">
+              Throughput above is real merged-per-day. Wasted runs (re-runs and split-batch
+              repeats) are not reported in board history yet — no wasted-run number is shown until
+              the payload carries one.
+            </p>
+          </>
+        )}
+      </div>
+    </div>
+  );
+}
+
 export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
   const daily: LiveCenterHistoryDay[] = board.history.daily;
   const latest = daily.length > 0 ? daily[daily.length - 1] : null;
@@ -440,6 +541,7 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
         says there is no history yet, that is the truth: recording began when queue history
         switched on, and nothing is back-filled or estimated.
       </p>
+      <GraphicsPanels board={board} />
       <StatGroup title="Merge queue" cards={queueCards} />
       <EnteredVsMergedChart daily={daily} days={period.days || 14} />
       <DayByDayTable daily={daily} />

@@ -18,9 +18,9 @@ import {
   shortSha,
 } from "@/app/account/core/live-center";
 
-export const LC_PANEL = "rounded-2xl border border-line bg-panel p-4 sm:p-5";
+export const LC_PANEL = "rounded-3xl border border-line bg-panel p-4 sm:p-5";
 export const LC_BTN =
-  "inline-block rounded-lg border border-line bg-panel px-3 py-1.5 text-sm text-body transition hover:bg-panel-alt";
+  "inline-flex min-h-11 items-center justify-center rounded-xl border border-line bg-panel px-3 py-1.5 text-sm text-body transition hover:bg-panel-alt";
 export const LC_BTN_SMALL =
   "inline-block rounded-lg border border-line bg-panel px-2.5 py-1 text-xs text-body transition hover:bg-panel-alt";
 
@@ -201,10 +201,12 @@ export function PrRow({
   pr,
   repoLabel,
   showPosition = false,
+  badge,
 }: {
   pr: LiveCenterPullRequest;
   repoLabel: string;
   showPosition?: boolean;
+  badge?: string;
 }) {
   const [expanded, setExpanded] = useState(false);
   const url = githubPrUrl(repoLabel, pr.number);
@@ -231,6 +233,20 @@ export function PrRow({
             >
               {pr.title || "Untitled pull request"}
             </a>
+            {badge ? (
+              <Chip
+                className={
+                  badge === "TESTING"
+                    ? "border-warning bg-warning-soft text-warning"
+                    : badge === "NEXT BATCH"
+                      ? "border-accent bg-accent-soft text-accent"
+                      : "border-line bg-panel text-body"
+                }
+                title="Queue state from the board: TESTING = checks running or failing, NEXT BATCH = in the planner's proposed batch, QUEUED = waiting its turn."
+              >
+                {badge}
+              </Chip>
+            ) : null}
             {pr.draft ? (
               <Chip className="border-violet-300/30 bg-violet-400/10 text-violet-200" title="A draft cannot merge. Only its author can mark it ready for review.">
                 Draft
