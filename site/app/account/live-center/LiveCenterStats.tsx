@@ -1,10 +1,11 @@
 "use client";
 
-// The Statistics tab: queue and check history as small cards, each
-// with today's live or latest recorded value, a 14-day sparkline
-// once history exists, and a plain-language note saying what the
-// number means. Until history accumulates, the cards say so —
-// recording started with queue history, and nothing is back-filled.
+// Statistics for the approved Merge Governance console: the
+// Overview carries the period cards and the 14-day entered-vs-merged
+// chart immediately, while the Statistics tab keeps the full
+// day-by-day queue and check detail. Until history accumulates, the
+// cards say so — recording started with queue history, and nothing
+// is back-filled or estimated.
 
 import type { LiveCenterBoardView, LiveCenterHistoryDay } from "@/app/account/core/live-center";
 import { formatDurationMs } from "@/app/account/core/live-center";
@@ -54,11 +55,21 @@ type StatCard = {
   note: string;
 };
 
-function StatGroup({ title, cards }: { title: string; cards: StatCard[] }) {
+function StatGroup({
+  title,
+  cards,
+  gridClassName = "grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4",
+}: {
+  title: string;
+  cards: StatCard[];
+  gridClassName?: string;
+}) {
   return (
     <div>
-      <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">{title}</h3>
-      <div className="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+      {title ? (
+        <h3 className="mb-2 text-sm font-semibold uppercase tracking-wide text-muted">{title}</h3>
+      ) : null}
+      <div className={gridClassName}>
         {cards.map((card) => (
           <div key={card.title} className={LC_PANEL}>
             <p className="text-xs font-medium uppercase tracking-wide text-muted">{card.title}</p>
@@ -74,6 +85,147 @@ function StatGroup({ title, cards }: { title: string; cards: StatCard[] }) {
 
 const pct = (value: number | null) => (value === null ? "—" : `${value}%`);
 const num = (value: number | null) => (value === null ? "—" : String(value));
+
+
+function EnteredVsMergedChart({ daily, days }: { daily: LiveCenterHistoryDay[]; days: number }) {
+  const entered = daily.reduce((sum, day) => sum + day.entered, 0);
+  const merged = daily.reduce((sum, day) => sum + day.merged, 0);
+  const max = Math.max(1, ...daily.flatMap((day) => [day.entered, day.merged]));
+  return (
+    <div className={LC_PANEL}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h3 className="font-semibold text-ink">Entered vs merged</h3>
+          <p className="mt-1 text-sm text-muted">
+            Daily queue entries and merges over the last {days} days.
+          </p>
+        </div>
+        <div className="flex flex-wrap gap-4 text-xs font-medium text-body">
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-accent" /> Entered
+          </span>
+          <span className="inline-flex items-center gap-1.5">
+            <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-success" /> Merged
+          </span>
+        </div>
+      </div>
+      {daily.length === 0 ? (
+        <div
+          role="img"
+          aria-label={`Entered versus merged, last ${days} days: no recorded days yet, entered 0, merged 0`}
+          className="mt-4 flex h-36 items-end border-b border-line"
+        >
+          <p className="pb-3 text-sm text-muted">
+            No recorded days yet — entered 0 · merged 0. The chart fills in as pull requests
+            enter and merge; nothing is back-filled.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div
+            role="img"
+            aria-label={`Entered versus merged, last ${days} days: ${entered} entered, ${merged} merged`}
+            className="mt-4 flex h-36 items-end gap-1 border-b border-line"
+          >
+            {daily.map((day, index) => (
+              <div
+                key={`${day.day || "day"}-${index}`}
+                title={`${day.day || `Day ${index + 1}`}: ${day.entered} entered, ${day.merged} merged`}
+                className="flex h-full min-w-0 flex-1 items-end justify-center gap-[2px]"
+              >
+                <span
+                  aria-hidden="true"
+                  className={`w-1/2 max-w-3 rounded-t ${day.entered > 0 ? "bg-accent" : "bg-line"}`}
+                  style={{ height: `${Math.max(1, (day.entered / max) * 100)}%` }}
+                />
+                <span
+                  aria-hidden="true"
+                  className={`w-1/2 max-w-3 rounded-t ${day.merged > 0 ? "bg-success" : "bg-line"}`}
+                  style={{ height: `${Math.max(1, (day.merged / max) * 100)}%` }}
+                />
+              </div>
+            ))}
+          </div>
+          <div className="mt-2 flex justify-between gap-3 text-xs text-muted">
+            <span>{daily[0]?.day || "First recorded day"}</span>
+            <span>{daily[daily.length - 1]?.day || "Latest recorded day"}</span>
+          </div>
+        </>
+      )}
+    </div>
+  );
+}
+
+export function OverviewStatistics({ board }: { board: LiveCenterBoardView }) {
+  const daily = board.history.daily;
+  const period = board.history.period;
+  const days = period.days || 14;
+  const mergeRate =
+    period.entered > 0 ? Math.round((period.merged / period.entered) * 1000) / 10 : null;
+  const latestMedian =
+    [...daily].reverse().find((day) => day.queueTimeMedianMs !== null)?.queueTimeMedianMs ?? null;
+  const cards: StatCard[] = [
+    {
+      title: "Entered",
+      value: String(period.entered),
+      series: daily.map((day) => day.entered),
+      seriesLabel: "Pull requests entering the queue per day",
+      note: `Entered the queue in the last ${days} days.`,
+    },
+    {
+      title: "Merged",
+      value: String(period.merged),
+      series: daily.map((day) => day.merged),
+      seriesLabel: "Pull requests merged per day",
+      note: `Merged in the last ${days} days.`,
+    },
+    {
+      title: "Removed",
+      value: String(period.removed),
+      series: daily.map((day) => day.removed),
+      seriesLabel: "Pull requests removed from the queue per day",
+      note: `Left without merging in the last ${days} days.`,
+    },
+    {
+      title: "Merge rate",
+      value: pct(mergeRate),
+      series: daily.map((day) => day.mergedRatePct),
+      seriesLabel: "Share of entered pull requests that merged, per day",
+      note:
+        mergeRate === null
+          ? "No pull requests entered in this period yet, so there is no rate to report."
+          : `Merged as a share of entered over the last ${days} days.`,
+    },
+    {
+      title: "Median queue time",
+      value: latestMedian !== null ? formatDurationMs(latestMedian) : "—",
+      series: daily.map((day) => day.queueTimeMedianMs),
+      seriesLabel: "Median time from entering the queue to merging, per day",
+      note:
+        latestMedian === null
+          ? "No merged pull request has a recorded queue time yet."
+          : "Latest recorded daily median, from entering the queue to merging.",
+    },
+  ];
+
+  return (
+    <section aria-label="Statistics overview" className="space-y-4">
+      <div className="flex flex-wrap items-end justify-between gap-2">
+        <div>
+          <p className="text-xs font-semibold uppercase tracking-wide text-accent">Statistics</p>
+          <h2 className="mt-1 text-lg font-bold text-ink">Last {days} days</h2>
+        </div>
+        <p className="text-sm text-muted">Full day-by-day detail stays in the Statistics tab.</p>
+      </div>
+      <StatGroup
+        title=""
+        cards={cards}
+        gridClassName="grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-5"
+      />
+      <EnteredVsMergedChart daily={daily} days={days} />
+    </section>
+  );
+}
 
 export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
   const daily: LiveCenterHistoryDay[] = board.history.daily;

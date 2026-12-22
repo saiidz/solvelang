@@ -70,6 +70,7 @@ import {
   RepositoryPanel,
   SeatsPanel,
 } from "@/app/account/live-center/LiveCenterGovernance";
+import { OverviewStatistics } from "@/app/account/live-center/LiveCenterStats";
 import {
   LC_BTN,
   LC_PANEL,
@@ -78,12 +79,11 @@ import {
   githubRepoUrl,
   githubRunUrl,
 } from "@/app/account/live-center/LiveCenterPrRows";
-// The seven secondary tab views load on demand: only the Overview
-// and Pull requests views are part of the first paint, so the Queue,
-// Checks, Runners, Statistics, Configuration, Inbox, and Minutes
-// components ship in separate chunks that the browser fetches when
-// a tab is first opened (a hash deep-link counts as opening it).
-// The views themselves are unchanged.
+// The secondary tab views load on demand. Overview statistics ship
+// with the first paint because the approved Merge Governance console
+// puts the dashboard, statistics graphics, and one-click queue
+// controls on Overview immediately; the full Statistics tab keeps
+// the day-by-day detail.
 const LiveCenterQueue = dynamic(() => import("@/app/account/live-center/LiveCenterQueue").then((m) => m.LiveCenterQueue));
 const LiveCenterRuns = dynamic(() => import("@/app/account/live-center/LiveCenterRuns").then((m) => m.LiveCenterRuns));
 const LiveCenterRunners = dynamic(() => import("@/app/account/live-center/LiveCenterRuns").then((m) => m.LiveCenterRunners));
@@ -130,14 +130,20 @@ function runGlyph(status: string): { glyph: string; className: string } {
 
 function Overview({
   board,
+  busy,
   onShowFailing,
   onOpenQueue,
   onOpenInbox,
+  onWriteRules,
+  onInvalidBatch,
 }: {
   board: LiveCenterBoardView;
+  busy: boolean;
   onShowFailing: () => void;
   onOpenQueue: () => void;
   onOpenInbox: () => void;
+  onWriteRules: (rules: Record<string, unknown>) => void;
+  onInvalidBatch: () => void;
 }) {
   const stats = board.stats;
   const head = board.pullRequests[0] ?? null;
@@ -269,8 +275,86 @@ function Overview({
     },
   ];
 
+  const batchLine = board.summary.paused
+    ? "Merges are paused — no batch will form until SolveLang resumes them."
+    : board.summary.frozen
+      ? "Merges are frozen — no batches are planned while the freeze is in force."
+      : board.batch.proposed
+        ? `Batch forming: ${board.batch.members.map((member) => `#${member.number ?? "?"}`).join(", ")} — checked as one combined tree.`
+        : board.batch.blockedBy && board.batch.blockedBy.number !== null
+          ? `No batch is forming — the head, #${board.batch.blockedBy.number}, cannot be batched yet and nothing behind it can jump ahead.`
+          : "No batch is forming right now. Batches form from the head of the queue down.";
+  const queueState = board.summary.paused
+    ? { label: "Paused", className: "bg-warning-soft text-warning" }
+    : board.summary.frozen
+      ? { label: "Frozen", className: "bg-warning-soft text-warning" }
+      : { label: "Active", className: "bg-success-soft text-success" };
+
   return (
     <div className="space-y-4">
+      <section
+        aria-label="Merge Governance console"
+        className="rounded-3xl border border-line bg-panel p-4 sm:p-5"
+      >
+        <div className="flex flex-wrap items-center justify-between gap-3">
+          <div>
+            <p className="text-xs font-semibold uppercase tracking-wide text-accent">
+              Merge Governance console
+            </p>
+            <h2 className="mt-1 text-lg font-bold text-ink">Queue dashboard</h2>
+          </div>
+          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${queueState.className}`}>
+            {queueState.label}
+          </span>
+        </div>
+        <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">
+          <div>
+            <p className="text-4xl font-bold text-ink">
+              {board.pullRequests.length}{" "}
+              <span className="text-base font-semibold text-muted">
+                queued pull request{board.pullRequests.length === 1 ? "" : "s"}
+              </span>
+            </p>
+            <p className="mt-2 text-sm text-body">
+              {head
+                ? `Head of queue: #${head.number ?? "?"} ${head.title} — ${head.stage}.`
+                : "Head of queue: none — the queue is empty."}
+            </p>
+            <p className="mt-1 text-sm text-muted">{batchLine}</p>
+            <div aria-hidden="true" className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-panel-alt">
+              {pulseSegments.map((segment) =>
+                segment.count > 0 ? (
+                  <span
+                    key={segment.label}
+                    className={segment.className}
+                    style={{ width: `${(segment.count / stageTotal) * 100}%` }}
+                  />
+                ) : null,
+              )}
+            </div>
+            <p className="mt-2 text-sm text-body">
+              {stats.openPrs} active pull request{stats.openPrs === 1 ? "" : "s"} · {stats.readyPrs}{" "}
+              ready · {stats.checkingPrs} checking · {stats.failingPrs} failing · {stats.inQueuePrs} in
+              queue
+            </p>
+            <button type="button" onClick={onOpenQueue} className={`${LC_BTN} mt-4`}>
+              Open the Queue tab
+            </button>
+          </div>
+          <QueueControls
+            key={`${board.repoLabel}-${board.rules?.batchSize ?? ""}`}
+            board={board}
+            decisions={[]}
+            busy={busy}
+            onWriteRules={onWriteRules}
+            onInvalidBatch={onInvalidBatch}
+            variant="overview"
+          />
+        </div>
+      </section>
+
+      <OverviewStatistics board={board} />
+
       <div className={LC_PANEL}>
         <h2 className="font-semibold text-ink">
           {attention.length} thing{attention.length === 1 ? "" : "s"} need attention
@@ -298,40 +382,15 @@ function Overview({
       </div>
 
       <div className={LC_PANEL}>
-        <h2 className="font-semibold text-ink">Queue pulse</h2>
-        <div aria-hidden="true" className="mt-3 flex h-2.5 w-full overflow-hidden rounded-full bg-panel-alt">
-          {pulseSegments.map((segment) =>
-            segment.count > 0 ? (
-              <span
-                key={segment.label}
-                className={segment.className}
-                style={{ width: `${(segment.count / stageTotal) * 100}%` }}
-              />
-            ) : null,
-          )}
-        </div>
-        <p className="mt-2 text-sm text-body">
-          {stats.openPrs} active pull request{stats.openPrs === 1 ? "" : "s"} · {stats.readyPrs}{" "}
-          ready · {stats.checkingPrs} checking · {stats.failingPrs} failing · {stats.inQueuePrs} in
-          queue
-        </p>
-        <p className="mt-1 text-sm text-muted">
-          {board.history.period.entered + board.history.period.merged + board.history.period.removed > 0
-            ? `Last ${board.history.period.days || 14} days: ${board.history.period.entered} entered the queue · ${board.history.period.merged} merged · ${board.history.period.removed} removed. The Statistics tab has the day-by-day shape.`
-            : "Merge history is being recorded — this line fills in as pull requests enter, merge, and leave the queue."}
-        </p>
-      </div>
-
-      <div className={LC_PANEL}>
-        <h2 className="font-semibold text-slate-100">The queue</h2>
+        <h2 className="font-semibold text-ink">The queue</h2>
         {board.pullRequests.length === 0 ? (
-          <p className="mt-1 text-sm text-slate-400">
+          <p className="mt-1 text-sm text-muted">
             No open pull requests right now. When someone opens one, it appears here and the
             checks start on their own.
           </p>
         ) : (
           <>
-            <div className="mt-2 divide-y divide-white/5">
+            <div className="mt-2 divide-y divide-line">
               {board.pullRequests.slice(0, 25).map((pr) => (
                 <PrRow key={pr.number ?? pr.title} pr={pr} repoLabel={board.repoLabel} showPosition />
               ))}
@@ -345,41 +404,41 @@ function Overview({
 
       <div className={LC_PANEL}>
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2">
-          <h2 className="font-semibold text-slate-100">Automation</h2>
+          <h2 className="font-semibold text-ink">Automation</h2>
           {board.automation.state === "active" ? (
-            <span className="inline-block rounded-full border border-emerald-300/30 bg-emerald-400/10 px-2 py-0.5 text-[11px] font-medium leading-tight text-emerald-300">
+            <span className="inline-block rounded-full bg-success-soft px-2 py-0.5 text-[11px] font-medium leading-tight text-success">
               Active
             </span>
           ) : board.automation.state === "paused" ? (
-            <span className="inline-block rounded-full border border-amber-300/30 bg-amber-400/10 px-2 py-0.5 text-[11px] font-medium leading-tight text-amber-300">
+            <span className="inline-block rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium leading-tight text-warning">
               Paused
             </span>
           ) : (
-            <span className="inline-block rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-medium leading-tight text-slate-300">
+            <span className="inline-block rounded-full border border-white/10 bg-white/5 px-2 py-0.5 text-[11px] font-medium leading-tight text-body">
               Not reported
             </span>
           )}
         </div>
         {board.automation.state === "paused" ? (
-          <p className="mt-2 text-sm text-slate-300">
+          <p className="mt-2 text-sm text-body">
             Planning is off for this repository — the automation will not plan or merge batches
             until it is resumed.
           </p>
         ) : board.automation.state === "active" ? (
-          <p className="mt-2 text-sm text-slate-300">
+          <p className="mt-2 text-sm text-body">
             The automation is watching this repository and planning batches under its merge
             rules.
           </p>
         ) : (
-          <p className="mt-2 text-sm text-slate-300">
+          <p className="mt-2 text-sm text-body">
             This board read does not say whether the automation is active — it was served by a
             version that does not report it yet.
           </p>
         )}
         <dl className="mt-2 space-y-2 text-sm">
           <div className="flex flex-wrap gap-x-2">
-            <dt className="text-slate-400">Rules in force</dt>
-            <dd className="text-slate-200">
+            <dt className="text-muted">Rules in force</dt>
+            <dd className="text-body">
               {board.automation.rulesVersion ? (
                 <>Rules {board.automation.rulesVersion} in force</>
               ) : (
@@ -388,8 +447,8 @@ function Overview({
             </dd>
           </div>
           <div className="flex flex-wrap gap-x-2">
-            <dt className="text-slate-400">Last evaluation</dt>
-            <dd className="text-slate-200">
+            <dt className="text-muted">Last evaluation</dt>
+            <dd className="text-body">
               {board.automation.lastEvaluatedAt ? (
                 <span title={board.automation.lastEvaluatedAt}>
                   {formatRelativeTimeWords(board.automation.lastEvaluatedAt) || "just now"}
@@ -1406,12 +1465,20 @@ export function LiveCenterBoard() {
           {tab === "overview" ? (
             <Overview
               board={board}
+              busy={busy}
               onShowFailing={() => {
                 setPrFilter("failing");
                 setTab("prs");
               }}
               onOpenQueue={() => setTab("queue")}
               onOpenInbox={() => setTab("inbox")}
+              onWriteRules={(rules) => void writeRules(rules)}
+              onInvalidBatch={() =>
+                setActionError({
+                  message: "Batch size must be a whole number between 1 and 50.",
+                  details: [],
+                })
+              }
             />
           ) : null}
           {tab === "prs" ? (
