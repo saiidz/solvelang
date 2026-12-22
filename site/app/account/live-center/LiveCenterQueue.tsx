@@ -13,6 +13,7 @@ import {
   formatDurationMs,
   formatRelativeTime,
   paginateList,
+  queueBadgeFor,
 } from "@/app/account/core/live-center";
 import { LC_PANEL, LcEmpty, LcPager, PrRow, githubPrUrl } from "@/app/account/live-center/LiveCenterPrRows";
 
@@ -34,7 +35,7 @@ export function LiveCenterQueue({ board }: { board: LiveCenterBoardView }) {
       type="button"
       onClick={() => setTab(id)}
       aria-pressed={tab === id}
-      className={`inline-block rounded-lg px-3 py-1.5 text-sm transition ${
+      className={`inline-flex min-h-11 items-center rounded-full px-3 py-1.5 text-sm transition ${
         tab === id
           ? "bg-accent-soft font-semibold text-accent"
           : "text-body hover:bg-panel"
@@ -76,7 +77,7 @@ export function LiveCenterQueue({ board }: { board: LiveCenterBoardView }) {
           <div className="flex flex-wrap gap-1 rounded-xl border border-line bg-black/20 p-1">
             {tabBtn("queued", "Queued", board.pullRequests.length)}
             {tabBtn("merged", "Merged", merged.length)}
-            {tabBtn("removed", "Removed", removed.length)}
+            {tabBtn("removed", "Dequeued — with reasons", removed.length)}
           </div>
           <p className="ml-auto text-xs text-muted">
             Queue for {board.defaultBranch || "the default branch"} ·{" "}
@@ -111,7 +112,7 @@ export function LiveCenterQueue({ board }: { board: LiveCenterBoardView }) {
               <>
                 <div className="mt-2 divide-y divide-line">
                   {pageData.items.map((pr) => (
-                    <PrRow key={pr.number ?? pr.title} pr={pr} repoLabel={board.repoLabel} showPosition />
+                    <PrRow key={pr.number ?? pr.title} pr={pr} repoLabel={board.repoLabel} showPosition badge={queueBadgeFor(pr, batch)} />
                   ))}
                 </div>
                 <LcPager
@@ -142,6 +143,7 @@ export function LiveCenterQueue({ board }: { board: LiveCenterBoardView }) {
               {merged.map((entry) => (
                 <li key={`${entry.number}-${entry.at}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
                   <span aria-hidden="true" className="text-success">✓</span>
+                  <span className="rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success">MERGED</span>
                   <a
                     href={githubPrUrl(board.repoLabel, entry.number)}
                     target="_blank"
@@ -155,6 +157,7 @@ export function LiveCenterQueue({ board }: { board: LiveCenterBoardView }) {
                     {entry.queueTimeMs !== null
                       ? ` · spent ${formatDurationMs(entry.queueTimeMs)} in the queue`
                       : ""}
+                    {entry.reason ? ` · ${entry.reason}` : ""}
                   </span>
                 </li>
               ))}
@@ -165,7 +168,7 @@ export function LiveCenterQueue({ board }: { board: LiveCenterBoardView }) {
         {tab === "removed" ? (
           removed.length === 0 ? (
             <div className="mt-4">
-              <LcEmpty title="Nothing has been removed from the queue">
+              <LcEmpty title="Nothing has been dequeued">
                 <p>
                   A pull request leaves the queue without merging only when it is closed without
                   merging — and that is always recorded here with its reason. Nothing is ever
@@ -178,6 +181,7 @@ export function LiveCenterQueue({ board }: { board: LiveCenterBoardView }) {
               {removed.map((entry) => (
                 <li key={`${entry.number}-${entry.at}`} className="flex flex-wrap items-center gap-x-3 gap-y-1 py-3">
                   <span aria-hidden="true" className="text-muted">○</span>
+                  <span className="rounded-full bg-panel-alt px-3 py-1 text-xs font-semibold text-muted">DEQUEUED</span>
                   <a
                     href={githubPrUrl(board.repoLabel, entry.number)}
                     target="_blank"
@@ -187,8 +191,8 @@ export function LiveCenterQueue({ board }: { board: LiveCenterBoardView }) {
                     {entry.title || "Untitled pull request"}
                   </a>
                   <span className="text-xs text-muted">
-                    #{entry.number ?? "—"} · removed {formatRelativeTime(entry.at)}
-                    {entry.reason ? ` · ${entry.reason}` : ""}
+                    #{entry.number ?? "—"} · dequeued {formatRelativeTime(entry.at)}
+                    {entry.reason ? ` · Reason: ${entry.reason}` : " · Reason: not recorded"}
                   </span>
                 </li>
               ))}
