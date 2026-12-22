@@ -127,8 +127,8 @@ test("llms convenience map stays public-only and truth-labeled", () => {
 
 test("llms states Process Solution merge governance as live, never pilot", () => {
   assert.ok(
-    llms.includes("- [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, priced per developer (Regular $20/mo, Plus $50/mo); Merge Governance onboarding is assisted"),
-    "llms.txt Services entry states Process Solution as live, onboarding assisted",
+    llms.includes("- [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, priced per developer (Indie $19/mo, Regular $20/mo, Plus $50/mo); self-serve Enable in the Live Center, assisted onboarding available"),
+    "llms.txt Services entry states Process Solution as live with Indie and self-serve Enable",
   );
   assert.doesNotMatch(llms, /pilot/i);
 });
@@ -331,10 +331,10 @@ test("process-solution page carries the FAQ block with approved status language 
   assert.match(page, /How is Process Solution different from GitHub\u2019s merge queue\?/);
   assert.match(page, /bisects the batch, ejects only the guilty PR with its reason, and lands the rest/);
   assert.match(page, /What does it cost\?/);
-  assert.match(page, /Regular is \$20 per developer\/mo \(\$240\/yr\) and Plus is \$50 per developer\/mo \(\$600\/yr\), and onboarding is assisted today \u2014 write to hello@solve-lang\.com to start\. Process Solution is live and onboarding teams today\./);
+  assert.match(page, /Indie is \$19 per developer\/mo, Regular is \$20 per developer\/mo \(\$240\/yr\), and Plus is \$50 per developer\/mo \(\$600\/yr\)\. Enable a repository self-serve in the Live Center, with assisted onboarding available \u2014 write to hello@solve-lang\.com\. Process Solution is live and governing production repositories today\./);
   assert.match(page, /Does my code leave my infrastructure\?/);
   assert.match(page, /never a checkout/);
-  assert.match(page, /Process Solution is live\. The merge-governance service is deployed and running \u2014 binding rules, kill switches, and every decision written to the audit log \u2014 and the queue engine is in validation/);
+  assert.match(page, /Process Solution is live\. The merge-governance service is deployed and running \u2014 binding rules, kill switches, and every decision written to the audit log \u2014 and the queue engine governs production repositories today, with self-serve Enable in the Live Center/);
 });
 
 

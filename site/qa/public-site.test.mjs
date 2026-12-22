@@ -462,7 +462,7 @@ test("process solution page is labeled live with public per-developer pricing", 
 });
 
 test("process solution and services carry the approved Live status line verbatim", () => {
-  const approved = "Live status:</strong> Process Solution is live. The merge-governance service is deployed and running \u2014 binding rules, kill switches, and every decision written to the audit log \u2014 and the queue engine is in validation, with assisted onboarding today. Public pricing is live \u2014 Regular $20 per developer/mo ($240/yr), Plus $50 per developer/mo ($600/yr) \u2014 onboarding is assisted today; write to hello@solve-lang.com to start.";
+  const approved = "Live status:</strong> Process Solution is live. The merge-governance service is deployed and running \u2014 binding rules, kill switches, and every decision written to the audit log \u2014 and the queue engine governs production repositories today, with self-serve Enable in the Live Center. Public pricing is live \u2014 Indie $19 per developer/mo, Regular $20 per developer/mo ($240/yr), Plus $50 per developer/mo ($600/yr). Assisted onboarding is available if you want a human alongside: write to hello@solve-lang.com.";
   const ps = read("app/(english)/process-solution/page.tsx");
   const sv = read("app/(english)/services/page.tsx");
   assert.ok(ps.includes(approved), "process solution page carries the approved Live line");
@@ -470,7 +470,7 @@ test("process solution and services carry the approved Live status line verbatim
   assert.doesNotMatch(ps, /Pilot status:|is in pilot/);
   assert.doesNotMatch(sv, /Pilot status:|is in pilot/);
   assert.ok(sv.includes("Process Solution (merge governance)</td><td className=\"py-3 pr-4\">Live</td>"), "matrix row is Live");
-  assert.ok(sv.includes("Yes</td><td className=\"py-3\">November 25, 2026</td>"), "matrix row verified November 25, 2026");
+  assert.ok(sv.includes("Yes</td><td className=\"py-3\">December 22, 2026</td>"), "matrix row verified December 22, 2026");
   assert.ok(sv.includes("Published \u2014 v0.5.0"), "matrix MCP row is v0.5.0");
   assert.ok(sv.includes("npx --yes @solvelang/mcp-server@0.5.0"), "matrix MCP row carries the bare 0.5.0 command");
   const data = read("app/(english)/process-solution/process-solution-data.ts");
@@ -1351,11 +1351,13 @@ test("S5c bindings shape maps to the connected view and failures map to not conn
   const view = normalizeGitHubBindings({
     connected: true,
     installations: [{ accountLogin: "octo", state: "active" }],
-    repositories: [{ fullName: "octo/repo", installationId: 42 }],
+    repositories: [{ fullName: "octo/repo", installationId: 42, governanceEnabled: true, paused: false }],
   });
   assert.equal(view.connected, true);
   assert.deepEqual(view.accounts, [{ login: "octo", state: "active" }]);
-  assert.deepEqual(view.repositories, [{ fullName: "octo/repo", installationId: 42 }]);
+  assert.deepEqual(view.repositories, [
+    { fullName: "octo/repo", installationId: 42, governanceEnabled: true, paused: false },
+  ]);
   assert.equal(normalizeGitHubBindings(null).connected, false);
   assert.equal(normalizeGitHubBindings({}).connected, false);
   assert.equal(normalizeGitHubBindings({ connected: false }).connected, false);
@@ -1846,7 +1848,7 @@ test("Step 1: /services/ carries the Live/Main/Pilot status matrix verbatim", ()
   assert.ok(matrix.includes("Start with 300 free Standard minutes when you connect GitHub"), "runner minutes row trial line");
   assert.ok(matrix.includes("faster is never free"), "runner minutes row speed line");
   assert.ok(matrix.includes("Developer $49/month (1,000 credits)"), "API plans row");
-  assert.ok(matrix.includes("Public pricing: Regular $20 per developer/mo ($240/yr)"), "process solution row boundary");
+  assert.ok(matrix.includes("Public pricing: Indie $19 per developer/mo"), "process solution row boundary");
   assert.ok(matrix.includes("November 22, 2026"), "matrix verification date");
   assert.doesNotMatch(matrix, /Premium/);
   assert.doesNotMatch(matrix, /44%|24\.8%|token comparison/i);

@@ -29,6 +29,7 @@ import {
   freezeWindowLine,
   governanceState,
   pauseRules,
+  repositoryPanelStartsExpanded,
   resumeRules,
   type MgovDecisionRow,
   type MgovSeatMode,
@@ -46,7 +47,6 @@ export function RepositoryPanel({
   apiBase,
   bindings,
   selected,
-  boardLoaded,
   busy,
   connectBusy,
   connectFailed,
@@ -57,7 +57,6 @@ export function RepositoryPanel({
   apiBase: string;
   bindings: GitHubBindingsView | null;
   selected: MgovSelectedRepo | null;
-  boardLoaded: boolean;
   busy: boolean;
   connectBusy: boolean;
   connectFailed: boolean;
@@ -65,98 +64,155 @@ export function RepositoryPanel({
   onSelect: (fullName: string) => void;
   onEnable: (repository: GitHubBindingsRepository) => void;
 }) {
+  // Null means "use the first-run default": expanded until a
+  // repository is enabled, then the slim bar. Once the customer
+  // presses Show/Hide, their choice wins for this page view.
+  const [expandedOverride, setExpandedOverride] = useState<boolean | null>(null);
+  const expanded = expandedOverride ?? repositoryPanelStartsExpanded(bindings, selected);
+  const selectedRepository =
+    bindings?.repositories.find((repository) => repository.fullName === selected?.fullName) ?? null;
+
+  const stateBadges = (repository: GitHubBindingsRepository | null) => {
+    if (!repository) return null;
+    return (
+      <>
+        {repository.governanceEnabled ? (
+          <span className="rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success">
+            Governed
+          </span>
+        ) : (
+          <span className="rounded-full bg-panel-alt px-3 py-1 text-xs font-semibold text-muted">
+            Not enabled
+          </span>
+        )}
+        {repository.paused ? (
+          <span className="rounded-full bg-warning-soft px-3 py-1 text-xs font-semibold text-warning">
+            Paused
+          </span>
+        ) : null}
+      </>
+    );
+  };
+
   return (
-    <section aria-label="Repositories" className={`${LC_PANEL} mt-5`}>
-      <h2 className="font-semibold text-ink">Repositories</h2>
-      {bindings === null ? (
-        <p className="mt-2 text-sm text-muted">Loading your connected repositories…</p>
-      ) : !bindings.connected ? (
-        <>
-          <p className="mt-2 text-sm text-body">No GitHub account is connected yet.</p>
-          <p className="mt-1 max-w-3xl text-sm text-muted">
-            Connect GitHub, pick the repositories to govern, and press Enable — pull requests
-            then enter your queue automatically under your own settings. No labels to add, no
-            configuration files to edit.
-          </p>
-          <button type="button" disabled={connectBusy} onClick={onConnect} className={`${PRIMARY_BTN} mt-4`}>
-            {connectBusy ? "Opening GitHub…" : "Connect GitHub"}
-          </button>
-          {connectFailed ? (
-            <p className="mt-3 text-sm text-body">
-              That link could not be opened just now. You can connect with the{" "}
-              <a href={githubInstallStartUrl(apiBase)} className="font-semibold text-accent underline">
-                Install the SolveLang app
-              </a>{" "}
-              button instead — it does the same job.
-            </p>
-          ) : null}
-        </>
-      ) : (
-        <>
-          {bindings.accounts.map((account) => (
-            <p key={account.login} className="mt-2 text-sm text-body">
-              Connected GitHub account: <span className="font-bold text-ink">{account.login}</span>
-            </p>
-          ))}
-          {bindings.repositories.length === 0 ? (
-            <p className="mt-2 text-sm text-body">
-              Your GitHub account is connected, but no repositories are available to govern yet.
-              Install the SolveLang app on the repositories you want governed, then come back
-              here.
-            </p>
+    <section
+      aria-label="Repositories"
+      className="mt-5 rounded-3xl border border-line bg-panel px-4 py-3 sm:px-5"
+    >
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div className="min-w-0">
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">Repository</p>
+          <div className="mt-1 flex flex-wrap items-center gap-2">
+            <span className="min-w-0 break-all font-mono font-bold text-ink">
+              {selected?.fullName ?? "No repository selected"}
+            </span>
+            {stateBadges(selectedRepository)}
+          </div>
+        </div>
+        <button
+          type="button"
+          aria-expanded={expanded}
+          aria-controls="live-center-repositories"
+          onClick={() => setExpandedOverride(!expanded)}
+          className={LC_BTN}
+        >
+          {expanded ? "Hide repositories" : "Show repositories"}
+        </button>
+      </div>
+
+      {expanded ? (
+        <div id="live-center-repositories" className="mt-4 border-t border-line pt-4">
+          {bindings === null ? (
+            <p className="text-sm text-muted">Loading your connected repositories…</p>
+          ) : !bindings.connected ? (
+            <>
+              <p className="text-sm text-body">No GitHub account is connected yet.</p>
+              <p className="mt-1 max-w-3xl text-sm text-muted">
+                Connect GitHub, pick the repositories to govern, and press Enable — pull requests
+                then enter your queue automatically under your own settings. No labels to add, no
+                configuration files to edit.
+              </p>
+              <button type="button" disabled={connectBusy} onClick={onConnect} className={`${PRIMARY_BTN} mt-4`}>
+                {connectBusy ? "Opening GitHub…" : "Connect GitHub"}
+              </button>
+              {connectFailed ? (
+                <p className="mt-3 text-sm text-body">
+                  That link could not be opened just now. You can connect with the{" "}
+                  <a href={githubInstallStartUrl(apiBase)} className="font-semibold text-accent underline">
+                    Install the SolveLang app
+                  </a>{" "}
+                  button instead — it does the same job.
+                </p>
+              ) : null}
+            </>
           ) : (
-            <ul className="mt-4 space-y-3">
-              {bindings.repositories.map((repository) => {
-                const request = buildEnableRequest(repository);
-                const isSelected = selected?.fullName === repository.fullName;
-                return (
-                  <li
-                    key={repository.fullName}
-                    className={`rounded-2xl border p-4 ${isSelected ? "border-accent bg-accent-soft" : "border-line bg-panel-inset"}`}
-                  >
-                    <div className="flex flex-wrap items-center justify-between gap-3">
-                      <button
-                        type="button"
-                        onClick={() => onSelect(repository.fullName)}
-                        aria-pressed={isSelected}
-                        className="text-left font-mono font-bold text-ink hover:underline"
+            <>
+              {bindings.accounts.map((account) => (
+                <p key={account.login} className="text-sm text-body">
+                  Connected GitHub account: <span className="font-bold text-ink">{account.login}</span>
+                </p>
+              ))}
+              {bindings.repositories.length === 0 ? (
+                <p className="mt-2 text-sm text-body">
+                  Your GitHub account is connected, but no repositories are available to govern yet.
+                  Install the SolveLang app on the repositories you want governed, then come back
+                  here.
+                </p>
+              ) : (
+                <ul className="mt-4 space-y-3">
+                  {bindings.repositories.map((repository) => {
+                    const request = buildEnableRequest(repository);
+                    const isSelected = selected?.fullName === repository.fullName;
+                    return (
+                      <li
+                        key={repository.fullName}
+                        className={`rounded-2xl border p-4 ${isSelected ? "border-accent bg-accent-soft" : "border-line bg-panel-inset"}`}
                       >
-                        {repository.fullName}
-                      </button>
-                      <div className="flex items-center gap-2">
-                        {isSelected && boardLoaded ? (
-                          <span className="rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success">
-                            Governed
-                          </span>
-                        ) : null}
-                        {request ? (
+                        <div className="flex flex-wrap items-center justify-between gap-3">
                           <button
                             type="button"
-                            disabled={busy}
-                            onClick={() => onEnable(repository)}
-                            className={PRIMARY_BTN}
+                            onClick={() => onSelect(repository.fullName)}
+                            aria-pressed={isSelected}
+                            className="text-left font-mono font-bold text-ink hover:underline"
                           >
-                            {busy && isSelected ? "Enabling…" : "Enable"}
+                            {repository.fullName}
                           </button>
-                        ) : (
-                          <span className="text-sm text-muted">
-                            Connect through a GitHub installation to enable
-                          </span>
-                        )}
-                      </div>
-                    </div>
-                    <p className="mt-1 text-sm text-muted">
-                      {isSelected
-                        ? "Showing this repository in the tabs below."
-                        : "Press Enable and its pull requests enter your queue automatically."}
-                    </p>
-                  </li>
-                );
-              })}
-            </ul>
+                          <div className="flex flex-wrap items-center gap-2">
+                            {stateBadges(repository)}
+                            {!repository.governanceEnabled && request ? (
+                              <button
+                                type="button"
+                                disabled={busy}
+                                onClick={() => onEnable(repository)}
+                                className={PRIMARY_BTN}
+                              >
+                                {busy && isSelected ? "Enabling…" : "Enable"}
+                              </button>
+                            ) : !repository.governanceEnabled ? (
+                              <span className="text-sm text-muted">
+                                Connect through a GitHub installation to enable
+                              </span>
+                            ) : null}
+                          </div>
+                        </div>
+                        <p className="mt-1 text-sm text-muted">
+                          {isSelected
+                            ? "Showing this repository in the tabs below."
+                            : repository.governanceEnabled
+                              ? repository.paused
+                                ? "Governed and paused — select it to resume merges or change its settings."
+                                : "Governed — select it to see its queue, statistics, and controls."
+                              : "Press Enable and its pull requests enter your queue automatically."}
+                        </p>
+                      </li>
+                    );
+                  })}
+                </ul>
+              )}
+            </>
           )}
-        </>
-      )}
+        </div>
+      ) : null}
     </section>
   );
 }
@@ -167,12 +223,14 @@ export function QueueControls({
   busy,
   onWriteRules,
   onInvalidBatch,
+  variant = "full",
 }: {
   board: LiveCenterBoardView;
   decisions: MgovDecisionRow[];
   busy: boolean;
   onWriteRules: (rules: Record<string, unknown>) => void;
   onInvalidBatch: () => void;
+  variant?: "full" | "overview";
 }) {
   const state = governanceState(board);
   // Seeded from the reported rules; the parent remounts this panel
@@ -191,74 +249,94 @@ export function QueueControls({
     onWriteRules(rules);
   }
 
+  const statePanel = (
+    <div className={LC_PANEL}>
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <p className="text-sm text-body">
+          {state.kind === "paused" ? (
+            <>
+              Merges are <strong className="text-ink">paused</strong> — nothing merges until
+              SolveLang resumes them.
+            </>
+          ) : state.kind === "frozen" ? (
+            <>
+              Merges are <strong className="text-ink">frozen</strong> until{" "}
+              {formatFreezeInstant(state.frozenUntil)} — no batches are planned while the
+              freeze is in force.
+            </>
+          ) : (
+            <>
+              Merges are <strong className="text-ink">active</strong> — ready pull requests
+              merge in batches of {board.rules?.batchSize ?? "—"}.
+            </>
+          )}
+        </p>
+        {state.kind === "active" ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onWriteRules(pauseRules(browserTimeZone()))}
+            className={PRIMARY_BTN}
+          >
+            Pause merges
+          </button>
+        ) : state.kind === "frozen" ? (
+          <button
+            type="button"
+            disabled={busy}
+            onClick={() => onWriteRules(resumeRules())}
+            className={PRIMARY_BTN}
+          >
+            Resume merges
+          </button>
+        ) : null}
+      </div>
+      <p className="mt-2 text-sm text-muted">
+        Pause merges stops the queue itself. The Pause and Freeze buttons in the header only
+        stop this page from refreshing — they never touch the queue.
+      </p>
+    </div>
+  );
+
+  const batchPanel = (
+    <div className={LC_PANEL}>
+      <h3 className="font-semibold text-ink">Batch size</h3>
+      <p className="mt-1 text-sm text-muted">
+        How many pull requests may merge in one batch.
+      </p>
+      <div className="mt-3 flex items-center gap-2">
+        <input
+          aria-label="Batch size"
+          inputMode="numeric"
+          value={batchRaw}
+          onChange={(event) => setBatchRaw(event.target.value)}
+          className={`${INPUT} w-24`}
+        />
+        <button type="button" disabled={busy} onClick={saveBatchSize} className={PRIMARY_BTN}>
+          Save
+        </button>
+      </div>
+    </div>
+  );
+
+  if (variant === "overview") {
+    return (
+      <div aria-label="One-click queue controls" className="space-y-3">
+        <h3 className="text-xs font-semibold uppercase tracking-wide text-accent">
+          One-click queue controls
+        </h3>
+        {statePanel}
+        {batchPanel}
+      </div>
+    );
+  }
+
   return (
     <div className="space-y-4">
-      <div className={LC_PANEL}>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p className="text-sm text-body">
-            {state.kind === "paused" ? (
-              <>
-                Merges are <strong className="text-ink">paused</strong> — nothing merges until
-                SolveLang resumes them.
-              </>
-            ) : state.kind === "frozen" ? (
-              <>
-                Merges are <strong className="text-ink">frozen</strong> until{" "}
-                {formatFreezeInstant(state.frozenUntil)} — no batches are planned while the
-                freeze is in force.
-              </>
-            ) : (
-              <>
-                Merges are <strong className="text-ink">active</strong> — ready pull requests
-                merge in batches of {board.rules?.batchSize ?? "—"}.
-              </>
-            )}
-          </p>
-          {state.kind === "active" ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onWriteRules(pauseRules(browserTimeZone()))}
-              className={LC_BTN}
-            >
-              Pause merges
-            </button>
-          ) : state.kind === "frozen" ? (
-            <button
-              type="button"
-              disabled={busy}
-              onClick={() => onWriteRules(resumeRules())}
-              className={PRIMARY_BTN}
-            >
-              Resume merges
-            </button>
-          ) : null}
-        </div>
-        <p className="mt-2 text-sm text-muted">
-          Pause merges stops the queue itself. The Pause and Freeze buttons in the header only
-          stop this page from refreshing — they never touch the queue.
-        </p>
-      </div>
+      {statePanel}
 
       <div className="grid gap-4 md:grid-cols-2">
-        <div className={LC_PANEL}>
-          <h3 className="font-semibold text-ink">Batch size</h3>
-          <p className="mt-1 text-sm text-muted">
-            How many pull requests may merge in one batch.
-          </p>
-          <div className="mt-3 flex items-center gap-2">
-            <input
-              aria-label="Batch size"
-              inputMode="numeric"
-              value={batchRaw}
-              onChange={(event) => setBatchRaw(event.target.value)}
-              className={`${INPUT} w-24`}
-            />
-            <button type="button" disabled={busy} onClick={saveBatchSize} className={PRIMARY_BTN}>
-              Save
-            </button>
-          </div>
-        </div>
+        {batchPanel}
         <div className={LC_PANEL}>
           <h3 className="font-semibold text-ink">Gate checks</h3>
           {board.rules?.requiredChecks && board.rules.requiredChecks.length > 0 ? (
