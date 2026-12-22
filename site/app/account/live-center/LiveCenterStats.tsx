@@ -11,9 +11,21 @@ import type { LiveCenterBoardView, LiveCenterHistoryDay } from "@/app/account/co
 import { formatDurationMs } from "@/app/account/core/live-center";
 import { LC_PANEL } from "@/app/account/live-center/LiveCenterPrRows";
 
-function Sparkline({ values, label }: { values: (number | null)[]; label: string }) {
+function Sparkline({
+  values,
+  label,
+  hasHistory,
+}: {
+  values: (number | null)[];
+  label: string;
+  hasHistory: boolean;
+}) {
   const nums = values.filter((value): value is number => value !== null);
   if (nums.length < 2) {
+    // A card with a real value (or recorded days behind it) never claims
+    // "no history yet" beside that value — its own note explains it. The
+    // empty-history note is only for cards with nothing recorded at all.
+    if (hasHistory) return <div aria-hidden="true" className="mt-2 h-7" />;
     return (
       <p className="mt-2 text-xs text-muted">
         No history yet — recording starts with the queue-history addition; the first points
@@ -53,6 +65,9 @@ type StatCard = {
   series: (number | null)[];
   seriesLabel: string;
   note: string;
+  // True when recorded days (or a live value) stand behind the card, so a
+  // short series must not print the empty-history note beside the value.
+  hasHistory: boolean;
 };
 
 function StatGroup({
@@ -74,7 +89,7 @@ function StatGroup({
           <div key={card.title} className={LC_PANEL}>
             <p className="text-xs font-medium uppercase tracking-wide text-muted">{card.title}</p>
             <p className="mt-1 text-2xl font-semibold text-ink">{card.value}</p>
-            <Sparkline values={card.series} label={`${card.title}, last 14 days`} />
+            <Sparkline values={card.series} label={`${card.title}, last 14 days`} hasHistory={card.hasHistory} />
             <p className="mt-2 text-xs leading-relaxed text-muted">{card.note}</p>
           </div>
         ))}
@@ -84,6 +99,12 @@ function StatGroup({
 }
 
 const pct = (value: number | null) => (value === null ? "—" : `${value}%`);
+
+// Merges can outnumber entries inside a window when pull requests that
+// entered before it land inside it (queue carry-over) — the rate then
+// honestly exceeds 100% and says why, instead of being capped.
+const OVER_100_NOTE =
+  " Above 100% when pull requests that entered before the window merge inside it.";
 const num = (value: number | null) => (value === null ? "—" : String(value));
 
 
@@ -164,6 +185,7 @@ export function OverviewStatistics({ board }: { board: LiveCenterBoardView }) {
     period.entered > 0 ? Math.round((period.merged / period.entered) * 1000) / 10 : null;
   const latestMedian =
     [...daily].reverse().find((day) => day.queueTimeMedianMs !== null)?.queueTimeMedianMs ?? null;
+  const hasHistory = daily.length > 0;
   const cards: StatCard[] = [
     {
       title: "Entered",
@@ -171,6 +193,7 @@ export function OverviewStatistics({ board }: { board: LiveCenterBoardView }) {
       series: daily.map((day) => day.entered),
       seriesLabel: "Pull requests entering the queue per day",
       note: `Entered the queue in the last ${days} days.`,
+      hasHistory,
     },
     {
       title: "Merged",
@@ -178,6 +201,7 @@ export function OverviewStatistics({ board }: { board: LiveCenterBoardView }) {
       series: daily.map((day) => day.merged),
       seriesLabel: "Pull requests merged per day",
       note: `Merged in the last ${days} days.`,
+      hasHistory,
     },
     {
       title: "Removed",
@@ -185,6 +209,7 @@ export function OverviewStatistics({ board }: { board: LiveCenterBoardView }) {
       series: daily.map((day) => day.removed),
       seriesLabel: "Pull requests removed from the queue per day",
       note: `Left without merging in the last ${days} days.`,
+      hasHistory,
     },
     {
       title: "Merge rate",
@@ -194,7 +219,10 @@ export function OverviewStatistics({ board }: { board: LiveCenterBoardView }) {
       note:
         mergeRate === null
           ? "No pull requests entered in this period yet, so there is no rate to report."
-          : `Merged as a share of entered over the last ${days} days.`,
+          : `Merged as a share of entered over the last ${days} days.${
+              mergeRate > 100 ? OVER_100_NOTE : ""
+            }`,
+      hasHistory,
     },
     {
       title: "Median queue time",
@@ -205,6 +233,7 @@ export function OverviewStatistics({ board }: { board: LiveCenterBoardView }) {
         latestMedian === null
           ? "No merged pull request has a recorded queue time yet."
           : "Latest recorded daily median, from entering the queue to merging.",
+      hasHistory,
     },
   ];
 
@@ -272,6 +301,11 @@ function DayByDayTable({ daily }: { daily: LiveCenterHistoryDay[] }) {
           the queue; nothing is back-filled or estimated.
         </p>
       ) : null}
+      {daily.some((day) => (day.mergedRatePct ?? 0) > 100) ? (
+        <p className="mt-3 text-xs leading-relaxed text-muted">
+          A daily merge rate can exceed 100%.{OVER_100_NOTE}
+        </p>
+      ) : null}
       {daily.length > 0 ? (
         <div className="mt-4 max-w-full overflow-x-auto rounded-2xl border border-line">
           <table className="min-w-[920px] w-full border-collapse text-left text-sm">
@@ -325,6 +359,7 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
     return total > 0 ? Math.round((day.checksFailed / total) * 1000) / 10 : null;
   };
 
+  const hasHistory = daily.length > 0;
   const queueCards: StatCard[] = [
     {
       title: "Entered the queue",
@@ -332,6 +367,7 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
       series: daily.map((day) => day.entered),
       seriesLabel: "Pull requests entering the queue per day",
       note: `Pull requests that entered the queue today. ${period.entered} entered in the last ${period.days || 14} days.`,
+      hasHistory,
     },
     {
       title: "Merged",
@@ -339,13 +375,17 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
       series: daily.map((day) => day.merged),
       seriesLabel: "Pull requests merged per day",
       note: `Pull requests that landed today. ${period.merged} merged in the last ${period.days || 14} days.`,
+      hasHistory,
     },
     {
       title: "Merged rate",
       value: pct(latest?.mergedRatePct ?? null),
       series: daily.map((day) => day.mergedRatePct),
       seriesLabel: "Share of entered pull requests that merged, per day",
-      note: "Of the pull requests that entered the queue today, the share that merged today. Young queues swing wildly — read it over the whole period, not one day.",
+      note: `Of the pull requests that entered the queue today, the share that merged today. Young queues swing wildly — read it over the whole period, not one day.${
+        (latest?.mergedRatePct ?? 0) > 100 ? OVER_100_NOTE : ""
+      }`,
+      hasHistory,
     },
     {
       title: "Queue time",
@@ -353,6 +393,7 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
       series: daily.map((day) => day.queueTimeMedianMs),
       seriesLabel: "Median time from entering the queue to merging, per day",
       note: "The middle value of how long today's merged pull requests spent in the queue, from entering to landing.",
+      hasHistory,
     },
   ];
 
@@ -363,6 +404,7 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
       series: daily.map(failureRate),
       seriesLabel: "Share of finished checks that failed, per day",
       note: "Of the checks that finished on the latest recorded day, the share that failed. One failing pull request can fail many checks — the Pull requests tab shows which.",
+      hasHistory,
     },
     {
       title: "Test runtime",
@@ -370,6 +412,7 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
       series: daily.map((day) => day.runtimeMedianMs),
       seriesLabel: "Median check runtime per day",
       note: "The middle value of how long a finished check took on the latest recorded day.",
+      hasHistory,
     },
     {
       title: "Waiting for a runner",
@@ -377,6 +420,7 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
       series: daily.map(() => null),
       seriesLabel: "Jobs waiting for a runner",
       note: "Live right now, not history: jobs GitHub has queued that no runner has picked up yet. The Runners tab lists them by name.",
+      hasHistory: true,
     },
     {
       title: "Batch splits",
@@ -384,6 +428,7 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
       series: daily.map(() => null),
       seriesLabel: "Batch splits per day",
       note: "When a batch's combined check fails, the batch splits to find the pull request that broke it. Splits are recorded once batches merge automatically — the queue currently only proposes batches, so there is nothing to record yet.",
+      hasHistory: false,
     },
   ];
 
