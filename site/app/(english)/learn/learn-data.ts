@@ -625,6 +625,112 @@ export const learnGuides: readonly LearnEntry[] = [
       { href: "/learn/reduce-github-actions-costs/", label: "How to reduce GitHub Actions costs" },
     ],
   },
+  {
+    slug: "how-to-review-ai-generated-code",
+    question: "How do you review AI-generated code?",
+    title: "How to review AI-generated code",
+    summary:
+      "Review AI-written code by verifying its claims against evidence, not by reading it for style: list what the pull request claims, demand test evidence that would fail if the claim were false, grep every new identifier, keep the diff small, and gate the merge on checks run against the exact tree that lands. That discipline is what AI code verification means in practice.",
+    updated: "December 21, 2026",
+    author: AUTHOR,
+    intro: [
+      "AI-generated code fails differently from human code, so it needs a different review. A human author's mistakes usually look like mistakes — a rough edge, a TODO, a half-finished branch. A model's mistakes arrive finished: fluent, idiomatic, commented, and confidently wrong in specific places. The import that does not exist in the version you pin. The test that asserts the buggy behavior, so the suite stays green. The pull request description that claims a fix the diff never makes. Reading that code for style tells you almost nothing, because style is the one thing the model is reliably good at.",
+      "The method that works is claim-by-claim verification. Treat the pull request as a set of claims — in its description, its commit messages, its comments, and the code itself — and settle each claim against evidence you can point to: the diff, a grep, a test run on the exact tree that will land. Anything you cannot settle gets named as unverified, in writing, before the merge — not waved through because the code looks right.",
+    ],
+    sections: [
+      {
+        heading: "Start from the claims, not the diff",
+        body: [
+          "Before reading code, write down what the pull request claims: the bug it fixes, the behavior it adds, the refactor it says is behavior-preserving, the performance it promises. Then check each claim against the evidence that would settle it. A claim with no settling evidence in the pull request is not yet reviewed — it is a request for evidence, and asking for it is the review.",
+        ],
+        table: {
+          caption: "Common AI pull request claims and the evidence that settles each",
+          columns: ["Claim", "Evidence that settles it", "What fools a style read"],
+          rows: [
+            [
+              "“Fixes the crash in X”",
+              "A test that fails on the old code and passes on the new code, run in CI on the pull request head",
+              "A plausible-looking guard clause near the crash site",
+            ],
+            [
+              "“No behavior change” (refactor)",
+              "The existing suite green on the combined tree, plus a diff with no changed conditionals, defaults, or error paths",
+              "Renamed variables and tidier structure",
+            ],
+            [
+              "“Uses the library's batch API”",
+              "The symbol exists in the version your lockfile pins — grep the installed package, not the model's memory of it",
+              "A real-sounding method name with confident parameters",
+            ],
+            [
+              "“Faster / fewer queries”",
+              "A measurement: the same workload timed before and after, or a query count from a test",
+              "A comment explaining why it should be faster",
+            ],
+            [
+              "“Handles the empty / error case”",
+              "A test that feeds the empty or failing input and asserts the outcome",
+              "A try/catch that swallows the error silently",
+            ],
+          ],
+          note: "The pattern: every claim has a cheap, decisive check. If the check is missing, the claim is unverified no matter how good the code reads.",
+        },
+      },
+      {
+        heading: "Demand test evidence, not test presence",
+        body: [
+          "AI authors write tests eagerly, and the tests are the easiest place to be fooled. A model that misunderstood the requirement will write a test that encodes the misunderstanding, and the suite passes while the bug ships. Three checks separate evidence from decoration. First: does the new test fail on the code before the change? Run it against the base branch — a regression test that passes on the buggy code proves nothing. Second: does the test assert an outcome, or does it assert that the implementation was called the way the implementation calls itself? Mock-heavy tests that mirror the code break when the code changes and pass when the behavior is wrong. Third: was the suite actually run, on this head, in CI you can see — not “tests pass” in the description.",
+          "A quick spot-check that catches a surprising amount: break the fix on purpose — revert the one line that matters — and confirm a test goes red. If nothing goes red, the pull request has no evidence, whatever its coverage number says.",
+        ],
+      },
+      {
+        heading: "Hunt the unverified: grep every new identifier",
+        body: [
+          "Models invent names with total confidence: functions, config keys, environment variables, CLI flags, API fields. The countermeasure is mechanical. For every new identifier the diff introduces — every import, every called function that is not defined in the diff, every config key read — grep the codebase and the pinned dependency for its definition. If the only occurrences are the ones this pull request added, the name was invented and the code path that uses it has never run.",
+          "Grade what you find, out loud, in the review: verified (evidence settles it), failed (evidence contradicts it), or unverified (nothing you ran could settle it). The third grade is the one that matters. Human review tends to collapse unverified into verified by vibes; naming it keeps the merge decision honest — you may still merge, but you merge knowing exactly which claims nobody checked.",
+        ],
+      },
+      {
+        heading: "Keep the diff reviewable",
+        body: [
+          "Generation is cheap; review attention is not. An AI author can produce a 2,000-line pull request in minutes, and no reviewer verifies 2,000 lines claim by claim — they skim, and the skim is where the invented API survives. The fix is structural, and it has to happen before review, not during it: one concern per pull request, refactors separated from behavior changes, generated files and formatting churn in their own commits or their own pull requests. If a pull request is too big to verify, sending it back to be split is not bureaucracy — it is the review working as intended.",
+        ],
+        steps: [
+          "Split by concern: the fix, the refactor, and the new feature land as separate pull requests, each with its own claims and its own evidence.",
+          "Require the description to list the claims and where each is proven — test name, CI run, or measurement — so the reviewer checks evidence instead of hunting for it.",
+          "Cap what one approval covers: if you only verified part of the diff, say which part, and let the rest wait for its own pass.",
+        ],
+      },
+      {
+        heading: "Gate the merge on the tree that actually lands",
+        body: [
+          "Verification done on the author's branch expires the moment the base branch moves. Two pull requests can each be verified against yesterday's main and still break each other when they land together. That is why the last step of the method is a gate, not a habit: required checks in branch protection, run against the combined tree that will actually land — the job a merge queue exists to do. The queue guide linked below explains the mechanics; the review point is simpler. Evidence gathered on any other tree is evidence about code you are not shipping.",
+          "Gating costs CI minutes, and verification runs add more. That cost is worth pricing honestly rather than discovering on the bill: the cost-per-minute guide and the runner-cost calculator linked below show what a check actually costs under per-minute rounding versus per-second metering.",
+        ],
+      },
+      {
+        heading: "Where a tool fits: AI code verification",
+        body: [
+          "Everything above is doable by hand, and for a small team reviewing its own AI output, by hand is where to start. A tool earns its place when the volume of AI pull requests outgrows the reviewers — the checking that is mechanical (build the combined tree, run the repository's own checks, grade each finding against the executed evidence) is exactly the part that should not depend on a human remembering to do it at 6 p.m. on a Friday.",
+          "SolveLang Verification is one implementation of that idea, and its published numbers are stated the way this guide recommends: the public backtest graded 13 real pull requests, reported 19.7% of findings as unverified rather than rounding them up to passes, and recorded 0 false “verified” labels. Findings are graded verified, failed, or unverified against the run evidence, with a check run and a receipt comment posted on the pull request; it is report-only by default, so it informs the merge decision instead of making it. Prices, re-read on the pricing page on December 21, 2026: public repositories are free, a one-time pilot is $900 for up to 200 pull request checks, and monthly tiers are Starter $100, Team $200, and Scale $400.",
+        ],
+      },
+    ],
+    limits: [
+      "This method verifies claims against evidence; it does not replace domain review. Whether the feature should exist, whether the design fits the system, and whether the requirement itself was right are judgments no test run settles.",
+      "Some claims cannot be settled by execution at all — a race that needs production load, a migration's effect on data you do not have in CI. The honest output for those is “unverified”, with the reason, not a green check. SolveLang's own published unverified share is 19.7%; expect a similar residue in careful manual review.",
+      "The backtest behind the tool numbers is small — 13 real pull requests — and published so its weight is visible. Treat it as a worked example of graded reporting, not as a guarantee about your repository.",
+      "Prices quoted here were re-read on the live pricing page on December 21, 2026; the pricing page is the authority if they ever differ.",
+    ],
+    links: [
+      { href: "/ai-code-verification/", label: "AI code verification — how the grading works, with the published proof" },
+      { href: "/pricing/", label: "Pricing — every published price on one page" },
+      { href: "/learn/what-is-a-merge-queue/", label: "What is a merge queue? — gating on the combined tree" },
+      { href: "/blog/github-actions-cost-per-minute/", label: "What a GitHub Actions minute really costs (blog)" },
+      { href: "/runner-cost-calculator/", label: "Runner Cost Calculator — price your check runs" },
+      { href: "/blog/how-to-review-ai-generated-code/", label: "How do I review AI-generated code before merging? (blog)" },
+    ],
+  },
 ];
 
 export function learnBySlug(slug: string): LearnEntry {

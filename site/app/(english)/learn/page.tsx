@@ -6,7 +6,7 @@ import { learnGuides } from "./learn-data";
 export const metadata: Metadata = {
   title: "Learn",
   description:
-    "SolveLang learn guides, organised by the question you would type: what a merge queue is, how to reduce GitHub Actions costs, whether to self-host runners, how the queues compare, and how to set Merge Governance up.",
+    "SolveLang learn guides, organised by the question you would type: what a merge queue is, how to reduce GitHub Actions costs, whether to self-host runners, how the queues compare, how to set Merge Governance up, and how to review AI-generated code.",
   alternates: alternatesForRoute("learn"),
 };
 
