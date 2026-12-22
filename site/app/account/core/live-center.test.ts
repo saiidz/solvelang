@@ -587,7 +587,7 @@ test("the board page proves the session before fetching anything and handles the
   assert.ok(board.includes("Connect GitHub above and press Enable"), "the not-connected state is friendly");
   assert.ok(board.includes("Merge Governance is being switched on"), "the 503 board state is friendly");
   assert.ok(board.includes('"/customer/live-center/minutes"'), "the minutes seam is fetched");
-  for (const heading of ["Overview", "Pull requests", "Queue", "Checks", "Runners", "Statistics", "Configuration", "Inbox", "Seats & billing", "Minutes"]) {
+  for (const heading of ["Queue dashboard", "Statistics", "Queue settings (1-click)", "Priorities & scopes", "Protections & freezes", "Activity log", "Conflict resolution", "Pull requests", "Checks", "Runners", "Inbox", "Seats & billing", "Minutes"]) {
     assert.ok(board.includes(heading), `tab rendered: ${heading}`);
   }
 });

@@ -281,23 +281,55 @@ test("normalizeDecisions keeps typed rows and drops junk", () => {
   assert.deepEqual(normalizeDecisions({ decisions: "nope" }), []);
 });
 
-test("Overview is the approved console: dashboard, statistics graphics, one-click controls", () => {
+test("Queue dashboard is the approved sidebar console first screen", () => {
   const board = readFileSync("app/account/live-center/LiveCenterBoard.tsx", "utf8");
+  const console_ = readFileSync("app/account/live-center/LiveCenterConsole.tsx", "utf8");
   const stats = readFileSync("app/account/live-center/LiveCenterStats.tsx", "utf8");
   const panels = readFileSync("app/account/live-center/LiveCenterGovernance.tsx", "utf8");
+  // Sidebar: 7 governance tabs + ACCOUNT section (additive principle).
+  for (const label of [
+    'section: "Queue"',
+    'section: "Governance"',
+    'section: "Account"',
+    'label: "Queue dashboard"',
+    'label: "Statistics"',
+    'label: "Queue settings (1-click)"',
+    'label: "Priorities & scopes"',
+    'label: "Protections & freezes"',
+    'label: "Activity log"',
+    'label: "Conflict resolution"',
+    'label: "Pull requests"',
+    'label: "Checks"',
+    'label: "Runners"',
+    'label: "Inbox"',
+    'label: "Seats & billing"',
+    'label: "Minutes"',
+    "Merge Governance ›",
+    "Governor App:",
+    "live-center-sidebar",
+  ]) {
+    assert.ok(board.includes(label), `Sidebar console carries ${label}`);
+  }
   for (const label of [
     "Merge Governance console",
     "Queue dashboard",
     "queued pull request",
     "Head of queue:",
     "Batch forming:",
+    "In queue now",
+    "Merged · 7 days",
+    "Dequeued · 7 days",
+    "Avg queue time",
+    "Freeze queue",
+    "Pause batching — not wired yet",
     "<OverviewStatistics board={board} />",
-    'variant="overview"',
+    "Apply in one click",
+    "Not wired yet",
   ]) {
-    assert.ok(board.includes(label), `Overview carries ${label}`);
+    assert.ok(console_.includes(label), `Console panes carry ${label}`);
   }
   assert.ok(
-    board.indexOf("Merge Governance console") < board.indexOf("need attention"),
+    board.indexOf("<QueueDashboard") < board.indexOf("<OverviewExtra"),
     "the dashboard is visible before the attention list",
   );
   for (const label of [
@@ -309,11 +341,14 @@ test("Overview is the approved console: dashboard, statistics graphics, one-clic
     '"Merge rate"',
     '"Median queue time"',
     "No recorded days yet — entered 0 · merged 0",
+    "PR flow · last 7 days",
+    "Check results · last 7 days",
+    "Where queue time goes · last 7 days",
+    "Wasted runs &amp; throughput · last 7 days",
   ]) {
-    assert.ok(stats.includes(label), `Overview statistics carry ${label}`);
+    assert.ok(stats.includes(label), `Statistics carry ${label}`);
   }
-  assert.ok(board.includes('label: "Statistics"'), "the full Statistics tab remains");
-  assert.ok(board.includes("<LiveCenterStats board={board} />"), "the Statistics tab keeps day-by-day detail");
+  assert.ok(board.includes("<LiveCenterStats board={board} />"), "the Statistics view keeps day-by-day detail");
   const statsTab = stats.slice(stats.indexOf("function DayByDayTable"));
   for (const label of [
     "<EnteredVsMergedChart daily={daily} days={period.days || 14} />",
@@ -327,9 +362,6 @@ test("Overview is the approved console: dashboard, statistics graphics, one-clic
   ]) {
     assert.ok(statsTab.includes(label), `Statistics tab carries ${label}`);
   }
-  // QC Dec 22, 2026: a card with a real value never prints the
-  // empty-history note beside it, and a merge rate above 100% explains
-  // itself instead of being capped.
   for (const label of [
     "hasHistory",
     "if (hasHistory) return",
@@ -338,6 +370,9 @@ test("Overview is the approved console: dashboard, statistics graphics, one-clic
   ]) {
     assert.ok(stats.includes(label), `Statistics copy cure carries ${label}`);
   }
-  assert.ok(panels.includes("One-click queue controls"), "Overview controls are prominent");
-  assert.ok(panels.includes('variant === "overview"'), "Overview reuses the queue controls");
+  // Repo slim bar: name + Governed/Paused + Show/Hide, no redundant Enable.
+  for (const label of ["Show repositories", "Hide repositories", "Governed", "Paused", "boardPaused"]) {
+    assert.ok(panels.includes(label), `Repository bar carries ${label}`);
+  }
+  assert.ok(panels.includes("Pause merges"), "Pause merges control remains wired");
 });

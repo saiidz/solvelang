@@ -50,6 +50,7 @@ export function RepositoryPanel({
   busy,
   connectBusy,
   connectFailed,
+  boardPaused = false,
   onConnect,
   onSelect,
   onEnable,
@@ -60,6 +61,7 @@ export function RepositoryPanel({
   busy: boolean;
   connectBusy: boolean;
   connectFailed: boolean;
+  boardPaused?: boolean;
   onConnect: () => void;
   onSelect: (fullName: string) => void;
   onEnable: (repository: GitHubBindingsRepository) => void;
@@ -85,7 +87,7 @@ export function RepositoryPanel({
             Not enabled
           </span>
         )}
-        {repository.paused ? (
+        {repository.paused || (boardPaused && repository.fullName === selected?.fullName) ? (
           <span className="rounded-full bg-warning-soft px-3 py-1 text-xs font-semibold text-warning">
             Paused
           </span>
@@ -102,6 +104,8 @@ export function RepositoryPanel({
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div className="min-w-0">
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">Repository</p>
+          {/* Slim bar always carries the repo name + Governed/Paused
+              state (owner order Dec 21, 2026) — never a nameless bar. */}
           <div className="mt-1 flex flex-wrap items-center gap-2">
             <span className="min-w-0 break-all font-mono font-bold text-ink">
               {selected?.fullName ?? "No repository selected"}

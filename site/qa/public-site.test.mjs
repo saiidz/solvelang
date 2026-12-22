@@ -70,11 +70,10 @@ test("live center tab counts read the totals their views show", () => {
   assert.ok(counterStart >= 0, "the board defines its tab counter");
   const counter = boardSource.slice(counterStart, boardSource.indexOf("};", counterStart));
   assert.match(counter, /case "prs":\s*\n\s*return String\(board\.pullRequests\.length\)/);
-  assert.match(counter, /case "queue":\s*\n\s*return String\(board\.pullRequests\.length\)/);
   assert.match(counter, /case "runs":\s*\n\s*return String\(board\.runs\.length\)/);
   assert.match(counter, /case "runners":\s*\n\s*return String\(board\.runners\.busyCount\)/);
   assert.match(counter, /case "inbox":\s*\n\s*return String\(board\.inboxItems\)/);
-  assert.equal(counter.includes('case "overview"'), false, "Overview carries no count");
+  assert.equal(counter.includes('case "overview"'), false, "Queue dashboard carries no count");
   assert.equal(counter.includes('case "stats"'), false, "Statistics carries no count");
   assert.equal(counter.includes('case "minutes"'), false, "Minutes carries no count");
   assert.match(read("app/account/core/live-center.ts"), /const inboxItems = inboxGroups\.reduce/);
@@ -693,11 +692,14 @@ test("account home runner minutes card carries the same pause and start control"
   assert.match(home, /\{balanceState === "ready" && minutes \? \(/);
 });
 
-test("live center overview carries the queue panel with per-PR progress rows", () => {
+test("live center queue dashboard carries the queue panel with per-PR progress rows", () => {
   const board = read("app/account/live-center/LiveCenterBoard.tsx");
-  assert.match(board, /The queue/);
-  assert.match(board, /board\.pullRequests\.slice\(0, 25\)/);
-  assert.match(board, /showPosition \/>/);
+  const queue = read("app/account/live-center/LiveCenterQueue.tsx");
+  assert.match(board, /Queue dashboard/);
+  assert.match(queue, /Queued/);
+  assert.match(queue, /Dequeued — with reasons/);
+  assert.match(queue, /paginateList\(board\.pullRequests, page\)/);
+  assert.match(queue, /showPosition badge=\{queueBadgeFor\(pr, batch\)\}/);
 });
 
 test("the runners view renders every runner in one table when the payload carries the fleet", () => {

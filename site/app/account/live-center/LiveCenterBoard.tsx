@@ -1,8 +1,10 @@
 "use client";
 
-// The Live Center board: one signed-in page with ten tabs —
-// Overview, Pull requests, Queue, Checks, Runners, Statistics,
-// Configuration, Inbox, Seats & billing, and Minutes. Merge
+// The Live Center board: the approved sidebar console (owner order
+// Dec 22, 2026) — QUEUE: Queue dashboard, Statistics, Queue
+// settings (1-click), Priorities & scopes; GOVERNANCE: Protections
+// & freezes, Activity log, Conflict resolution; ACCOUNT: Pull
+// requests, Checks, Runners, Inbox, Seats & billing, Minutes. Merge
 // Governance lives here (owner order Dec 21, 2026): connect GitHub,
 // pick a repository, Enable, work the queue, and manage seats, all
 // in this one home. The board is the tenant-scoped Merge Governance
@@ -70,7 +72,15 @@ import {
   RepositoryPanel,
   SeatsPanel,
 } from "@/app/account/live-center/LiveCenterGovernance";
-import { OverviewStatistics } from "@/app/account/live-center/LiveCenterStats";
+import {
+  ActivityLog,
+  ConflictResolution,
+  LC_NAVY_STYLE,
+  PrioritiesScopes,
+  ProtectionsFreezes,
+  QueueDashboard,
+  QueueSettings,
+} from "@/app/account/live-center/LiveCenterConsole";
 import {
   LC_BTN,
   LC_PANEL,
@@ -84,7 +94,6 @@ import {
 // puts the dashboard, statistics graphics, and one-click queue
 // controls on Overview immediately; the full Statistics tab keeps
 // the day-by-day detail.
-const LiveCenterQueue = dynamic(() => import("@/app/account/live-center/LiveCenterQueue").then((m) => m.LiveCenterQueue));
 const LiveCenterRuns = dynamic(() => import("@/app/account/live-center/LiveCenterRuns").then((m) => m.LiveCenterRuns));
 const LiveCenterRunners = dynamic(() => import("@/app/account/live-center/LiveCenterRuns").then((m) => m.LiveCenterRunners));
 const LiveCenterStats = dynamic(() => import("@/app/account/live-center/LiveCenterStats").then((m) => m.LiveCenterStats));
@@ -98,18 +107,37 @@ const REFRESH_MS = 60_000;
 type Phase = "loading" | "ready" | "signed-out" | "error";
 type TabId = LiveCenterTabId;
 
-const TABS: { id: TabId; label: string }[] = [
-  { id: "overview", label: "Overview" },
-  { id: "prs", label: "Pull requests" },
-  { id: "queue", label: "Queue" },
-  { id: "runs", label: "Checks" },
-  { id: "runners", label: "Runners" },
-  { id: "stats", label: "Statistics" },
-  { id: "config", label: "Configuration" },
-  { id: "inbox", label: "Inbox" },
-  { id: "seats", label: "Seats & billing" },
-  { id: "minutes", label: "Minutes" },
+const SIDEBAR: { section: string; tabs: { id: TabId; label: string }[] }[] = [
+  {
+    section: "Queue",
+    tabs: [
+      { id: "overview", label: "Queue dashboard" },
+      { id: "stats", label: "Statistics" },
+      { id: "config", label: "Queue settings (1-click)" },
+      { id: "priorities", label: "Priorities & scopes" },
+    ],
+  },
+  {
+    section: "Governance",
+    tabs: [
+      { id: "protections", label: "Protections & freezes" },
+      { id: "activity", label: "Activity log" },
+      { id: "conflicts", label: "Conflict resolution" },
+    ],
+  },
+  {
+    section: "Account",
+    tabs: [
+      { id: "prs", label: "Pull requests" },
+      { id: "runs", label: "Checks" },
+      { id: "runners", label: "Runners" },
+      { id: "inbox", label: "Inbox" },
+      { id: "seats", label: "Seats & billing" },
+      { id: "minutes", label: "Minutes" },
+    ],
+  },
 ];
+const TABS = SIDEBAR.flatMap((group) => group.tabs);
 
 const PR_FILTERS: { id: LiveCenterBoardFilter; label: string }[] = [
   { id: "all", label: "All" },
@@ -128,22 +156,16 @@ function runGlyph(status: string): { glyph: string; className: string } {
   return { glyph: "–", className: "text-muted" };
 }
 
-function Overview({
+function OverviewExtra({
   board,
-  busy,
   onShowFailing,
   onOpenQueue,
   onOpenInbox,
-  onWriteRules,
-  onInvalidBatch,
 }: {
   board: LiveCenterBoardView;
-  busy: boolean;
   onShowFailing: () => void;
   onOpenQueue: () => void;
   onOpenInbox: () => void;
-  onWriteRules: (rules: Record<string, unknown>) => void;
-  onInvalidBatch: () => void;
 }) {
   const stats = board.stats;
   const head = board.pullRequests[0] ?? null;
@@ -164,7 +186,7 @@ function Overview({
             ? "The head of the queue has failing checks. Nothing behind it can merge until it is fixed or removed — the queue is strictly in order."
             : head.stage === "checking"
               ? "The head of the queue is still being checked. The queue moves as soon as its checks finish."
-              : "The head of the queue is waiting for its queue conditions — its stage line on the Queue tab says exactly which.",
+              : "The head of the queue is waiting for its queue conditions — its row on the queue dashboard says exactly which.",
       action: "See it in the queue",
       go: onOpenQueue,
     });
@@ -203,18 +225,11 @@ function Overview({
       text: `The batch planner stops at #${board.batch.blockedBy.number}${
         board.batch.blockedBy.title ? ` "${board.batch.blockedBy.title}"` : ""
       } — it cannot be batched yet, and nothing behind it can jump ahead of it.`,
-      action: "Open the Queue tab",
+      action: "Open the queue dashboard",
       go: onOpenQueue,
     });
   }
 
-  const stageTotal = Math.max(1, stats.openPrs);
-  const pulseSegments = [
-    { label: "ready", count: stats.readyPrs, className: "bg-success" },
-    { label: "checking", count: stats.checkingPrs, className: "bg-warning" },
-    { label: "failing", count: stats.failingPrs, className: "bg-danger" },
-    { label: "in queue", count: stats.inQueuePrs, className: "bg-muted" },
-  ];
   const authors = useMemo(() => {
     const counts = new Map<string, number>();
     for (const pr of board.pullRequests) {
@@ -271,90 +286,12 @@ function Overview({
       help: "Pull requests with something a person must do: a draft to mark ready, a conflict to resolve, a review to give, or a deployment to approve. The Inbox lists them all.",
       value: String(stats.waitingOnYou),
       share: stats.openPrs > 0 ? stats.waitingOnYou / stats.openPrs : null,
-      sub: "The Inbox tab lists every one, with the reason.",
+      sub: "The Inbox lists every one, with the reason.",
     },
   ];
 
-  const batchLine = board.summary.paused
-    ? "Merges are paused — no batch will form until SolveLang resumes them."
-    : board.summary.frozen
-      ? "Merges are frozen — no batches are planned while the freeze is in force."
-      : board.batch.proposed
-        ? `Batch forming: ${board.batch.members.map((member) => `#${member.number ?? "?"}`).join(", ")} — checked as one combined tree.`
-        : board.batch.blockedBy && board.batch.blockedBy.number !== null
-          ? `No batch is forming — the head, #${board.batch.blockedBy.number}, cannot be batched yet and nothing behind it can jump ahead.`
-          : "No batch is forming right now. Batches form from the head of the queue down.";
-  const queueState = board.summary.paused
-    ? { label: "Paused", className: "bg-warning-soft text-warning" }
-    : board.summary.frozen
-      ? { label: "Frozen", className: "bg-warning-soft text-warning" }
-      : { label: "Active", className: "bg-success-soft text-success" };
-
   return (
     <div className="space-y-4">
-      <section
-        aria-label="Merge Governance console"
-        className="rounded-3xl border border-line bg-panel p-4 sm:p-5"
-      >
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <p className="text-xs font-semibold uppercase tracking-wide text-accent">
-              Merge Governance console
-            </p>
-            <h2 className="mt-1 text-lg font-bold text-ink">Queue dashboard</h2>
-          </div>
-          <span className={`rounded-full px-3 py-1 text-xs font-semibold ${queueState.className}`}>
-            {queueState.label}
-          </span>
-        </div>
-        <div className="mt-4 grid gap-5 lg:grid-cols-[minmax(0,1.35fr)_minmax(300px,0.65fr)]">
-          <div>
-            <p className="text-4xl font-bold text-ink">
-              {board.pullRequests.length}{" "}
-              <span className="text-base font-semibold text-muted">
-                queued pull request{board.pullRequests.length === 1 ? "" : "s"}
-              </span>
-            </p>
-            <p className="mt-2 text-sm text-body">
-              {head
-                ? `Head of queue: #${head.number ?? "?"} ${head.title} — ${head.stage}.`
-                : "Head of queue: none — the queue is empty."}
-            </p>
-            <p className="mt-1 text-sm text-muted">{batchLine}</p>
-            <div aria-hidden="true" className="mt-4 flex h-2.5 w-full overflow-hidden rounded-full bg-panel-alt">
-              {pulseSegments.map((segment) =>
-                segment.count > 0 ? (
-                  <span
-                    key={segment.label}
-                    className={segment.className}
-                    style={{ width: `${(segment.count / stageTotal) * 100}%` }}
-                  />
-                ) : null,
-              )}
-            </div>
-            <p className="mt-2 text-sm text-body">
-              {stats.openPrs} active pull request{stats.openPrs === 1 ? "" : "s"} · {stats.readyPrs}{" "}
-              ready · {stats.checkingPrs} checking · {stats.failingPrs} failing · {stats.inQueuePrs} in
-              queue
-            </p>
-            <button type="button" onClick={onOpenQueue} className={`${LC_BTN} mt-4`}>
-              Open the Queue tab
-            </button>
-          </div>
-          <QueueControls
-            key={`${board.repoLabel}-${board.rules?.batchSize ?? ""}`}
-            board={board}
-            decisions={[]}
-            busy={busy}
-            onWriteRules={onWriteRules}
-            onInvalidBatch={onInvalidBatch}
-            variant="overview"
-          />
-        </div>
-      </section>
-
-      <OverviewStatistics board={board} />
-
       <div className={LC_PANEL}>
         <h2 className="font-semibold text-ink">
           {attention.length} thing{attention.length === 1 ? "" : "s"} need attention
@@ -378,27 +315,6 @@ function Overview({
               </li>
             ))}
           </ul>
-        )}
-      </div>
-
-      <div className={LC_PANEL}>
-        <h2 className="font-semibold text-ink">The queue</h2>
-        {board.pullRequests.length === 0 ? (
-          <p className="mt-1 text-sm text-muted">
-            No open pull requests right now. When someone opens one, it appears here and the
-            checks start on their own.
-          </p>
-        ) : (
-          <>
-            <div className="mt-2 divide-y divide-line">
-              {board.pullRequests.slice(0, 25).map((pr) => (
-                <PrRow key={pr.number ?? pr.title} pr={pr} repoLabel={board.repoLabel} showPosition />
-              ))}
-            </div>
-            <button type="button" onClick={onOpenQueue} className={`${LC_BTN} mt-3`}>
-              Open the Queue tab
-            </button>
-          </>
         )}
       </div>
 
@@ -785,6 +701,7 @@ export function LiveCenterBoard() {
   const [minutes, setMinutes] = useState<LiveCenterMinutesView | null>(null);
   const [error, setError] = useState("");
   const [tab, setTab] = useState<TabId>("overview");
+  const [menuOpen, setMenuOpen] = useState(false);
   const [prFilter, setPrFilter] = useState<LiveCenterBoardFilter>("all");
   const [paused, setPaused] = useState(false);
   const [frozen, setFrozen] = useState(false);
@@ -1197,8 +1114,6 @@ export function LiveCenterBoard() {
     switch (id) {
       case "prs":
         return String(board.pullRequests.length);
-      case "queue":
-        return String(board.pullRequests.length);
       case "runs":
         return String(board.runs.length);
       case "runners":
@@ -1262,32 +1177,56 @@ export function LiveCenterBoard() {
     );
   }
 
-  const activeTabLabel = TABS.find((entry) => entry.id === tab)?.label ?? "Overview";
+  const activeTabLabel = TABS.find((entry) => entry.id === tab)?.label ?? "Queue dashboard";
+  const governorLine = board
+    ? board.automation.state === "active"
+      ? `Governor App: connected — automation active${board.automation.rulesVersion ? `, rules ${board.automation.rulesVersion}` : ""}${board.automation.lastEvaluatedAt ? `, last evaluated ${formatRelativeTimeWords(board.automation.lastEvaluatedAt) || "just now"}` : ""}.`
+      : board.automation.state === "paused"
+        ? "Governor App: connected — automation paused for this repository."
+        : "Governor App: status not reported by this board read yet."
+    : "Governor App: waiting for the first board read.";
+  const invalidBatch = () =>
+    setActionError({ message: "Batch size must be a whole number between 1 and 50.", details: [] });
+  const goTab = (id: TabId) => {
+    setTab(id);
+    setMenuOpen(false);
+  };
 
   return (
-    <main className="w-full bg-canvas text-body">
-      <div className="mx-auto w-full max-w-6xl px-4 py-6 sm:px-6 lg:px-8">
+    <main
+      className="w-full bg-canvas text-body"
+      style={{ fontFamily: "'Manrope', var(--font-geist-sans), Arial, Helvetica, sans-serif" }}
+    >
+      <div className="mx-auto w-full max-w-7xl px-4 py-6 sm:px-6 lg:px-8">
       <div ref={wrapRef}>
         <Link href="/account/" className="text-sm text-muted underline-offset-2 hover:text-body hover:underline">
           ← Back to your account
         </Link>
         <div className="mt-3 flex flex-wrap items-start justify-between gap-3">
           <div className="min-w-0 max-w-2xl">
-            <p className="text-xs text-muted">Live Center › {activeTabLabel}</p>
+            <p className="break-words text-sm text-muted">
+              Merge Governance ›{" "}
+              {selected ? (
+                <a
+                  href={githubRepoUrl(selected.fullName)}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="font-mono font-semibold text-body underline-offset-2 hover:underline"
+                >
+                  {selected.repo}
+                </a>
+              ) : (
+                "no repository selected"
+              )}{" "}
+              › {activeTabLabel}
+            </p>
             <h1 className="mt-0.5 text-2xl font-bold text-ink">Live Center</h1>
+            <p className="mt-1 text-sm text-muted">{governorLine}</p>
             <p className="mt-1 text-sm text-muted">
               Your merge queue, checks, runners, statistics, and seats
               {selected ? (
                 <>
-                  {" "}for{" "}
-                  <a
-                    href={githubRepoUrl(selected.fullName)}
-                    target="_blank"
-                    rel="noreferrer"
-                    className="font-medium text-body underline-offset-2 hover:underline"
-                  >
-                    {selected.fullName}
-                  </a>
+                  {" "}for <span className="font-mono font-medium text-body">{selected.fullName}</span>
                 </>
               ) : null}{" "}
               — this page refreshes itself every minute
@@ -1302,7 +1241,7 @@ export function LiveCenterBoard() {
                 {seats.availableSeats} available.{" "}
                 <button
                   type="button"
-                  onClick={() => setTab("seats")}
+                  onClick={() => goTab("seats")}
                   className="font-semibold text-accent underline"
                 >
                   Manage seats and billing
@@ -1391,124 +1330,159 @@ export function LiveCenterBoard() {
           busy={busy}
           connectBusy={connectBusy}
           connectFailed={connectFailed}
+          boardPaused={board?.summary.paused ?? false}
           onConnect={() => void connectGitHub()}
           onSelect={(fullName) => void selectRepository(fullName)}
           onEnable={(repository) => void enableRepository(repository)}
         />
 
-        <nav aria-label="Live Center views" className="mt-5 flex flex-wrap gap-1 border-y border-line py-2">
-          {TABS.map((entry) => {
-            const counter = tabCounter(entry.id);
-            return (
-              <button
-                key={entry.id}
-                type="button"
-                onClick={() => setTab(entry.id)}
-                aria-current={tab === entry.id ? "page" : undefined}
-                className={`inline-block rounded-lg px-3 py-1.5 text-sm transition ${
-                  tab === entry.id
-                    ? "bg-accent-soft font-semibold text-accent"
-                    : "text-body hover:bg-panel"
-                }`}
-              >
-                {entry.label}
-                {counter !== null ? (
-                  <span className={`ml-1.5 text-xs ${tab === entry.id ? "text-accent" : "text-muted"}`}>
-                    {counter}
-                  </span>
-                ) : null}
-              </button>
-            );
-          })}
-        </nav>
+        <div className="mt-5 grid grid-cols-1 items-start gap-4 lg:grid-cols-[248px_minmax(0,1fr)]">
+          <div className="min-w-0">
+            <button
+              type="button"
+              aria-expanded={menuOpen}
+              aria-controls="live-center-sidebar"
+              onClick={() => setMenuOpen((value) => !value)}
+              className={`${LC_BTN} w-full lg:hidden`}
+            >
+              {menuOpen ? "Hide menu" : `Menu — ${activeTabLabel}`}
+            </button>
+            <nav
+              id="live-center-sidebar"
+              aria-label="Live Center views"
+              className={`${menuOpen ? "mt-3 block" : "hidden"} rounded-3xl p-3 text-white lg:mt-0 lg:block`}
+              style={LC_NAVY_STYLE}
+            >
+              {SIDEBAR.map((group) => (
+                <div key={group.section} className="mb-3 last:mb-0">
+                  <p className="px-3 pb-1 text-[11px] font-bold uppercase tracking-[0.18em] text-white/60">
+                    {group.section}
+                  </p>
+                  <ul className="space-y-1">
+                    {group.tabs.map((entry) => {
+                      const counter = tabCounter(entry.id);
+                      const active = tab === entry.id || (entry.id === "overview" && tab === "queue");
+                      return (
+                        <li key={entry.id}>
+                          <button
+                            type="button"
+                            onClick={() => goTab(entry.id)}
+                            aria-current={active ? "page" : undefined}
+                            className={`flex min-h-11 w-full items-center justify-between gap-2 rounded-xl px-3 py-2 text-left text-sm transition ${
+                              active
+                                ? "bg-white/15 font-semibold text-white"
+                                : "text-white/80 hover:bg-white/10 hover:text-white"
+                            }`}
+                          >
+                            <span className="min-w-0 break-words">{entry.label}</span>
+                            {counter !== null ? (
+                              <span className="shrink-0 rounded-full bg-white/15 px-2 py-0.5 font-mono text-xs text-white">
+                                {counter}
+                              </span>
+                            ) : null}
+                          </button>
+                        </li>
+                      );
+                    })}
+                  </ul>
+                </div>
+              ))}
+            </nav>
+          </div>
 
-        <div className="mt-5">
-          {tab === "seats" ? (
-            <SeatsPanel
-              seats={seats}
-              busy={busy}
-              seatNotice={seatNotice}
-              onMode={(mode) => void setSeatMode(mode)}
-              onInvite={inviteSeat}
-              onAccept={acceptInvite}
-            />
-          ) : tab === "minutes" ? (
-            minutes ? (
-              <LiveCenterMinutes minutes={minutes} />
-            ) : (
-              <p className="text-sm text-muted">Loading your minutes…</p>
-            )
-          ) : !board ? (
-            <div className={LC_PANEL}>
-              {boardError ? (
-                <p className="rounded-xl border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
-                  {boardError}
-                </p>
-              ) : selected ? (
-                <p className="text-sm text-muted">Loading your queue for {selected.fullName}…</p>
-              ) : bindings && !bindings.connected ? (
-                <p className="text-sm text-body">
-                  Connect GitHub above and press Enable on a repository — its queue, checks,
-                  runners, and statistics then fill these tabs on their own.
-                </p>
-              ) : bindings && bindings.repositories.length === 0 ? (
-                <p className="text-sm text-body">
-                  No repositories are available to govern yet. Install the SolveLang app on the
-                  repositories you want governed, then come back here.
-                </p>
-              ) : (
-                <p className="text-sm text-muted">Loading your connected repositories…</p>
-              )}
-            </div>
-          ) : (
-            <>
-          {tab === "overview" ? (
-            <Overview
-              board={board}
-              busy={busy}
-              onShowFailing={() => {
-                setPrFilter("failing");
-                setTab("prs");
-              }}
-              onOpenQueue={() => setTab("queue")}
-              onOpenInbox={() => setTab("inbox")}
-              onWriteRules={(rules) => void writeRules(rules)}
-              onInvalidBatch={() =>
-                setActionError({
-                  message: "Batch size must be a whole number between 1 and 50.",
-                  details: [],
-                })
-              }
-            />
-          ) : null}
-          {tab === "prs" ? (
-            <PullRequestsView board={board} filter={prFilter} onFilterChange={setPrFilter} />
-          ) : null}
-          {tab === "queue" ? (
-            <div className="space-y-4">
-              <QueueControls
-                key={`${selected?.fullName ?? ""}-${board.rules?.batchSize ?? ""}`}
-                board={board}
-                decisions={decisions}
+          <div className="min-w-0">
+            {tab === "seats" ? (
+              <SeatsPanel
+                seats={seats}
                 busy={busy}
-                onWriteRules={(rules) => void writeRules(rules)}
-                onInvalidBatch={() =>
-                  setActionError({
-                    message: "Batch size must be a whole number between 1 and 50.",
-                    details: [],
-                  })
-                }
+                seatNotice={seatNotice}
+                onMode={(mode) => void setSeatMode(mode)}
+                onInvite={inviteSeat}
+                onAccept={acceptInvite}
               />
-              <LiveCenterQueue board={board} />
-            </div>
-          ) : null}
-          {tab === "runs" ? <LiveCenterRuns board={board} /> : null}
-          {tab === "runners" ? <LiveCenterRunners board={board} /> : null}
-          {tab === "stats" ? <LiveCenterStats board={board} /> : null}
-          {tab === "config" ? <LiveCenterConfig board={board} /> : null}
-          {tab === "inbox" ? <LiveCenterInbox board={board} /> : null}
-            </>
-          )}
+            ) : tab === "minutes" ? (
+              minutes ? (
+                <LiveCenterMinutes minutes={minutes} />
+              ) : (
+                <p className="text-sm text-muted">Loading your minutes…</p>
+              )
+            ) : !board ? (
+              <div className={LC_PANEL}>
+                {boardError ? (
+                  <p className="rounded-xl border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
+                    {boardError}
+                  </p>
+                ) : selected ? (
+                  <p className="text-sm text-muted">Loading your queue for {selected.fullName}…</p>
+                ) : bindings && !bindings.connected ? (
+                  <p className="text-sm text-body">
+                    Connect GitHub above and press Enable on a repository — its queue, checks,
+                    runners, and statistics then fill this console on their own.
+                  </p>
+                ) : bindings && bindings.repositories.length === 0 ? (
+                  <p className="text-sm text-body">
+                    No repositories are available to govern yet. Install the SolveLang app on the
+                    repositories you want governed, then come back here.
+                  </p>
+                ) : (
+                  <p className="text-sm text-muted">Loading your connected repositories…</p>
+                )}
+              </div>
+            ) : (
+              <>
+                {tab === "overview" || tab === "queue" ? (
+                  <div className="space-y-4">
+                    <QueueDashboard
+                      board={board}
+                      busy={busy}
+                      onWriteRules={(rules) => void writeRules(rules)}
+                      onOpenSettings={() => goTab("config")}
+                    />
+                    <OverviewExtra
+                      board={board}
+                      onShowFailing={() => {
+                        setPrFilter("failing");
+                        goTab("prs");
+                      }}
+                      onOpenQueue={() => goTab("overview")}
+                      onOpenInbox={() => goTab("inbox")}
+                    />
+                  </div>
+                ) : null}
+                {tab === "stats" ? <LiveCenterStats board={board} /> : null}
+                {tab === "config" ? (
+                  <div className="space-y-4">
+                    <QueueSettings
+                      key={`${selected?.fullName ?? ""}-${board.rules?.batchSize ?? ""}`}
+                      board={board}
+                      busy={busy}
+                      onWriteRules={(rules) => void writeRules(rules)}
+                      onInvalidBatch={invalidBatch}
+                    />
+                    <QueueControls
+                      key={`controls-${selected?.fullName ?? ""}-${board.rules?.batchSize ?? ""}`}
+                      board={board}
+                      decisions={decisions}
+                      busy={busy}
+                      onWriteRules={(rules) => void writeRules(rules)}
+                      onInvalidBatch={invalidBatch}
+                    />
+                    <LiveCenterConfig board={board} />
+                  </div>
+                ) : null}
+                {tab === "priorities" ? <PrioritiesScopes board={board} /> : null}
+                {tab === "protections" ? <ProtectionsFreezes board={board} /> : null}
+                {tab === "activity" ? <ActivityLog decisions={decisions} /> : null}
+                {tab === "conflicts" ? <ConflictResolution board={board} /> : null}
+                {tab === "prs" ? (
+                  <PullRequestsView board={board} filter={prFilter} onFilterChange={setPrFilter} />
+                ) : null}
+                {tab === "runs" ? <LiveCenterRuns board={board} /> : null}
+                {tab === "runners" ? <LiveCenterRunners board={board} /> : null}
+                {tab === "inbox" ? <LiveCenterInbox board={board} /> : null}
+              </>
+            )}
+          </div>
         </div>
       </div>
       </div>
