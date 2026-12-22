@@ -1265,7 +1265,9 @@ test("account back links point to the account home, one target everywhere", () =
   assert.match(read("app/(english)/account/support-automation/page.tsx"), /href="\/account\/">Return to API account/);
   // The Live Center already pointed at the account home; it stays that way.
   const board = read("app/account/live-center/LiveCenterBoard.tsx");
-  assert.equal((board.match(/href="\/account\/"/g) || []).length, 3);
+  // 2 since Merge Governance moved in (Dec 21, 2026): signed-out + back link;
+  // the old not-configured screen (the third) is now a panel in the board.
+  assert.equal((board.match(/href="\/account\/"/g) || []).length, 2);
   assert.doesNotMatch(board, /href="\/account\/api-keys\/"/);
 });
 
