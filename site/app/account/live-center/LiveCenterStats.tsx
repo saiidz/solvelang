@@ -328,7 +328,7 @@ function DayByDayTable({ daily }: { daily: LiveCenterHistoryDay[] }) {
             <thead className="bg-panel-inset text-xs uppercase tracking-wide text-muted">
               <tr>
                 {columns.map((column) => (
-                  <th key={column} scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">
+                  <th key={column} scope="col" className="whitespace-nowrap px-2 py-2 font-semibold">
                     {column}
                   </th>
                 ))}
@@ -337,20 +337,20 @@ function DayByDayTable({ daily }: { daily: LiveCenterHistoryDay[] }) {
             <tbody>
               {daily.map((day, index) => (
                 <tr key={`${day.day || "day"}-${index}`} className="border-t border-line text-body">
-                  <th scope="row" className="whitespace-nowrap px-3 py-2 font-mono font-semibold text-ink">
+                  <th scope="row" className="whitespace-nowrap px-2 py-2 font-mono font-semibold text-ink">
                     {day.day || `Day ${index + 1}`}
                   </th>
-                  <td className="px-3 py-2">{day.entered}</td>
-                  <td className="px-3 py-2">{day.merged}</td>
-                  <td className="px-3 py-2">{day.removed}</td>
-                  <td className="px-3 py-2">{pct(day.mergedRatePct)}</td>
-                  <td className="whitespace-nowrap px-3 py-2">{duration(day.queueTimeMedianMs)}</td>
-                  <td className="px-3 py-2">{num(day.openPrs)}</td>
-                  <td className="px-3 py-2">{num(day.failingPrs)}</td>
-                  <td className="px-3 py-2">{num(day.checksPassed)}</td>
-                  <td className="px-3 py-2">{num(day.checksFailed)}</td>
-                  <td className="px-3 py-2">{num(day.checksPending)}</td>
-                  <td className="whitespace-nowrap px-3 py-2">{duration(day.runtimeMedianMs)}</td>
+                  <td className="px-2 py-2">{day.entered}</td>
+                  <td className="px-2 py-2">{day.merged}</td>
+                  <td className="px-2 py-2">{day.removed}</td>
+                  <td className="px-2 py-2">{pct(day.mergedRatePct)}</td>
+                  <td className="whitespace-nowrap px-2 py-2">{duration(day.queueTimeMedianMs)}</td>
+                  <td className="px-2 py-2">{num(day.openPrs)}</td>
+                  <td className="px-2 py-2">{num(day.failingPrs)}</td>
+                  <td className="px-2 py-2">{num(day.checksPassed)}</td>
+                  <td className="px-2 py-2">{num(day.checksFailed)}</td>
+                  <td className="px-2 py-2">{num(day.checksPending)}</td>
+                  <td className="whitespace-nowrap px-2 py-2">{duration(day.runtimeMedianMs)}</td>
                 </tr>
               ))}
             </tbody>
@@ -454,7 +454,7 @@ function KpiRow({ summary }: { summary: LiveCenterStatsSummary }) {
     },
   ];
   return (
-    <div className="grid grid-cols-1 gap-3 min-[480px]:grid-cols-2 xl:grid-cols-4">
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
       {cards.map((card) => (
         <div key={card.title} className={LC_PANEL}>
           <p className="text-xs font-semibold uppercase tracking-wide text-muted">
@@ -563,7 +563,7 @@ function CheckResults({ summary }: { summary: LiveCenterStatsSummary }) {
             </svg>
             <div className="absolute inset-0 flex flex-col items-center justify-center">
               <span className="text-xl font-bold text-ink">{total}</span>
-              <span className="text-[11px] text-muted">checks reported</span>
+              <span className="w-16 text-center text-[11px] leading-tight text-muted">checks reported</span>
             </div>
           </div>
           <ul className="min-w-0 space-y-1.5 text-sm text-body">
@@ -647,7 +647,7 @@ function WastedRuns({ summary }: { summary: LiveCenterStatsSummary }) {
     <div className={LC_PANEL}>
       <h3 className="font-semibold text-ink">
         {summary.range === "7d"
-          ? "Wasted runs &amp; throughput · last 7 days"
+          ? <>Wasted runs &amp; throughput · last 7 days</>
           : `Wasted runs & throughput · ${statsRangeLabel(summary.range)}`}
       </h3>
       <div className="mt-3 grid grid-cols-2 gap-3">
@@ -732,7 +732,7 @@ function StatsGroups({ summary }: { summary: LiveCenterStatsSummary }) {
           </ul>
         ) : null}
         <p className="mt-3 text-xs leading-relaxed text-muted">
-          Exit reasons are the recorded dequeue reasons in range. Check retries and batch
+          Exit reasons are the recorded dequeue reasons in range (individual entries retained in history; the daily dequeued total can be higher). Check retries and batch
           bisections are not recorded by the backend yet — honest empty until they are.
         </p>
       </div>
