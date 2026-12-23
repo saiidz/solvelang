@@ -319,3 +319,26 @@ export function activityTone(action: string | undefined): ActivityTone {
   }
   return "info";
 }
+
+// --- Mobile bottom action bar -------------------------------------------
+// Labels for the thumb-reach Freeze / Pause / Refresh bar. The words
+// mirror the header actions exactly, so the same control never wears
+// two names across viewports.
+
+export type MobileActionState = {
+  pageFrozen: boolean;
+  refreshPaused: boolean;
+  refreshing: boolean;
+};
+
+export function mobileActionLabels(state: MobileActionState): {
+  freeze: string;
+  pause: string;
+  refresh: string;
+} {
+  return {
+    freeze: state.pageFrozen ? "Unfreeze" : "Freeze",
+    pause: state.refreshPaused ? "Resume refresh" : "Pause",
+    refresh: state.refreshing ? "Refreshing…" : "Refresh",
+  };
+}

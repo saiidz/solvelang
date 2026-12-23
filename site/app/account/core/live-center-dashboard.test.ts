@@ -7,6 +7,7 @@ import {
   formatCountdown,
   latestActivity,
   latestRuntimeMedianMs,
+  mobileActionLabels,
   needsAttentionItems,
 } from "./live-center-dashboard";
 import type { LiveCenterBoardView, LiveCenterPullRequest } from "./live-center";
@@ -276,4 +277,17 @@ test("activityTone colors only what the recorded action words carry", () => {
   assert.equal(activityTone("batch planned"), "info");
   assert.equal(activityTone(undefined), "info");
   assert.equal(activityTone(""), "info");
+});
+
+test("mobileActionLabels mirror the header action words in every state", () => {
+  assert.deepEqual(mobileActionLabels({ pageFrozen: false, refreshPaused: false, refreshing: false }), {
+    freeze: "Freeze",
+    pause: "Pause",
+    refresh: "Refresh",
+  });
+  assert.deepEqual(mobileActionLabels({ pageFrozen: true, refreshPaused: true, refreshing: true }), {
+    freeze: "Unfreeze",
+    pause: "Resume refresh",
+    refresh: "Refreshing…",
+  });
 });
