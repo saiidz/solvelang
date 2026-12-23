@@ -12,6 +12,9 @@ import {
   gateStateLabel,
   groupPullRequestsByStage,
   liveCenterTabFromHash,
+  minutesAllotment,
+  minutesProjection,
+  minutesWindowDays,
   normalizeLiveCenterBoard,
   normalizeLiveCenterMinutes,
   paginateList,
@@ -575,6 +578,63 @@ test("normalizeLiveCenterMinutes maps the owner's per-tenant breakdown with labe
   // A combined (non-owner) payload carries no tenant sections.
   assert.deepEqual(normalizeLiveCenterMinutes({ configured: true, balances: [] }).tenants, []);
   assert.deepEqual(normalizeLiveCenterMinutes({ configured: false }).tenants, []);
+});
+
+test("minutes allotment derives used share from the real pack balance", () => {
+  const view = normalizeLiveCenterMinutes({
+    configured: true,
+    balances: [
+      { kind: "standard", label: "Standard", minutesLeft: 812, packMinutes: 1000, rateText: "$0.004 per minute" },
+      { kind: "trial", label: "Trial", minutesLeft: null, packMinutes: null, rateText: "" },
+    ],
+  });
+  assert.deepEqual(minutesAllotment(view.balances[0]), {
+    usedMinutes: 188,
+    packMinutes: 1000,
+    minutesLeft: 812,
+    usedPercent: 18.8,
+  });
+  // No pack figure reported: no bar, never an invented allotment.
+  assert.equal(minutesAllotment(view.balances[1]), null);
+});
+
+test("minutes projection prices real usage and refuses to invent a rate", () => {
+  const view = normalizeLiveCenterMinutes({
+    configured: true,
+    balances: [
+      { kind: "standard", label: "Standard", minutesLeft: 3400, packMinutes: 5000, rateText: "$0.004 per minute" },
+    ],
+    lanes: { windowLabel: "Last 7 days", spotMinutes: 2100, onDemandMinutes: 280, creditsDrawn: 2380 },
+    dailyUsage: [{ day: "2026-12-22", minutes: 340 }],
+  });
+  assert.equal(minutesWindowDays(view), 7);
+  assert.deepEqual(view.dailyUsage, [{ day: "2026-12-22", minutes: 340 }]);
+  const projection = minutesProjection(view);
+  assert.ok(projection);
+  assert.equal(projection.windowMinutes, 2380);
+  assert.equal(projection.dailyMinutes, 340);
+  assert.equal(projection.projected30DayMinutes, 10200);
+  assert.equal(projection.projected30DayCostDollars, 40.8);
+  assert.equal(projection.balanceDaysLeft, 10);
+
+  // No rate reported: minutes project, cost stays null.
+  const unpriced = normalizeLiveCenterMinutes({
+    configured: true,
+    balances: [{ kind: "standard", label: "Standard", minutesLeft: 100, packMinutes: 1000, rateText: "Draws at 1x" }],
+    lanes: { windowLabel: "Last 24 hours", windowDays: 1, spotMinutes: 50, onDemandMinutes: 0 },
+  });
+  const unpricedProjection = minutesProjection(unpriced);
+  assert.ok(unpricedProjection);
+  assert.equal(unpricedProjection.projected30DayMinutes, 1500);
+  assert.equal(unpricedProjection.projected30DayCostDollars, null);
+
+  // Unknown window length: no projection at all.
+  const unknownWindow = normalizeLiveCenterMinutes({
+    configured: true,
+    balances: [],
+    lanes: { windowLabel: "Recent usage", spotMinutes: 50, onDemandMinutes: 0 },
+  });
+  assert.equal(minutesProjection(unknownWindow), null);
 });
 
 test("the board page proves the session before fetching anything and handles the not-connected state", () => {
