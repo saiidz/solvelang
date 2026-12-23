@@ -25,7 +25,13 @@
 //        identity is derived server-side from the session email
 
 import type { GitHubBindingsRepository, GitHubBindingsView } from "./github-auto-run";
-import type { LiveCenterBoardView, LiveCenterFreezeWindow } from "./live-center";
+import type {
+  LiveCenterBoardView,
+  LiveCenterFreezeWindow,
+  LiveCenterPriorityLane,
+  LiveCenterProtections,
+  LiveCenterScheduledFreeze,
+} from "./live-center";
 import { describeFreezeWindow } from "./live-center";
 
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
@@ -89,6 +95,100 @@ export function resumeRules(): { freezeWindows: LiveCenterFreezeWindow[] } {
 export function batchSizeRules(value: number): { batchSize: number } | null {
   if (!Number.isSafeInteger(value) || value < 1 || value > MGOV_MAX_BATCH_SIZE) return null;
   return { batchSize: value };
+}
+
+// Pause batching (backend Dec 22, 2026): while paused the planner
+// caps batches at one — the head still merges singly, multi-PR
+// batches stop. Distinct from Freeze queue (holds all merges).
+export function batchingPausedRules(paused: boolean): { batchingPaused: boolean } {
+  return { batchingPaused: paused === true };
+}
+
+export const MGOV_MAX_SCHEDULED_FREEZES = 50;
+export const MGOV_MAX_PRIORITY_LANES = 10;
+
+// One-off scheduled freezes replace wholesale on write (create =
+// list with the new entry, cancel = list without it), so builders
+// always send the full list the board reported, changed by one.
+export function scheduledFreezeRules(
+  freezes: LiveCenterScheduledFreeze[],
+): { scheduledFreezes: LiveCenterScheduledFreeze[] } | null {
+  if (!Array.isArray(freezes) || freezes.length > MGOV_MAX_SCHEDULED_FREEZES) return null;
+  const ids = new Set<string>();
+  for (const freeze of freezes) {
+    if (!freeze.id.trim() || freeze.id.length > 80 || ids.has(freeze.id)) return null;
+    ids.add(freeze.id);
+    const start = Date.parse(freeze.startsAt);
+    const end = Date.parse(freeze.endsAt);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+    if (!freeze.reason.trim() || freeze.reason.length > 300) return null;
+    if (!freeze.scope.trim() || freeze.scope.length > 200) return null;
+  }
+  return { scheduledFreezes: freezes };
+}
+
+export function newScheduledFreeze(input: {
+  startsAt: string;
+  endsAt: string;
+  reason: string;
+  scope: string;
+}): LiveCenterScheduledFreeze | null {
+  const candidate: LiveCenterScheduledFreeze = {
+    id: `freeze-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+    reason: input.reason.trim(),
+    scope: input.scope.trim() || "repo",
+  };
+  return scheduledFreezeRules([candidate]) ? candidate : null;
+}
+
+// Protection switches replace wholesale server-side (top-level rules
+// fields merge, the protections object does not), so a toggle always
+// sends all four switches with one flipped.
+export type MgovProtectionField =
+  | "requireGreenGate"
+  | "requireReviewApproval"
+  | "dismissStaleApprovals"
+  | "blockForcePush";
+
+export function protectionsRules(
+  current: LiveCenterProtections,
+  field: MgovProtectionField,
+  value: boolean,
+): { protections: Record<MgovProtectionField, boolean> } {
+  return {
+    protections: {
+      requireGreenGate: current.requireGreenGate,
+      requireReviewApproval: current.requireReviewApproval,
+      dismissStaleApprovals: current.dismissStaleApprovals,
+      blockForcePush: current.blockForcePush,
+      [field]: value === true,
+    },
+  };
+}
+
+// Priority lanes replace wholesale on write, ordered — earlier lane
+// plans first. A lane needs a name and at least one label or scope
+// path (the governor's write gate rejects empty lanes).
+export function priorityLanesRules(
+  lanes: LiveCenterPriorityLane[],
+): { priorityLanes: LiveCenterPriorityLane[] } | null {
+  if (!Array.isArray(lanes) || lanes.length > MGOV_MAX_PRIORITY_LANES) return null;
+  const names = new Set<string>();
+  for (const lane of lanes) {
+    const name = lane.name.trim();
+    if (!name || name.length > 60 || names.has(name)) return null;
+    names.add(name);
+    if (lane.labels.length > 20 || lane.scopePaths.length > 50) return null;
+    if (lane.labels.length + lane.scopePaths.length === 0) return null;
+    if ([...lane.labels, ...lane.scopePaths].some((item) => !item.trim())) return null;
+  }
+  return { priorityLanes: lanes };
+}
+
+export function parseLaneList(raw: string): string[] {
+  return [...new Set(raw.split(",").map((item) => item.trim()).filter(Boolean))];
 }
 
 export type MgovQueueSections = {

@@ -62,6 +62,21 @@ export type LiveCenterGate = {
   checks: string[];
 };
 
+// Governor proof evidence on a queue entry (backend Dec 22, 2026):
+// derived from live gate evidence at board read, source always
+// "live-gate-evidence" — generated, never quoted from a posted
+// comment. Older payloads omit it and normalize to null.
+export type LiveCenterProofComment = {
+  text: string;
+  gateState: string;
+  requiredChecks: string[] | null;
+  checks: { passed: number; total: number; failed: number; pending: number };
+  headSha: string | null;
+  stage: string | null;
+  generatedAt: string;
+  source: string;
+};
+
 export type LiveCenterPullRequest = {
   number: number | null;
   title: string;
@@ -86,6 +101,7 @@ export type LiveCenterPullRequest = {
   checkRuns: LiveCenterCheckRun[];
   review: LiveCenterReview;
   gate: LiveCenterGate;
+  proofComment: LiveCenterProofComment | null;
   stage: LiveCenterStage;
   needsOwner: boolean;
 };
@@ -275,6 +291,37 @@ export type LiveCenterFreezeWindow = {
 // rules block (an older pilot) normalizes to null and the
 // Configuration view says the rules were not reported — nothing
 // about them is guessed.
+// One-off scheduled freeze (rules.scheduledFreezes): scope "repo"
+// holds every merge; any other value is a base branch name.
+export type LiveCenterScheduledFreeze = {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  reason: string;
+  scope: string;
+};
+
+// Protection switches with per-switch source attribution. Sources:
+// "rules" (governor enforces), "branch-protection" (known required
+// checks win — the switch cannot weaken them), and
+// "github-branch-protection" (recorded/reported; GitHub enforces).
+export type LiveCenterProtections = {
+  requireGreenGate: boolean;
+  requireReviewApproval: boolean;
+  dismissStaleApprovals: boolean;
+  blockForcePush: boolean;
+  sources: Record<string, string>;
+};
+
+// Ordered priority lane: earlier lane plans first. Label membership
+// is planner-enforced; scopePaths are stored/reported (path-based
+// assignment is a named backend follow-up).
+export type LiveCenterPriorityLane = {
+  name: string;
+  labels: string[];
+  scopePaths: string[];
+};
+
 export type LiveCenterRules = {
   batchSize: number;
   widenTo: number;
@@ -282,6 +329,10 @@ export type LiveCenterRules = {
   priorityLabels: string[];
   requiredChecks: string[] | null;
   freezeWindows: LiveCenterFreezeWindow[];
+  batchingPaused: boolean;
+  scheduledFreezes: LiveCenterScheduledFreeze[];
+  protections: LiveCenterProtections | null;
+  priorityLanes: LiveCenterPriorityLane[];
   version: number;
 };
 
@@ -971,6 +1022,73 @@ function normalizeFreezeWindow(value: unknown): LiveCenterFreezeWindow {
   };
 }
 
+function normalizeScheduledFreeze(value: unknown): LiveCenterScheduledFreeze | null {
+  const freeze = asRecord(value);
+  const id = asText(freeze.id);
+  const startsAt = asText(freeze.startsAt);
+  const endsAt = asText(freeze.endsAt);
+  if (!id || !startsAt || !endsAt) return null;
+  return {
+    id,
+    startsAt,
+    endsAt,
+    reason: asText(freeze.reason),
+    scope: asText(freeze.scope) || "repo",
+  };
+}
+
+function normalizeProtections(value: unknown): LiveCenterProtections | null {
+  if (typeof value !== "object" || value === null) return null;
+  const protections = asRecord(value);
+  const sources: Record<string, string> = {};
+  for (const [key, source] of Object.entries(asRecord(protections.sources))) {
+    if (typeof source === "string" && source) sources[key] = source;
+  }
+  return {
+    requireGreenGate: protections.requireGreenGate === true,
+    requireReviewApproval: protections.requireReviewApproval === true,
+    dismissStaleApprovals: protections.dismissStaleApprovals === true,
+    blockForcePush: protections.blockForcePush === true,
+    sources,
+  };
+}
+
+function normalizePriorityLane(value: unknown): LiveCenterPriorityLane | null {
+  const lane = asRecord(value);
+  const name = asText(lane.name);
+  if (!name) return null;
+  return {
+    name,
+    labels: asArray(lane.labels).map((label) => asText(label)).filter(Boolean),
+    scopePaths: asArray(lane.scopePaths).map((path) => asText(path)).filter(Boolean),
+  };
+}
+
+export function normalizeProofComment(value: unknown): LiveCenterProofComment | null {
+  if (typeof value !== "object" || value === null) return null;
+  const proof = asRecord(value);
+  const text = asText(proof.text);
+  if (!text) return null;
+  const checks = asRecord(proof.checks);
+  return {
+    text,
+    gateState: asText(proof.gateState) || "unknown",
+    requiredChecks: Array.isArray(proof.requiredChecks)
+      ? proof.requiredChecks.map((name) => asText(name)).filter(Boolean)
+      : null,
+    checks: {
+      passed: asCount(checks.passed),
+      total: asCount(checks.total),
+      failed: asCount(checks.failed),
+      pending: asCount(checks.pending),
+    },
+    headSha: asText(proof.headSha) || null,
+    stage: asText(proof.stage) || null,
+    generatedAt: asText(proof.generatedAt),
+    source: asText(proof.source),
+  };
+}
+
 function normalizeRules(raw: unknown): LiveCenterRules | null {
   if (typeof raw !== "object" || raw === null) return null;
   const root = asRecord(raw);
@@ -989,6 +1107,14 @@ function normalizeRules(raw: unknown): LiveCenterRules | null {
       ? inForce.requiredChecks.map((name) => asText(name)).filter(Boolean)
       : null,
     freezeWindows: asArray(inForce.freezeWindows).map(normalizeFreezeWindow),
+    batchingPaused: inForce.batchingPaused === true,
+    scheduledFreezes: asArray(inForce.scheduledFreezes)
+      .map(normalizeScheduledFreeze)
+      .filter((freeze): freeze is LiveCenterScheduledFreeze => freeze !== null),
+    protections: normalizeProtections(inForce.protections),
+    priorityLanes: asArray(inForce.priorityLanes)
+      .map(normalizePriorityLane)
+      .filter((lane): lane is LiveCenterPriorityLane => lane !== null),
     version: asCount(root.version),
   };
 }
@@ -1124,6 +1250,7 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
       checkRuns: asArray(detail.runs).map(normalizeCheckRun),
       review: normalizeReview(entry.review, requestedReviewers),
       gate: normalizeGate(entry.gate),
+      proofComment: normalizeProofComment(entry.proofComment),
       stage: resolveStage(entry, { draft, total, ...summary }),
       needsOwner: number !== null && ownerPrNumbers.has(number),
     };
@@ -1160,6 +1287,7 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
         checkRuns: [],
         review: normalizeReview(pr.review, []),
         gate: normalizeGate(pr.gate),
+        proofComment: normalizeProofComment(pr.proofComment),
         stage: resolveStage(pr, { draft: pr.draft === true, total, ...summary }),
         needsOwner: number !== null && ownerPrNumbers.has(number),
       });

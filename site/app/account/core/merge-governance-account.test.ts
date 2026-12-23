@@ -3,6 +3,12 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
   batchSizeRules,
+  batchingPausedRules,
+  newScheduledFreeze,
+  parseLaneList,
+  priorityLanesRules,
+  protectionsRules,
+  scheduledFreezeRules,
   buildAcceptRequest,
   buildEnableRequest,
   buildInviteRequest,
@@ -384,4 +390,45 @@ test("Queue dashboard is the approved top-menu console first screen", () => {
     assert.ok(panels.includes(label), `Repository bar carries ${label}`);
   }
   assert.ok(panels.includes("Pause merges"), "Pause merges control remains wired");
+});
+
+test("batchingPausedRules carries the boolean exactly", () => {
+  assert.deepEqual(batchingPausedRules(true), { batchingPaused: true });
+  assert.deepEqual(batchingPausedRules(false), { batchingPaused: false });
+});
+
+test("scheduledFreezeRules validates like the governor write gate", () => {
+  const good = { id: "f1", startsAt: "2026-12-25T00:00:00.000Z", endsAt: "2026-12-26T00:00:00.000Z", reason: "Holiday", scope: "repo" };
+  assert.deepEqual(scheduledFreezeRules([good]), { scheduledFreezes: [good] });
+  assert.deepEqual(scheduledFreezeRules([]), { scheduledFreezes: [] });
+  assert.equal(scheduledFreezeRules([{ ...good, endsAt: good.startsAt }]), null);
+  assert.equal(scheduledFreezeRules([{ ...good, reason: " " }]), null);
+  assert.equal(scheduledFreezeRules([good, good]), null);
+  const created = newScheduledFreeze({ startsAt: good.startsAt, endsAt: good.endsAt, reason: " Holiday ", scope: "" });
+  assert.equal(created?.reason, "Holiday");
+  assert.equal(created?.scope, "repo");
+  assert.ok(created && created.id.length > 0);
+  assert.equal(newScheduledFreeze({ startsAt: good.endsAt, endsAt: good.startsAt, reason: "x", scope: "repo" }), null);
+});
+
+test("protectionsRules sends all four switches with one flipped", () => {
+  const current = {
+    requireGreenGate: true,
+    requireReviewApproval: false,
+    dismissStaleApprovals: false,
+    blockForcePush: true,
+    sources: { requireGreenGate: "branch-protection" },
+  };
+  assert.deepEqual(protectionsRules(current, "requireReviewApproval", true), {
+    protections: { requireGreenGate: true, requireReviewApproval: true, dismissStaleApprovals: false, blockForcePush: true },
+  });
+});
+
+test("priorityLanesRules validates names, membership, and bounds", () => {
+  const lane = { name: "Hotfix", labels: ["hotfix"], scopePaths: [] };
+  assert.deepEqual(priorityLanesRules([lane]), { priorityLanes: [lane] });
+  assert.deepEqual(priorityLanesRules([]), { priorityLanes: [] });
+  assert.equal(priorityLanesRules([{ name: "Empty", labels: [], scopePaths: [] }]), null);
+  assert.equal(priorityLanesRules([lane, lane]), null);
+  assert.deepEqual(parseLaneList(" hotfix, urgent ,hotfix,,"), ["hotfix", "urgent"]);
 });
