@@ -114,7 +114,8 @@ export const learnGuides: readonly LearnEntry[] = [
       "Every queue still depends on required checks being configured on the protected branch. With no required checks, there is nothing for a queue to judge.",
     ],
     links: [
-      { href: "/process-solution/", label: "Merge Governance — how it works" },
+      { href: "/learn/github-merge-queue-vs-mergify-vs-solvelang/", label: "GitHub merge queue vs Mergify vs SolveLang" },
+      { href: "/merge-queue-alternatives/", label: "Merge queue alternatives, compared fairly" },
       { href: "/learn/set-up-merge-governance/", label: "Set up Merge Governance" },
       { href: "/ci-bill-check/", label: "CI Bill Check — price your own minutes both ways" },
     ],
@@ -262,6 +263,69 @@ export const learnGuides: readonly LearnEntry[] = [
     ],
   },
   {
+    slug: "github-merge-queue-vs-mergify-vs-solvelang",
+    question: "GitHub merge queue vs Mergify vs SolveLang — which one?",
+    title: "GitHub merge queue vs Mergify vs SolveLang",
+    summary:
+      "GitHub's built-in queue costs nothing extra but only covers public organization repositories and private repositories on Enterprise Cloud, and tests merge groups inside GitHub's own model. Mergify is the mature hosted queue: $21 per seat per month, free for up to 5 users, configured in YAML. SolveLang Merge Governance runs the queue on your own runners at $19–$50 per developer per month, with the combined tree tested once and every decision written to an audit log.",
+    updated: UPDATED,
+    author: AUTHOR,
+    intro: [
+      "All three tools exist to keep a busy main branch green. They differ in where the queue runs, what it costs, how it is configured, and which repositories can use it at all — and for many teams the availability line decides before any feature comparison starts: per GitHub's documentation (read December 20, 2026), GitHub's merge queue is available in public repositories owned by an organization, and in private repositories owned by organizations using GitHub Enterprise Cloud.",
+      "Every competitor price and behaviour below is from that vendor's own pricing page or documentation, read December 20, 2026, with the source named under the table.",
+    ],
+    sections: [
+      {
+        heading: "Side by side",
+        body: [],
+        table: {
+          caption: "GitHub merge queue vs Mergify vs SolveLang Merge Governance",
+          columns: ["Axis", "GitHub merge queue", "Mergify", "SolveLang Merge Governance"],
+          rows: [
+            ["Where the queue runs", "Inside GitHub", "Mergify's hosted cloud", "On your own runners, inside your own infrastructure; the control plane sees metadata and check results, never a checkout"],
+            ["Availability", "Public repositories owned by an organization; private repositories only for organizations on GitHub Enterprise Cloud", "Any GitHub repository the app is installed on", "Any repository you connect through the GitHub App installation"],
+            ["Price", "Included in GitHub plans — Team $4/user/mo; Enterprise Cloud $21/user/mo", "Free for open source and private teams up to 5 users; Max $21/seat/mo (15% less billed yearly); Enterprise custom", "Indie $19, Regular $20, Plus $50 per developer/mo"],
+            ["Configuration", "Branch protection / ruleset settings in GitHub", "YAML configuration file in the repository (`.mergify.yml`)", "One-click console — connect, enable per repository, set batch size and pause/freeze windows; no YAML"],
+            ["What gets tested", "Merge groups: base plus the pull requests ahead in the queue; workflows must trigger on `merge_group`", "The speculative result of merging queued pull requests, per its docs", "The exact combined landing tree, once per batch, judged before anything lands"],
+            ["Batch failure", "The failing pull request is removed from the queue and the merge group is rebuilt, per GitHub's docs", "The failing pull request is removed and the queue re-validates the remainder, per its docs", "The failing pull request is ejected with its reason; the rest are re-judged on the rebuilt combined tree"],
+            ["Audit trail", "Queue events on the pull request timeline", "Dashboard and monitoring, per its pricing page", "A decision audit log: every merge and every block, with its reason, exportable"],
+            ["Extras in the box", "None — it is one feature of the platform", "Test Engine (flaky-test tooling) is included on every plan", "The same account carries per-second runner minutes, so the queue's CI can itself be metered per second"],
+          ],
+          note: "Sources, all read December 20, 2026: GitHub Docs, “Managing a merge queue” (availability, merge-group behaviour, settings); github.com/pricing (Team $4, Enterprise $21 per user/mo); mergify.com/pricing (Free up to 5 users, Max $21/seat/mo, yearly −15%, Test Engine on every plan); SolveLang's published prices.",
+        },
+      },
+      {
+        heading: "Where each one wins — stated plainly",
+        body: [
+          "GitHub's queue wins when it is available to you and enough: if your repositories are public, or your organization already pays for Enterprise Cloud, the queue is already in the platform at no extra line item, with nothing new to install or trust. Its settings — merge method, build concurrency, merge limits, status check timeout — cover the common cases.",
+          "Mergify wins on maturity and breadth. It has run queues in production for years, its configuration covers priorities, scopes, two-step CI, scheduled merges and freezes, and its Test Engine attacks flaky tests in the same subscription. If you want the most battle-tested hosted queue and your code may live in a vendor's cloud, it is the safe pair of hands — at $21 per active seat per month.",
+          "SolveLang wins where the queue runs and what the CI costs. The queue executes on your own runners, so code and merge decisions stay inside your infrastructure, every decision is written to an audit log with its reason, and — when the queue's checks run on SolveLang minutes — the combined-tree testing is metered per second at $0.004/min instead of per rounded minute. It is the youngest of the three, and this page will not pretend otherwise.",
+        ],
+      },
+      {
+        heading: "The deciding questions",
+        body: [],
+        steps: [
+          "Can GitHub's queue even see your repositories? Private repositories outside Enterprise Cloud rule it out today.",
+          "May your code and merge decisions be processed in a vendor's cloud? If not, the hosted queues are out, whatever their features.",
+          "What does the queue's own CI cost? A queue multiplies combined-tree runs; whether those minutes are rounded up per job or metered per second is a real monthly number — measure it with the CI Bill Check.",
+          "Do you need a written reason for every merge and block — for reviewers, auditors, or your future selves? That is a feature, and not every queue has it.",
+        ],
+      },
+    ],
+    limits: [
+      "Prices move. This page is dated December 20, 2026 and names its sources; re-read the vendor's pricing page before a purchase decision, exactly as we did.",
+      "Feature behaviour for GitHub and Mergify is summarised from their public documentation, not from running their products; where a behaviour matters to you, their docs are the authority.",
+      "SolveLang Merge Governance is live since December 18, 2026 and young: it does not offer Mergify's rule-expression breadth (arbitrary conditions on labels, authors, and file paths) in its customer console today.",
+    ],
+    links: [
+      { href: "/learn/what-is-a-merge-queue/", label: "What is a merge queue?" },
+      { href: "/merge-queue-alternatives/", label: "Merge queue alternatives — the full comparison" },
+      { href: "/vs/mergify/", label: "SolveLang vs Mergify, in depth" },
+      { href: "/learn/set-up-merge-governance/", label: "Set up Merge Governance" },
+    ],
+  },
+  {
     slug: "set-up-merge-governance",
     question: "How do I set up SolveLang Merge Governance?",
     title: "Set up Merge Governance",
@@ -308,9 +372,9 @@ export const learnGuides: readonly LearnEntry[] = [
         ],
       },
       {
-        heading: "Coming from another queue?",
+        heading: "Coming from Mergify?",
         body: [
-          "There is no queue configuration file to port line by line — the concepts map onto console settings instead: batch size, required checks, pause and freeze windows. Set those in the Live Center, then deactivate the other queue for that repository in the same sitting: exactly one queue may govern a branch.",
+          "There is no `.mergify.yml` to port line by line — the concepts map onto console settings instead: batch size, required checks, pause and freeze windows. The migration guide maps each Mergify concept to its SolveLang equivalent, and states plainly which Mergify features have no equivalent in the customer console today.",
         ],
       },
     ],
@@ -322,7 +386,7 @@ export const learnGuides: readonly LearnEntry[] = [
     links: [
       { href: "/account/live-center/", label: "Your Live Center — queue, statistics, configuration, seats" },
       { href: "/learn/merge-governance-troubleshooting/", label: "Troubleshooting — the errors and what they mean" },
-      { href: "/learn/what-is-a-merge-queue/", label: "What is a merge queue?" },
+      { href: "/learn/migrate-from-mergify/", label: "Migrating from Mergify — the concept map" },
       { href: "/docs/runner-minutes/", label: "Runner minutes — pools, labels, metering" },
     ],
   },
@@ -375,6 +439,71 @@ export const learnGuides: readonly LearnEntry[] = [
       { href: "/solutions/", label: "Solutions library — problems and their fixes" },
       { href: "/support/", label: "Support" },
       { href: "/learn/what-is-a-merge-queue/", label: "What is a merge queue?" },
+    ],
+  },
+  {
+    slug: "migrate-from-mergify",
+    question: "How do I migrate from Mergify to SolveLang Merge Governance?",
+    title: "Migrating from Mergify to SolveLang Merge Governance",
+    summary:
+      "Connect GitHub, enable the repository, set the batch size and freeze windows, and deactivate Mergify's queue for that repository in the same sitting — exactly one queue may govern a branch. Your branch protection and required checks stay exactly as they are. This page maps each Mergify concept to its SolveLang equivalent, and lists what has no equivalent today.",
+    updated: UPDATED,
+    author: AUTHOR,
+    intro: [
+      "The migration is a console sitting, not a project: there is no SolveLang config file to write, because governance settings live on the repository's queue page in your account. What you are really moving is concepts — Mergify expresses them in `.mergify.yml`; SolveLang expresses the ones it supports as settings, and judges merges by the required checks your branch protection already defines.",
+      "Read the “no equivalent today” list before you start. If your Mergify setup leans on priorities, two-step CI, or arbitrary condition expressions, those do not exist in SolveLang's customer console yet, and this page will not pretend a mapping exists.",
+    ],
+    sections: [
+      {
+        heading: "The concept map",
+        body: [],
+        table: {
+          caption: "Mergify concepts → SolveLang Merge Governance equivalents",
+          columns: ["Mergify concept", "SolveLang equivalent", "Notes"],
+          rows: [
+            ["A queue rule for a repository", "The repository's queue, enabled from Account → Merge Governance", "One queue per repository in the console today; enabling is one click after connecting GitHub"],
+            ["`queue_conditions` / `merge_conditions` on checks (e.g. `check-success = ci`)", "The branch's required checks, as configured in branch protection", "Enable sends no checks list: the gate is discovered from the branch's own required checks. Keep your branch protection exactly as it is"],
+            ["`batch_size` in a queue rule", "The Batch size setting on the queue page", "How many ready pull requests are tested as one combined tree"],
+            ["Queue freeze — scheduled or manual", "Pause, and Freeze windows (days, start/end time, timezone)", "Set on the queue page; resume clears the freeze"],
+            ["Removing a repository from Mergify's config", "Deactivate Mergify's queue for the repository in the same sitting as you enable SolveLang", "Exactly one queue may govern a branch at a time — never run both"],
+            ["`.mergify.yml` itself", "Nothing to port — delete it once Mergify no longer governs any repository in the repo", "SolveLang keeps no configuration in your repository"],
+          ],
+          note: "Mergify's configuration concepts are described from Mergify's public documentation and pricing page, read December 20, 2026. SolveLang's settings are the ones the shipped account page exposes.",
+        },
+      },
+      {
+        heading: "What has no equivalent today — stated plainly",
+        body: [],
+        steps: [
+          "Priority rules (by label, author, or any condition): the console has no priority lanes today; the queue is first-come, judged in order.",
+          "Arbitrary condition expressions over labels, authors, file paths, or titles: governance judges by required checks and the settings above, not by an expression language.",
+          "Two-step CI (a reduced check set to enter the queue, the full set to merge): not offered; the combined tree runs the required checks once.",
+          "Mergify's Test Engine (flaky-test metrics and quarantine): SolveLang has no equivalent in the Merge Governance console today.",
+          "Mergify's pull-request automation rules (auto-approve, auto-assign, comment actions): those are not queue governance; GitHub's own branch protection and CODEOWNERS keep doing that job unchanged.",
+        ],
+      },
+      {
+        heading: "The sitting, step by step",
+        body: [],
+        steps: [
+          "Note your Mergify batch size and any freeze schedules — those are the settings you will re-enter.",
+          "In SolveLang: sign in, open Account → Merge Governance, Connect GitHub, and make sure the repository is covered by the installation's repository access.",
+          "Press Enable on the repository, then set the batch size and freeze windows to match what you noted.",
+          "In the same sitting, deactivate Mergify's queue for that repository, so exactly one queue governs the branch.",
+          "Open a small pull request and watch it queue, get judged on the combined tree, and land — with its reason in the decision audit log. Then remove `.mergify.yml` when no repository in the repo is governed by Mergify anymore.",
+        ],
+      },
+    ],
+    limits: [
+      "This guide maps the concepts the customer console exposes as shipped on December 20, 2026. Anything under assisted onboarding is arranged with a human — write to hello@solve-lang.com.",
+      "Seats differ in shape: Mergify bills active contributors automatically; SolveLang seats are explicit — manual (buy seats, then invite; a seat activates on acceptance) or automatic (a seat is added and billed on first use through your GitHub access). Choose the mode during setup.",
+      "Prices, for the same sitting: Mergify Max is $21/seat/mo (free up to 5 users; mergify.com/pricing, read December 20, 2026); SolveLang is Indie $19, Regular $20, Plus $50 per developer/mo.",
+    ],
+    links: [
+      { href: "/learn/set-up-merge-governance/", label: "Set up Merge Governance" },
+      { href: "/vs/mergify/", label: "SolveLang vs Mergify, side by side" },
+      { href: "/merge-queue-alternatives/", label: "Merge queue alternatives — the full comparison" },
+      { href: "/learn/merge-governance-troubleshooting/", label: "Troubleshooting" },
     ],
   },
   {
@@ -431,7 +560,7 @@ export const learnGuides: readonly LearnEntry[] = [
             ["rust-lang/rust", "158", "6,155", "1.2%"],
             ["sveltejs/svelte", "145", "319", "21.4%"],
             ["electron/electron", "86", "867", "6.2%"],
-            ["next.js", "84", "403", "12.6%"],
+            ["vercel/next.js", "84", "403", "12.6%"],
             ["prometheus/prometheus", "84", "628", "9.0%"],
             ["withastro/astro", "79", "497", "9.2%"],
             ["microsoft/vscode", "69", "317", "11.9%"],
