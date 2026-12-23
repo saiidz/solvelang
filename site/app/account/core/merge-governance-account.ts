@@ -367,12 +367,25 @@ export function mgovDecisionsPath(fullName: string, limit = 25): string {
   return `/customer/merge-governance/decisions?repo=${encodeURIComponent(fullName)}&limit=${limit}`;
 }
 
+export type MgovSettingsDiffEntry = {
+  field: string;
+  before: unknown;
+  after: unknown;
+};
+
 export type MgovDecisionRow = {
   ts?: string;
   action?: string;
   repo?: string;
   reason?: string;
   pr?: number;
+  // Who made the change, when the governor recorded it (settings
+  // writes). Absent on older entries — the log says so, never guesses.
+  actor?: string;
+  // Field-level before/after for a settings write. Absent/null on
+  // entries recorded before diffs were stored, and on every
+  // non-settings decision.
+  settingsDiff?: MgovSettingsDiffEntry[] | null;
 };
 
 // Defensive read of the decisions list: typed rows only, anything
@@ -385,13 +398,119 @@ export function normalizeDecisions(raw: unknown): MgovDecisionRow[] {
   for (const entry of list) {
     if (!entry || typeof entry !== "object") continue;
     const record = entry as Record<string, unknown>;
+    const diffRaw = record.settingsDiff;
     rows.push({
       ts: typeof record.ts === "string" ? record.ts : undefined,
       action: typeof record.action === "string" ? record.action : undefined,
       repo: typeof record.repo === "string" ? record.repo : undefined,
       reason: typeof record.reason === "string" ? record.reason : undefined,
       pr: typeof record.pr === "number" ? record.pr : undefined,
+      actor:
+        typeof record.actor === "string" && record.actor.trim()
+          ? record.actor.trim()
+          : undefined,
+      settingsDiff: Array.isArray(diffRaw)
+        ? diffRaw
+            .filter(
+              (entry): entry is Record<string, unknown> =>
+                Boolean(entry) &&
+                typeof entry === "object" &&
+                typeof (entry as Record<string, unknown>).field === "string",
+            )
+            .map((entry) => ({
+              field: entry.field as string,
+              before: entry.before ?? null,
+              after: entry.after ?? null,
+            }))
+        : null,
     });
   }
   return rows;
+}
+
+// --- Activity log filters + settings-diff display -------------------
+// Pure derivations over the decisions feed: category chips, text
+// search, and before/after formatting. The component owns state;
+// these stay pinned by the studio suite.
+
+export type MgovDecisionCategory =
+  | "all"
+  | "settings"
+  | "merges"
+  | "dequeues"
+  | "freezes";
+
+export const MGOV_DECISION_CATEGORIES: { id: MgovDecisionCategory; label: string }[] = [
+  { id: "all", label: "All events" },
+  { id: "settings", label: "Settings" },
+  { id: "merges", label: "Merges" },
+  { id: "dequeues", label: "Dequeues" },
+  { id: "freezes", label: "Freezes" },
+];
+
+export function decisionCategory(
+  action: string | undefined,
+): Exclude<MgovDecisionCategory, "all"> | "other" {
+  const name = (action ?? "").toLowerCase();
+  if (name === "rules_updated" || name === "rules_fallback") return "settings";
+  if (/freeze|frozen/.test(name)) return "freezes";
+  if (/merge|landed|landing/.test(name)) return "merges";
+  if (/dequeue|eject|dissolv|removed|blocked|held/.test(name)) return "dequeues";
+  return "other";
+}
+
+export function filterDecisions(
+  decisions: MgovDecisionRow[],
+  category: MgovDecisionCategory,
+  query: string,
+): MgovDecisionRow[] {
+  const needle = query.trim().toLowerCase().replace(/^#/, "");
+  return decisions.filter((decision) => {
+    if (category !== "all" && decisionCategory(decision.action) !== category) {
+      return false;
+    }
+    if (!needle) return true;
+    const haystack = [
+      decision.action ?? "",
+      decision.reason ?? "",
+      decision.actor ?? "",
+      decision.repo ?? "",
+      decision.pr !== undefined ? String(decision.pr) : "",
+      ...(decision.settingsDiff ?? []).map((entry) => entry.field),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(needle);
+  });
+}
+
+const SETTINGS_FIELD_LABELS: Record<string, string> = {
+  batchSize: "Batch size",
+  widenTo: "Widen batches to",
+  widenBelowFailureRate: "Widen below failure rate",
+  priorityLabels: "Priority labels",
+  requiredChecks: "Required checks",
+  freezeWindows: "Freeze windows",
+  batchingPaused: "Pause batching",
+  scheduledFreezes: "Scheduled freezes",
+  protections: "Protections",
+  priorityLanes: "Priority lanes",
+};
+
+export function settingsFieldLabel(field: string): string {
+  return SETTINGS_FIELD_LABELS[field] ?? field;
+}
+
+// One settings value as the log shows it. Booleans read as on/off,
+// empty lists as "none", structured values as compact JSON — the
+// exact stored value, never a paraphrase that could drift.
+export function formatSettingsValue(value: unknown): string {
+  if (value === null || value === undefined) return "not set";
+  if (typeof value === "boolean") return value ? "on" : "off";
+  if (typeof value === "number" || typeof value === "string") return String(value);
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "none";
+    if (value.every((item) => typeof item === "string")) return value.join(", ");
+  }
+  return JSON.stringify(value);
 }
