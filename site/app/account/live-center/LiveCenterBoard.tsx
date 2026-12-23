@@ -1431,6 +1431,7 @@ export function LiveCenterBoard() {
                   <div className="space-y-4">
                     <QueueDashboard
                       board={board}
+                      seats={seats}
                       busy={busy}
                       onWriteRules={(rules) => void writeRules(rules)}
                       onOpenSettings={() => goTab("config")}

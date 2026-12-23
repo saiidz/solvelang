@@ -37,11 +37,16 @@ import {
   scheduledFreezeRules,
   type MgovDecisionRow,
   type MgovProtectionField,
+  type MgovSeatCounts,
 } from "@/app/account/core/merge-governance-account";
 import type {
   LiveCenterPriorityLane,
   LiveCenterProtections,
 } from "@/app/account/core/live-center";
+import {
+  BatchPanel,
+  NeedsAttentionStrip,
+} from "@/app/account/live-center/LiveCenterDashboardImports";
 import { LiveCenterQueue } from "@/app/account/live-center/LiveCenterQueue";
 import { OverviewStatistics } from "@/app/account/live-center/LiveCenterStats";
 import { LC_BTN, LC_PANEL, githubPrUrl } from "@/app/account/live-center/LiveCenterPrRows";
@@ -137,11 +142,13 @@ function StatCard({ label, value, note }: { label: string; value: string; note: 
 
 export function QueueDashboard({
   board,
+  seats,
   busy,
   onWriteRules,
   onOpenSettings,
 }: {
   board: LiveCenterBoardView;
+  seats?: MgovSeatCounts | null;
   busy: boolean;
   onWriteRules: (rules: Record<string, unknown>) => void;
   onOpenSettings: () => void;
@@ -160,6 +167,7 @@ export function QueueDashboard({
   const head = board.pullRequests[0] ?? null;
   return (
     <div className="space-y-4">
+      <NeedsAttentionStrip board={board} seats={seats} />
       <section aria-label="Merge Governance console" className={LC_CARD}>
         <div className="flex flex-wrap items-center justify-between gap-3">
           <div>
@@ -215,6 +223,10 @@ export function QueueDashboard({
                 : "No merged pull request has a recorded queue time in the last 7 recorded days."
             }
           />
+        </div>
+
+        <div className="mt-4">
+          <BatchPanel board={board} />
         </div>
 
         {frozen ? (
