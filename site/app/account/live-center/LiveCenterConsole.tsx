@@ -6,9 +6,12 @@
 // Conflict resolution. Real data only: every number reads the tenant
 // board / decisions payloads, and every control the backend does not
 // support yet renders an honest "not wired yet" state — never a
-// fake apply, toast, or mock number. Wired today: Freeze queue /
-// Unfreeze (freeze-window rules), Pause merges (Queue settings,
-// via QueueControls), and batch size (rules write).
+// fake apply, toast, or mock number. Wired: Freeze queue /
+// Unfreeze, Pause batching, batch size, protection switches,
+// scheduled freezes, and priority lanes (governor backend Dec 22,
+// 2026). Still honest placeholders: parallel checks, batch wait,
+// scheduling mode, speculative checks, enforcement ruleset,
+// comment commands, conflict auto-resolution.
 
 import { useState, type ReactNode } from "react";
 import {
@@ -21,13 +24,19 @@ import {
 } from "@/app/account/core/live-center";
 import {
   batchSizeRules,
+  batchingPausedRules,
   browserTimeZone,
   freezeWindowLine,
   governanceState,
+  newScheduledFreeze,
   pauseRules,
+  protectionsRules,
   resumeRules,
+  scheduledFreezeRules,
   type MgovDecisionRow,
+  type MgovProtectionField,
 } from "@/app/account/core/merge-governance-account";
+import type { LiveCenterProtections } from "@/app/account/core/live-center";
 import { LiveCenterQueue } from "@/app/account/live-center/LiveCenterQueue";
 import { OverviewStatistics } from "@/app/account/live-center/LiveCenterStats";
 import { LC_BTN, LC_PANEL, githubPrUrl } from "@/app/account/live-center/LiveCenterPrRows";
@@ -65,6 +74,47 @@ function HonestToggle({ label, detail }: { label: string; detail: string }) {
         className="inline-flex min-h-11 cursor-not-allowed items-center rounded-full border border-line bg-panel-alt px-4 py-2 text-sm font-semibold text-muted opacity-70"
       >
         Not wired yet
+      </button>
+    </li>
+  );
+}
+
+function WiredToggle({
+  label,
+  detail,
+  value,
+  source,
+  busy,
+  onToggle,
+}: {
+  label: string;
+  detail: string;
+  value: boolean;
+  source?: string;
+  busy: boolean;
+  onToggle: (value: boolean) => void;
+}) {
+  return (
+    <li className="flex flex-wrap items-center gap-3 py-3">
+      <div className="min-w-0 flex-1 basis-64">
+        <p className="font-medium text-ink">{label}</p>
+        <p className="mt-0.5 text-sm text-muted">{detail}</p>
+        {source ? <p className="mt-0.5 text-xs text-muted">Source: {source}</p> : null}
+      </div>
+      <button
+        type="button"
+        role="switch"
+        aria-checked={value}
+        aria-label={label}
+        disabled={busy}
+        onClick={() => onToggle(!value)}
+        className={`inline-flex min-h-11 items-center rounded-full border px-4 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-50 ${
+          value
+            ? "border-success bg-success-soft text-success"
+            : "border-line bg-panel-alt text-muted"
+        }`}
+      >
+        {value ? "On" : "Off"}
       </button>
     </li>
   );
@@ -194,12 +244,14 @@ export function QueueDashboard({
           )}
           <button
             type="button"
-            disabled
-            aria-disabled="true"
-            title="Not wired yet — there is no separate pause-batching endpoint; Freeze queue above is the wired stop, and Pause merges lives in Queue settings."
-            className="inline-flex min-h-11 cursor-not-allowed items-center rounded-xl border border-line bg-panel-alt px-4 py-2 text-sm font-semibold text-muted opacity-70"
+            disabled={busy}
+            aria-pressed={board.rules?.batchingPaused === true}
+            onClick={() =>
+              onWriteRules(batchingPausedRules(!(board.rules?.batchingPaused === true)))
+            }
+            className={`${LC_BTN} min-h-11`}
           >
-            Pause batching — not wired yet
+            {board.rules?.batchingPaused ? "Resume batching" : "Pause batching"}
           </button>
           <button type="button" onClick={onOpenSettings} className={`${LC_BTN} min-h-11`}>
             Queue settings
@@ -208,6 +260,8 @@ export function QueueDashboard({
         <p className="mt-2 text-xs text-muted">
           Freeze queue writes an all-day freeze window through the rules endpoint and re-reads the
           board — the banner above is the board&apos;s own reported state, never a blind flip.
+          Pause batching caps batches at one: the head still merges singly, multi-PR batches stop
+          {board.rules?.batchingPaused ? " — batching is paused now." : "."}
         </p>
       </section>
 
@@ -463,9 +517,87 @@ export function PrioritiesScopes({ board }: { board: LiveCenterBoardView }) {
   );
 }
 
-export function ProtectionsFreezes({ board }: { board: LiveCenterBoardView }) {
+const PROTECTION_ROWS: {
+  field: MgovProtectionField;
+  label: string;
+  detail: string;
+}[] = [
+  {
+    field: "requireGreenGate",
+    label: "Require green gate",
+    detail: "The required check must report green on the newest commit before merging. Known branch protection wins — this switch cannot weaken it.",
+  },
+  {
+    field: "requireReviewApproval",
+    label: "Require review approval",
+    detail: "At least one approving review before a pull request can be planned Ready.",
+  },
+  {
+    field: "dismissStaleApprovals",
+    label: "Dismiss stale approvals",
+    detail: "A new commit dismisses approvals given to the old code. Recorded here; GitHub branch protection enforces it.",
+  },
+  {
+    field: "blockForcePush",
+    label: "Block force-push to queue branches",
+    detail: "Queued branches cannot be rewritten under the queue. Recorded here; GitHub branch protection enforces it.",
+  },
+];
+
+function protectionSourceLine(protections: LiveCenterProtections, field: MgovProtectionField): string {
+  const source = protections.sources[field];
+  if (source === "branch-protection") return "branch protection (wins over this switch)";
+  if (source === "github-branch-protection") return "GitHub branch protection enforces; governor records";
+  if (source === "rules") return "merge rules (governor enforces)";
+  return "not reported";
+}
+
+export function ProtectionsFreezes({
+  board,
+  busy,
+  onWriteRules,
+  onInvalid,
+}: {
+  board: LiveCenterBoardView;
+  busy: boolean;
+  onWriteRules: (rules: Record<string, unknown>) => void;
+  onInvalid: (message: string) => void;
+}) {
   const windows = board.rules?.freezeWindows ?? [];
   const required = board.rules?.requiredChecks ?? null;
+  const protections = board.rules?.protections ?? null;
+  const scheduled = board.rules?.scheduledFreezes ?? [];
+  const [startsAt, setStartsAt] = useState("");
+  const [endsAt, setEndsAt] = useState("");
+  const [reason, setReason] = useState("");
+  const [scope, setScope] = useState("repo");
+  const inputClass =
+    "min-h-11 w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm text-body";
+
+  function createFreeze() {
+    const freeze = newScheduledFreeze({
+      startsAt: startsAt ? new Date(startsAt).toISOString() : "",
+      endsAt: endsAt ? new Date(endsAt).toISOString() : "",
+      reason,
+      scope,
+    });
+    const rules = freeze ? scheduledFreezeRules([...scheduled, freeze]) : null;
+    if (!rules) {
+      onInvalid("A scheduled freeze needs a start, an end after the start, and a reason.");
+      return;
+    }
+    onWriteRules(rules);
+    setStartsAt("");
+    setEndsAt("");
+    setReason("");
+    setScope("repo");
+  }
+
+  function cancelFreeze(id: string) {
+    const rules = scheduledFreezeRules(scheduled.filter((freeze) => freeze.id !== id));
+    if (rules) onWriteRules(rules);
+  }
+
   return (
     <section aria-label="Protections and freezes" className="space-y-4">
       <div>
@@ -481,28 +613,91 @@ export function ProtectionsFreezes({ board }: { board: LiveCenterBoardView }) {
       </div>
       <div className={LC_CARD}>
         <h3 className="font-semibold text-ink">Merge protections</h3>
-        <ul className="divide-y divide-line">
-          <HonestToggle label="Require green gate" detail="The required check must report green on the newest commit before merging." />
-          <HonestToggle label="Require review approval" detail="At least one approving review before a pull request can enter a batch." />
-          <HonestToggle label="Dismiss stale approvals" detail="A new commit dismisses approvals given to the old code." />
-          <HonestToggle label="Block force-push to queue branches" detail="Queued branches cannot be rewritten under the queue." />
-        </ul>
-        <NotWired>Protection switches are not accepted by the rules endpoint yet; the gate above is the board&apos;s reported state.</NotWired>
+        {protections ? (
+          <ul className="divide-y divide-line">
+            {PROTECTION_ROWS.map((row) => (
+              <WiredToggle
+                key={row.field}
+                label={row.label}
+                detail={row.detail}
+                value={protections[row.field]}
+                source={protectionSourceLine(protections, row.field)}
+                busy={busy}
+                onToggle={(value) => onWriteRules(protectionsRules(protections, row.field, value))}
+              />
+            ))}
+          </ul>
+        ) : (
+          <NotWired>
+            This board payload did not report protection switches, so none are shown or guessed.
+          </NotWired>
+        )}
       </div>
       <div className={LC_CARD}>
         <h3 className="font-semibold text-ink">Scheduled freezes</h3>
-        {windows.length === 0 ? (
-          <p className="mt-2 text-sm text-muted">No freezes are scheduled. Merges run whenever the queue is ready.</p>
+        <p className="mt-1 text-sm text-muted">
+          One-off freezes hold merges (checks keep running). Scope is the whole repository or one
+          base branch.
+        </p>
+        {scheduled.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">No one-off freezes are scheduled.</p>
         ) : (
           <ul className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-2">
-            {windows.map((window, index) => (
-              <li key={`${window.startHHMM}-${window.endHHMM}-${index}`} className="rounded-3xl border border-line bg-panel-inset p-4">
-                <p className="font-semibold text-ink">{freezeWindowLine(window)}</p>
-                <p className="mt-1 text-sm text-muted">No merge-bound batches are planned while this window is in force.</p>
+            {scheduled.map((freeze) => (
+              <li key={freeze.id} className="rounded-3xl border border-line bg-panel-inset p-4">
+                <p className="font-semibold text-ink">{freeze.reason}</p>
+                <p className="mt-1 text-sm text-muted">
+                  {formatFreezeInstant(freeze.startsAt)} → {formatFreezeInstant(freeze.endsAt)}
+                </p>
+                <p className="mt-1 text-sm text-muted">
+                  Scope: {freeze.scope === "repo" ? "whole repository" : `base branch ${freeze.scope}`}
+                </p>
+                <button
+                  type="button"
+                  disabled={busy}
+                  onClick={() => cancelFreeze(freeze.id)}
+                  className={`${LC_BTN} mt-3 min-h-11`}
+                >
+                  Cancel freeze
+                </button>
               </li>
             ))}
           </ul>
         )}
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2">
+          <label className="text-sm text-body">
+            Starts
+            <input type="datetime-local" value={startsAt} onChange={(e) => setStartsAt(e.target.value)} className={inputClass} />
+          </label>
+          <label className="text-sm text-body">
+            Ends
+            <input type="datetime-local" value={endsAt} onChange={(e) => setEndsAt(e.target.value)} className={inputClass} />
+          </label>
+          <label className="text-sm text-body">
+            Reason
+            <input type="text" value={reason} maxLength={300} onChange={(e) => setReason(e.target.value)} placeholder="Holiday freeze" className={inputClass} />
+          </label>
+          <label className="text-sm text-body">
+            Scope (repo or base branch)
+            <input type="text" value={scope} maxLength={200} onChange={(e) => setScope(e.target.value)} className={inputClass} />
+          </label>
+        </div>
+        <button type="button" disabled={busy} onClick={createFreeze} className={`${LC_PRIMARY} mt-3`} style={LC_PRIMARY_STYLE}>
+          Schedule freeze
+        </button>
+        {windows.length > 0 ? (
+          <>
+            <h4 className="mt-5 font-semibold text-ink">Recurring freeze windows</h4>
+            <ul className="mt-2 grid grid-cols-1 gap-3 sm:grid-cols-2">
+              {windows.map((window, index) => (
+                <li key={`${window.startHHMM}-${window.endHHMM}-${index}`} className="rounded-3xl border border-line bg-panel-inset p-4">
+                  <p className="font-semibold text-ink">{freezeWindowLine(window)}</p>
+                  <p className="mt-1 text-sm text-muted">No merge-bound batches are planned while this window is in force.</p>
+                </li>
+              ))}
+            </ul>
+          </>
+        ) : null}
         {board.summary.frozen && board.summary.frozenUntil ? (
           <p className="mt-3 text-sm text-warning">In force now — merges resume at {formatFreezeInstant(board.summary.frozenUntil)}.</p>
         ) : board.summary.nextFreezeAt ? (

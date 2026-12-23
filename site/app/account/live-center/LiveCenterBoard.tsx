@@ -1188,6 +1188,7 @@ export function LiveCenterBoard() {
     : "Governor App: waiting for the first board read.";
   const invalidBatch = () =>
     setActionError({ message: "Batch size must be a whole number between 1 and 50.", details: [] });
+  const invalidSetting = (message: string) => setActionError({ message, details: [] });
   const goTab = (id: TabId) => {
     setTab(id);
   };
@@ -1467,7 +1468,14 @@ export function LiveCenterBoard() {
                   </div>
                 ) : null}
                 {tab === "priorities" ? <PrioritiesScopes board={board} /> : null}
-                {tab === "protections" ? <ProtectionsFreezes board={board} /> : null}
+                {tab === "protections" ? (
+                  <ProtectionsFreezes
+                    board={board}
+                    busy={busy}
+                    onWriteRules={(rules) => void writeRules(rules)}
+                    onInvalid={invalidSetting}
+                  />
+                ) : null}
                 {tab === "activity" ? <ActivityLog decisions={decisions} /> : null}
                 {tab === "conflicts" ? <ConflictResolution board={board} /> : null}
                 {tab === "prs" ? (
