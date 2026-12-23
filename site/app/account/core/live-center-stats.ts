@@ -266,3 +266,71 @@ export function summarizeStats(
     },
   };
 }
+
+// --- Capacity reference lines + range drill-to-PRs ----------------
+// Reference lines are drawn only from real values: the configured
+// batch size (one full batch of merges) and the observed average
+// merges per recorded day in range. A merges-per-day capacity figure
+// is not reported by the board, so none is invented or labelled as
+// one.
+
+export type LiveCenterStatsReferenceLine = {
+  kind: "batch-capacity" | "average-merges";
+  label: string;
+  value: number;
+};
+
+export function statsReferenceLines(
+  summary: LiveCenterStatsSummary,
+): LiveCenterStatsReferenceLine[] {
+  const lines: LiveCenterStatsReferenceLine[] = [];
+  if (summary.throughput.batchSize !== null) {
+    lines.push({
+      kind: "batch-capacity",
+      label: `Capacity reference — one full batch (${summary.throughput.batchSize} merges)`,
+      value: summary.throughput.batchSize,
+    });
+  }
+  if (summary.throughput.mergedPerDay !== null && summary.recordedDays > 0) {
+    lines.push({
+      kind: "average-merges",
+      label: `Average merges per recorded day (${summary.throughput.mergedPerDay})`,
+      value: summary.throughput.mergedPerDay,
+    });
+  }
+  return lines;
+}
+
+export type LiveCenterStatsDrill = {
+  // The day drilled into, or "" for the whole selected range.
+  day: string;
+  merged: LiveCenterHistoryEntry[];
+  removed: LiveCenterHistoryEntry[];
+};
+
+const byTime = (a: LiveCenterHistoryEntry, b: LiveCenterHistoryEntry) =>
+  a.at.localeCompare(b.at);
+
+// The exact recorded pull requests behind one day's bars: merged and
+// dequeued entries stamped that day. Entered pull requests are not
+// listed — the payload carries daily entered counts, not an entered
+// list — and the panel says so.
+export function drillForDay(
+  history: LiveCenterHistory,
+  day: string,
+): LiveCenterStatsDrill {
+  const onDay = (entries: LiveCenterHistoryEntry[]) =>
+    entries.filter((entry) => historyEntryDay(entry) === day).sort(byTime);
+  return { day, merged: onDay(history.merged), removed: onDay(history.removed) };
+}
+
+export function drillForDays(
+  history: LiveCenterHistory,
+  days: LiveCenterHistoryDay[],
+): LiveCenterStatsDrill {
+  return {
+    day: "",
+    merged: entriesInDays(history.merged, days).sort(byTime),
+    removed: entriesInDays(history.removed, days).sort(byTime),
+  };
+}
