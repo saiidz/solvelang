@@ -334,3 +334,88 @@ export function drillForDays(
     removed: entriesInDays(history.removed, days).sort(byTime),
   };
 }
+
+// --- CSV export of the shown data ---------------------------------
+// The export carries exactly what the Statistics tab shows for the
+// selected range: KPI row, the three groups, and the day-by-day
+// rows. A field the board does not report exports as "not reported"
+// — the same honest label the panels show, never a blank that could
+// be read as zero and never an invented number.
+
+function csvCell(value: string | number | null): string {
+  const text = value === null ? "not reported" : String(value);
+  return /[",\n]/.test(text) ? `"${text.replace(/"/g, '""')}"` : text;
+}
+
+function csvRow(cells: (string | number | null)[]): string {
+  return cells.map(csvCell).join(",");
+}
+
+export function statsCsvFilename(repoLabel: string, range: LiveCenterStatsRangeId): string {
+  const repo = repoLabel.replace(/[^A-Za-z0-9._-]+/g, "-").replace(/^-+|-+$/g, "") || "repository";
+  return `live-center-statistics-${repo}-${range}.csv`;
+}
+
+export function buildStatsCsv(
+  summary: LiveCenterStatsSummary,
+  repoLabel: string,
+  formatDuration: (ms: number) => string,
+): string {
+  const duration = (ms: number | null) => (ms === null ? null : formatDuration(ms));
+  const lines: string[] = [
+    csvRow(["Live Center statistics"]),
+    csvRow(["Repository", repoLabel]),
+    csvRow(["Range", statsRangeLabel(summary.range)]),
+    csvRow(["Recorded days in range", summary.recordedDays]),
+    "",
+    csvRow(["Entered", summary.entered]),
+    csvRow(["Merged", summary.merged]),
+    csvRow(["Dequeued", summary.removed]),
+    csvRow(["Merge rate %", summary.mergeRatePct]),
+    csvRow(["Max queue (largest recorded open snapshot)", summary.maxQueue]),
+    csvRow(["Median queue time", duration(summary.queueTime.medianMs)]),
+    csvRow(["Queue time samples", summary.queueTime.samples]),
+    "",
+    csvRow(["Queue health"]),
+    csvRow(["CI failure rate %", summary.health.ciFailureRatePct]),
+    csvRow(["Checks passed", summary.health.checksPassed]),
+    csvRow(["Checks failed", summary.health.checksFailed]),
+    csvRow(["Checks pending", summary.health.checksPending]),
+    csvRow(["Check retries", summary.health.checkRetries]),
+    csvRow(["Bisections", summary.health.bisections]),
+    ...summary.health.removedReasons.map((entry) =>
+      csvRow([`Exit reason: ${entry.reason}`, entry.count]),
+    ),
+    "",
+    csvRow(["Throughput"]),
+    csvRow(["Merges per recorded day", summary.throughput.mergedPerDay]),
+    csvRow(["Entered per recorded day", summary.throughput.enteredPerDay]),
+    csvRow(["Checks reported", summary.throughput.checksReported]),
+    csvRow(["Wasted share %", summary.throughput.wastedSharePct]),
+    csvRow(["Batch size (configured)", summary.throughput.batchSize]),
+    ...statsReferenceLines(summary).map((line) => csvRow([line.label, line.value])),
+    "",
+    csvRow(["Performance"]),
+    csvRow(["Queue time median", duration(summary.performance.queueMedianMs)]),
+    csvRow(["Queue time average", duration(summary.performance.queueAvgMs)]),
+    csvRow(["Queue time p95", duration(summary.performance.queueP95Ms)]),
+    csvRow(["CI runtime median", duration(summary.performance.runtimeMedianMs)]),
+    csvRow(["Stage time breakdown (capacity/schedule/freeze/CI)", null]),
+    "",
+    csvRow([
+      "Day", "Entered", "Merged", "Dequeued", "Merge rate %",
+      "Median queue time", "Open PRs", "Failing PRs",
+      "Checks passed", "Checks failed", "Checks pending",
+      "Median check runtime",
+    ]),
+    ...summary.days.map((day) =>
+      csvRow([
+        day.day, day.entered, day.merged, day.removed, day.mergedRatePct,
+        duration(day.queueTimeMedianMs), day.openPrs, day.failingPrs,
+        day.checksPassed, day.checksFailed, day.checksPending,
+        duration(day.runtimeMedianMs),
+      ]),
+    ),
+  ];
+  return `${lines.join("\n")}\n`;
+}

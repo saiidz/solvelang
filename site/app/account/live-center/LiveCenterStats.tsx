@@ -25,8 +25,10 @@ import type {
 import {
   LIVE_CENTER_STATS_DEFAULT_RANGE,
   LIVE_CENTER_STATS_RANGES,
+  buildStatsCsv,
   drillForDay,
   drillForDays,
+  statsCsvFilename,
   statsRangeLabel,
   statsReferenceLines,
   summarizeStats,
@@ -1022,19 +1024,37 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
         </p>
         <h2 className="mt-1 text-lg font-bold text-ink">Statistics</h2>
       </div>
-      <RangeControl
-        range={range}
-        onRange={(next) => {
-          setRange(next);
-          setDrillDay(null);
-          setDrillRange(false);
-        }}
-        recordedDays={summary.recordedDays}
-        repoLabel={board.repoLabel}
-      />
+      <div className="flex flex-wrap items-start justify-between gap-3">
+        <RangeControl
+          range={range}
+          onRange={(next) => {
+            setRange(next);
+            setDrillDay(null);
+            setDrillRange(false);
+          }}
+          recordedDays={summary.recordedDays}
+          repoLabel={board.repoLabel}
+        />
+        <button
+          type="button"
+          onClick={() => {
+            const csv = buildStatsCsv(summary, board.repoLabel, formatDurationMs);
+            const blob = new Blob([csv], { type: "text/csv;charset=utf-8" });
+            const url = URL.createObjectURL(blob);
+            const link = document.createElement("a");
+            link.href = url;
+            link.download = statsCsvFilename(board.repoLabel, range);
+            link.click();
+            URL.revokeObjectURL(url);
+          }}
+          className="min-h-11 rounded-xl border border-line bg-panel px-4 text-sm font-semibold text-body transition hover:bg-panel-alt"
+        >
+          Export CSV
+        </button>
+      </div>
       <p className="text-sm text-muted">
         Range drives every panel below — flow, checks, time, wasted, health, throughput,
-        performance. Every number is real recorded history; where the board does not report
+        performance. Export CSV downloads exactly the range shown. Every number is real recorded history; where the board does not report
         a field yet, the panel says so instead of estimating.
       </p>
       <KpiRow summary={summary} />
