@@ -70,7 +70,7 @@ export default function AiCodeVerificationPage() {
         <h2 className="mt-12 text-2xl font-semibold tracking-tight sm:text-3xl">The evidence, published</h2>
         <p className="mt-4 max-w-3xl leading-7 text-muted">The public backtest graded 13 real PRs — 8 live by the deployed check on its proof repository, 5 through the receipt path, audited by hand: 117 graded findings; unverified share 19.7%; false “verified” labels 0; defective PRs caught 3 of 3; clean PRs falsely blocked 0 of 5. Read the <a href="/verification/proof/" className="font-semibold text-accent">public proof</a>, the <a href="/verification/backtest/" className="font-semibold text-accent">full backtest</a>, and the <a href="/verification/methodology/" className="font-semibold text-accent">methodology</a>.</p>
         <h2 className="mt-12 text-2xl font-semibold tracking-tight sm:text-3xl">Verification is not AI code review</h2>
-        <p className="mt-4 max-w-3xl leading-7 text-muted">Reviewers read and comment — compare <a href="/vs/coderabbit/" className="font-semibold text-accent">verification vs CodeRabbit</a> and <a href="/vs/qodo/" className="font-semibold text-accent">verification vs Qodo</a>. Verification executes and grades. A team can run both; only one of them can tell you what the checks proved.</p>
+        <p className="mt-4 max-w-3xl leading-7 text-muted">Reviewers read and comment. Verification executes and grades. A team can run both; only one of them can tell you what the checks proved.</p>
         <section className="mt-12" aria-labelledby="faq-heading">
           <h2 id="faq-heading" className="text-2xl font-semibold tracking-tight sm:text-3xl">Frequently asked questions</h2>
           <div className="mt-6 grid gap-5 sm:grid-cols-2">
