@@ -604,7 +604,8 @@ test("ai-code-verification page carries the canonical definition and published e
   assert.match(page, /SolveLang independently runs checks and classifies findings as verified, failed, or unverified\./);
   assert.match(page, /SolveLang records verification evidence in an auditable receipt\./);
   assert.match(page, /117 graded findings; unverified share 19\.7%; false \u201cverified\u201d labels 0; defective PRs caught 3 of 3; clean PRs falsely blocked 0 of 5/);
-  assert.doesNotMatch(page, /href="\/vs\//);
+  assert.match(page, /href="\/vs\/coderabbit\/"/);
+  assert.match(page, /href="\/vs\/qodo\/"/);
   assert.match(page, /utm_campaign=ai-code-verification/);
   assert.match(page, /Starter \$100\/mo, Team \$200\/mo, or Scale \$400\/mo/);
   assert.doesNotMatch(page, /44%|25%/);
@@ -646,7 +647,8 @@ test("llms.txt carries the commercial verification entries, public-only and trut
   assert.ok(llms.includes("- [GitHub AI PR verification](https://www.solve-lang.com/github-ai-pr-verification/): Install the GitHub App; every PR gets a check run and a graded receipt, report-only by default"), "llms GitHub AI PR verification entry");
   assert.ok(llms.includes("- [Verify Claude Code changes](https://www.solve-lang.com/verify-claude-code-changes/): Verification for agent-authored pull requests, plus the published MCP server for agent context"), "llms Claude Code entry");
   assert.ok(llms.includes("- [Verify Cursor-generated code](https://www.solve-lang.com/verify-cursor-generated-code/): Verification for Cursor-generated pull requests"), "llms Cursor entry");
-  assert.doesNotMatch(llms, /\/vs\//, "llms carries no comparison-page entries");
+  assert.ok(llms.includes("- [SolveLang Verification vs CodeRabbit](https://www.solve-lang.com/vs/coderabbit/): Review vs verification, side by side from each product's own pages"), "llms CodeRabbit entry");
+  assert.ok(llms.includes("- [SolveLang Verification vs Qodo](https://www.solve-lang.com/vs/qodo/): Analysis vs execution, side by side from each product's own pages"), "llms Qodo entry");
 });
 
 test("seo contract stays inside the site tree (api-access service lives in the platform repo)", () => {
