@@ -670,3 +670,34 @@ test("runner-cost-calculator page carries the published method and the Jan 2026 
   assert.match(app, /No signup, nothing sent anywhere/);
   assert.match(app, /buildCalculatorUrl/);
 });
+
+test("comparison SEO pages link pricing, learn hub and llms (owner improvement Dec 23, 2026)", () => {
+  const pages = [
+    "app/(english)/vs/mergify/page.tsx",
+    "app/(english)/merge-queue-alternatives/page.tsx",
+    "app/(english)/vs/coderabbit/page.tsx",
+    "app/(english)/vs/qodo/page.tsx",
+    "app/(english)/depot-alternative/page.tsx",
+    "app/(english)/namespace-pricing/page.tsx",
+    "app/(english)/runson-alternative/page.tsx",
+    "app/(english)/runner-pricing-compared/page.tsx",
+    "app/(english)/github-actions-alternatives/page.tsx",
+  ];
+  for (const page of pages) {
+    const src = read(page);
+    assert.match(src, /href="\/pricing\//, `${page} links pricing`);
+    assert.match(src, /href="\/learn\/"/, `${page} links the learn hub`);
+    assert.match(src, /aria-label="Related pages"/, `${page} carries related-links nav`);
+  }
+  const pricing = read("app/(english)/pricing/page.tsx");
+  for (const href of ["/merge-queue-alternatives/", "/vs/mergify/", "/vs/coderabbit/", "/vs/qodo/", "/runner-pricing-compared/", "/github-actions-alternatives/", "/depot-alternative/", "/namespace-pricing/", "/runson-alternative/"]) {
+    assert.ok(pricing.includes(`href="${href}"`), `pricing links ${href}`);
+  }
+  for (const url of ["https://www.solve-lang.com/vs/mergify/", "https://www.solve-lang.com/merge-queue-alternatives/", "https://www.solve-lang.com/runner-pricing-compared/", "https://www.solve-lang.com/github-actions-alternatives/", "https://www.solve-lang.com/depot-alternative/", "https://www.solve-lang.com/namespace-pricing/", "https://www.solve-lang.com/runson-alternative/", "https://www.solve-lang.com/learn/github-merge-queue-vs-mergify-vs-solvelang/", "https://www.solve-lang.com/learn/migrate-from-mergify/", "https://www.solve-lang.com/learn/"]) {
+    assert.ok(llms.includes(url), `llms lists ${url}`);
+  }
+  const routes = read("app/i18n/routes.ts");
+  for (const seg of ["vs/mergify", "vs/coderabbit", "vs/qodo", "merge-queue-alternatives", "depot-alternative", "namespace-pricing", "runson-alternative", "runner-pricing-compared", "github-actions-alternatives", "learn/github-merge-queue-vs-mergify-vs-solvelang", "learn/migrate-from-mergify"]) {
+    assert.match(routes, new RegExp(`segment: "${seg.replaceAll("/", "\\/")}", classification: "english-only-technical", sitemap: true`), `${seg} in sitemap routes`);
+  }
+});
