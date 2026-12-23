@@ -2,15 +2,27 @@
 
 // Statistics for the approved Merge Governance console: the
 // Overview carries the period cards and the 14-day entered-vs-merged
-// chart immediately, while the Statistics tab keeps the full
-// day-by-day queue and check detail. Until history accumulates, the
-// cards say so — recording started with queue history, and nothing
-// is back-filled or estimated.
+// chart immediately, while the Statistics tab carries the approved
+// form — range control, KPI row, Queue health / Throughput /
+// Performance groups, and the day-by-day table. Until history
+// accumulates, the panels say so — recording started with queue
+// history, and nothing is back-filled or estimated.
+
+import { useState } from "react";
 
 import type { LiveCenterBoardView, LiveCenterHistoryDay } from "@/app/account/core/live-center";
-import { formatDurationMs, sevenDaySummary } from "@/app/account/core/live-center";
+import { formatDurationMs } from "@/app/account/core/live-center";
+import type {
+  LiveCenterStatsRangeId,
+  LiveCenterStatsSummary,
+} from "@/app/account/core/live-center-stats";
+import {
+  LIVE_CENTER_STATS_DEFAULT_RANGE,
+  LIVE_CENTER_STATS_RANGES,
+  statsRangeLabel,
+  summarizeStats,
+} from "@/app/account/core/live-center-stats";
 import { LC_PANEL } from "@/app/account/live-center/LiveCenterPrRows";
-
 function Sparkline({
   values,
   label,
@@ -118,7 +130,7 @@ function EnteredVsMergedChart({ daily, days }: { daily: LiveCenterHistoryDay[]; 
         <div>
           <h3 className="font-semibold text-ink">Entered vs merged</h3>
           <p className="mt-1 text-sm text-muted">
-            Daily queue entries and merges over the last {days} days.
+            Daily queue entries and merges for each recorded day.
           </p>
         </div>
         <div className="flex flex-wrap gap-4 text-xs font-medium text-body">
@@ -316,7 +328,7 @@ function DayByDayTable({ daily }: { daily: LiveCenterHistoryDay[] }) {
             <thead className="bg-panel-inset text-xs uppercase tracking-wide text-muted">
               <tr>
                 {columns.map((column) => (
-                  <th key={column} scope="col" className="whitespace-nowrap px-3 py-2 font-semibold">
+                  <th key={column} scope="col" className="whitespace-nowrap px-2 py-2 font-semibold">
                     {column}
                   </th>
                 ))}
@@ -325,20 +337,20 @@ function DayByDayTable({ daily }: { daily: LiveCenterHistoryDay[] }) {
             <tbody>
               {daily.map((day, index) => (
                 <tr key={`${day.day || "day"}-${index}`} className="border-t border-line text-body">
-                  <th scope="row" className="whitespace-nowrap px-3 py-2 font-mono font-semibold text-ink">
+                  <th scope="row" className="whitespace-nowrap px-2 py-2 font-mono font-semibold text-ink">
                     {day.day || `Day ${index + 1}`}
                   </th>
-                  <td className="px-3 py-2">{day.entered}</td>
-                  <td className="px-3 py-2">{day.merged}</td>
-                  <td className="px-3 py-2">{day.removed}</td>
-                  <td className="px-3 py-2">{pct(day.mergedRatePct)}</td>
-                  <td className="whitespace-nowrap px-3 py-2">{duration(day.queueTimeMedianMs)}</td>
-                  <td className="px-3 py-2">{num(day.openPrs)}</td>
-                  <td className="px-3 py-2">{num(day.failingPrs)}</td>
-                  <td className="px-3 py-2">{num(day.checksPassed)}</td>
-                  <td className="px-3 py-2">{num(day.checksFailed)}</td>
-                  <td className="px-3 py-2">{num(day.checksPending)}</td>
-                  <td className="whitespace-nowrap px-3 py-2">{duration(day.runtimeMedianMs)}</td>
+                  <td className="px-2 py-2">{day.entered}</td>
+                  <td className="px-2 py-2">{day.merged}</td>
+                  <td className="px-2 py-2">{day.removed}</td>
+                  <td className="px-2 py-2">{pct(day.mergedRatePct)}</td>
+                  <td className="whitespace-nowrap px-2 py-2">{duration(day.queueTimeMedianMs)}</td>
+                  <td className="px-2 py-2">{num(day.openPrs)}</td>
+                  <td className="px-2 py-2">{num(day.failingPrs)}</td>
+                  <td className="px-2 py-2">{num(day.checksPassed)}</td>
+                  <td className="px-2 py-2">{num(day.checksFailed)}</td>
+                  <td className="px-2 py-2">{num(day.checksPending)}</td>
+                  <td className="whitespace-nowrap px-2 py-2">{duration(day.runtimeMedianMs)}</td>
                 </tr>
               ))}
             </tbody>
@@ -350,208 +362,483 @@ function DayByDayTable({ daily }: { daily: LiveCenterHistoryDay[] }) {
 }
 
 
-// Approved Statistics graphics (Dec 16 checklist): four 7-day panels
-// from real history fields only. A panel whose fields the payload
-// never reported renders an honest empty state naming the missing
-// data — never mock numbers.
-function BarRows({
-  rows,
+
+// --- Approved Statistics form (Dec 23, 2026) ----------------------
+// Range control drives every panel below: KPI row, entered-vs-merged
+// chart, PR flow, check results, where queue time goes, wasted runs,
+// and the Queue health / Throughput / Performance groups. Every
+// number comes from summarizeStats over real board history; a panel
+// whose fields the payload does not report yet renders an honest
+// empty state naming the missing data.
+
+function RangeControl({
+  range,
+  onRange,
+  recordedDays,
+  repoLabel,
 }: {
-  rows: { label: string; value: number | null; display: string; className: string }[];
+  range: LiveCenterStatsRangeId;
+  onRange: (range: LiveCenterStatsRangeId) => void;
+  recordedDays: number;
+  repoLabel: string;
 }) {
-  const max = Math.max(1, ...rows.map((row) => row.value ?? 0));
   return (
-    <ul className="mt-3 space-y-2">
-      {rows.map((row) => (
-        <li key={row.label} className="flex items-center gap-3 text-sm">
-          <span title={row.label} className="w-40 min-w-0 shrink-0 break-words text-body sm:w-52">{row.label}</span>
-          <span aria-hidden="true" className="h-2.5 flex-1 overflow-hidden rounded-full bg-panel-alt">
-            {row.value !== null ? (
-              <span className={`block h-full ${row.className}`} style={{ width: `${(row.value / max) * 100}%` }} />
-            ) : null}
-          </span>
-          <span className="shrink-0 font-mono font-semibold text-ink">{row.display}</span>
-        </li>
-      ))}
-    </ul>
+    <div className="flex flex-wrap items-center gap-2">
+      <div
+        role="group"
+        aria-label="Statistics range"
+        className="inline-flex flex-wrap gap-1 rounded-full border border-line bg-panel p-1"
+      >
+        {LIVE_CENTER_STATS_RANGES.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            aria-pressed={range === entry.id}
+            onClick={() => onRange(entry.id)}
+            className={`min-h-11 rounded-full px-4 text-sm font-semibold transition ${
+              range === entry.id
+                ? "bg-accent-solid text-on-accent"
+                : "text-body hover:bg-panel-alt"
+            }`}
+          >
+            {entry.label}
+          </button>
+        ))}
+      </div>
+      <span className="rounded-full border border-line bg-panel px-3 py-1.5 text-xs font-medium text-muted">
+        Repo scope: {repoLabel}
+      </span>
+      <span className="text-xs text-muted">
+        {recordedDays} recorded {recordedDays === 1 ? "day" : "days"} in range
+      </span>
+    </div>
   );
 }
 
-function GraphicsPanels({ board }: { board: LiveCenterBoardView }) {
-  const week = sevenDaySummary(board.history);
-  const days = week.days;
-  const noDays = days.length === 0;
-  const emptyNote = (missing: string) => (
-    <p className="mt-3 text-sm text-muted">
-      No data yet — {missing} Nothing is estimated or back-filled.
-    </p>
-  );
-  const panel = "rounded-3xl border border-line bg-panel p-4 sm:p-5";
+function KpiRow({ summary }: { summary: LiveCenterStatsSummary }) {
+  const rangeText = statsRangeLabel(summary.range);
+  const cards = [
+    {
+      title: "Entered",
+      value: String(summary.entered),
+      note: `Entered the queue, ${rangeText}.`,
+    },
+    {
+      title: "Merged",
+      value: String(summary.merged),
+      note:
+        summary.mergeRatePct === null
+          ? `Merged, ${rangeText}. No pull requests entered, so there is no rate yet.`
+          : `Rate ${summary.mergeRatePct}% of entered.${summary.mergeRatePct > 100 ? OVER_100_NOTE : ""}`,
+    },
+    {
+      title: "Max queue",
+      value: num(summary.maxQueue),
+      note:
+        summary.maxQueue === null
+          ? "No open-pull-request snapshot recorded in range yet."
+          : "Largest open-pull-request snapshot recorded on a day in range.",
+    },
+    {
+      title: "Queue time",
+      value:
+        summary.queueTime.medianMs !== null
+          ? formatDurationMs(summary.queueTime.medianMs)
+          : "—",
+      note:
+        summary.queueTime.source === "entries"
+          ? `Median of ${summary.queueTime.samples} merged pull requests in range.`
+          : summary.queueTime.source === "daily-medians"
+            ? "Median of the recorded daily medians; per-pull-request times not recorded yet."
+            : "No merged pull request has a recorded queue time yet.",
+    },
+  ];
   return (
-    <div className="grid grid-cols-1 gap-3 lg:grid-cols-2">
-      <div className={panel}>
-        <h3 className="font-semibold text-ink">PR flow · last 7 days</h3>
-        {noDays ? emptyNote("no recorded days of entered/merged/dequeued history yet.") : (
-          <BarRows rows={[
-            { label: "Entered", value: week.entered, display: String(week.entered), className: "bg-accent" },
-            { label: "Merged", value: week.merged, display: String(week.merged), className: "bg-success" },
-            { label: "Dequeued", value: week.removed, display: String(week.removed), className: "bg-muted" },
-          ]} />
-        )}
-      </div>
-      <div className={panel}>
-        <h3 className="font-semibold text-ink">Check results · last 7 days</h3>
-        {week.checksPassed === null && week.checksFailed === null && week.checksPending === null
-          ? emptyNote("the board history does not report checksPassed / checksFailed / checksPending for these days yet.")
-          : (
-            <BarRows rows={[
-              { label: "Passed", value: week.checksPassed, display: week.checksPassed === null ? "not reported" : String(week.checksPassed), className: "bg-success" },
-              { label: "Failed", value: week.checksFailed, display: week.checksFailed === null ? "not reported" : String(week.checksFailed), className: "bg-danger" },
-              { label: "Pending", value: week.checksPending, display: week.checksPending === null ? "not reported" : String(week.checksPending), className: "bg-warning" },
-            ]} />
-          )}
-      </div>
-      <div className={panel}>
-        <h3 className="font-semibold text-ink">Where queue time goes · last 7 days</h3>
-        {week.queueTimeMedianMs === null && week.runtimeMedianMs === null
-          ? emptyNote("no queueTimeMedianMs or runtimeMedianMs recorded yet, so there is no honest split to show.")
-          : (
-            <>
-              <BarRows rows={[
-                { label: "Queue time (median)", value: week.queueTimeMedianMs, display: week.queueTimeMedianMs === null ? "not reported" : formatDurationMs(week.queueTimeMedianMs), className: "bg-accent" },
-                { label: "Check runtime (median)", value: week.runtimeMedianMs, display: week.runtimeMedianMs === null ? "not reported" : formatDurationMs(week.runtimeMedianMs), className: "bg-success" },
-              ]} />
-              <p className="mt-2 text-xs text-muted">
-                Medians of the recorded daily medians. A finer stage-by-stage breakdown (waiting
-                for review vs checks vs batch) is not reported by the board yet.
+    <div className="grid grid-cols-2 gap-3 xl:grid-cols-4">
+      {cards.map((card) => (
+        <div key={card.title} className={LC_PANEL}>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+            {card.title}
+          </p>
+          <p className="mt-1 text-3xl font-bold text-ink">{card.value}</p>
+          <p className="mt-2 text-xs leading-relaxed text-muted">{card.note}</p>
+        </div>
+      ))}
+    </div>
+  );
+}
+
+function PrFlow({ summary }: { summary: LiveCenterStatsSummary }) {
+  const stages = [
+    { label: "Entered", value: summary.entered, dot: "bg-accent" },
+    { label: "Merged", value: summary.merged, dot: "bg-success" },
+    { label: "Dequeued", value: summary.removed, dot: "bg-danger" },
+  ];
+  return (
+    <div className={LC_PANEL}>
+      <h3 className="font-semibold text-ink">
+        {summary.range === "7d"
+          ? "PR flow · last 7 days"
+          : `PR flow · ${statsRangeLabel(summary.range)}`}
+      </h3>
+      <div className="mt-4 grid grid-cols-1 items-stretch gap-3 sm:grid-cols-[1fr_auto_1fr_auto_1fr] sm:items-center">
+        {stages.map((stage, index) => (
+          <div key={stage.label} className="contents">
+            {index > 0 ? (
+              <span aria-hidden="true" className="hidden text-muted sm:block">
+                →
+              </span>
+            ) : null}
+            <div className="rounded-full border border-line bg-panel-inset px-4 py-4 text-center">
+              <span
+                aria-hidden="true"
+                className={`mx-auto block h-2.5 w-2.5 rounded-full ${stage.dot}`}
+              />
+              <p className="mt-1 text-2xl font-bold text-ink">{stage.value}</p>
+              <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+                {stage.label}
               </p>
-            </>
-          )}
+            </div>
+          </div>
+        ))}
       </div>
-      <div className={panel}>
-        <h3 className="font-semibold text-ink">Wasted runs &amp; throughput · last 7 days</h3>
-        {noDays ? emptyNote("no recorded days yet, so throughput has nothing real behind it.") : (
-          <>
-            <BarRows rows={days.map((day, index) => ({
-              label: day.day || `Day ${index + 1}`,
-              value: day.merged,
-              display: `${day.merged} merged`,
-              className: "bg-success",
-            }))} />
-            <p className="mt-2 text-xs text-muted">
-              Throughput above is real merged-per-day. Wasted runs (re-runs and split-batch
-              repeats) are not reported in board history yet — no wasted-run number is shown until
-              the payload carries one.
-            </p>
-          </>
+      <p className="mt-3 text-xs leading-relaxed text-muted">
+        {summary.throughput.mergedPerDay !== null
+          ? `Throughput ${summary.throughput.mergedPerDay} merges per recorded day. `
+          : ""}
+        {summary.mergeRatePct !== null
+          ? `Merge rate ${summary.mergeRatePct}%.${summary.mergeRatePct > 100 ? OVER_100_NOTE : ""} `
+          : ""}
+        {summary.health.ciFailureRatePct !== null
+          ? `CI failure rate ${summary.health.ciFailureRatePct}%.`
+          : "CI failure rate is not reported for these days yet."}
+      </p>
+    </div>
+  );
+}
+
+function CheckResults({ summary }: { summary: LiveCenterStatsSummary }) {
+  const { checksPassed, checksFailed, checksPending, ciFailureRatePct } = summary.health;
+  const total = summary.throughput.checksReported;
+  const decided =
+    checksPassed !== null && checksFailed !== null ? checksPassed + checksFailed : null;
+  const passedShare =
+    decided !== null && decided > 0 && checksPassed !== null
+      ? checksPassed / decided
+      : null;
+  const circumference = 2 * Math.PI * 42;
+  return (
+    <div className={LC_PANEL}>
+      <h3 className="font-semibold text-ink">
+        {summary.range === "7d"
+          ? "Check results · last 7 days"
+          : `Check results · ${statsRangeLabel(summary.range)}`}
+      </h3>
+      {total === null ? (
+        <p className="mt-3 text-sm text-muted">
+          No data yet — the board history does not report checks passed, failed, or pending
+          for these days. Nothing is estimated or back-filled.
+        </p>
+      ) : (
+        <div className="mt-3 flex flex-wrap items-center gap-4">
+          <div className="relative h-28 w-28 shrink-0">
+            <svg viewBox="0 0 100 100" className="h-28 w-28 -rotate-90" role="img"
+              aria-label={`Check results: ${total} checks reported, ${checksPassed ?? "not reported"} succeeded, ${checksFailed ?? "not reported"} failed, ${checksPending ?? "not reported"} pending`}>
+              <circle cx="50" cy="50" r="42" fill="none" strokeWidth="11" className="stroke-line" />
+              {passedShare !== null ? (
+                <circle
+                  cx="50" cy="50" r="42" fill="none" strokeWidth="11"
+                  className="stroke-success"
+                  strokeDasharray={`${passedShare * circumference} ${circumference}`}
+                />
+              ) : null}
+              {passedShare !== null && checksFailed !== null && decided !== null && decided > 0 ? (
+                <circle
+                  cx="50" cy="50" r="42" fill="none" strokeWidth="11"
+                  className="stroke-danger"
+                  strokeDasharray={`${(checksFailed / decided) * circumference} ${circumference}`}
+                  strokeDashoffset={-passedShare * circumference}
+                />
+              ) : null}
+            </svg>
+            <div className="absolute inset-0 flex flex-col items-center justify-center">
+              <span className="text-xl font-bold text-ink">{total}</span>
+              <span className="w-16 text-center text-[11px] leading-tight text-muted">checks reported</span>
+            </div>
+          </div>
+          <ul className="min-w-0 space-y-1.5 text-sm text-body">
+            <li>
+              <span aria-hidden="true" className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-success" />
+              Succeeded · {checksPassed === null ? "not reported" : checksPassed}
+            </li>
+            <li>
+              <span aria-hidden="true" className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-danger" />
+              Failed · {checksFailed === null ? "not reported" : checksFailed}
+              {ciFailureRatePct !== null ? ` (${ciFailureRatePct}% of decided)` : ""}
+            </li>
+            <li>
+              <span aria-hidden="true" className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-muted" />
+              Pending · {checksPending === null ? "not reported" : checksPending}
+            </li>
+            <li className="text-xs text-muted">{statsRangeLabel(summary.range)}</li>
+          </ul>
+        </div>
+      )}
+    </div>
+  );
+}
+
+function WhereQueueTimeGoes({ summary }: { summary: LiveCenterStatsSummary }) {
+  const queueMs = summary.performance.queueMedianMs;
+  const runtimeMs = summary.performance.runtimeMedianMs;
+  const waitMs =
+    queueMs !== null && runtimeMs !== null ? Math.max(0, queueMs - runtimeMs) : null;
+  const totalMs = queueMs !== null && runtimeMs !== null ? Math.max(queueMs, runtimeMs) : null;
+  return (
+    <div className={LC_PANEL}>
+      <h3 className="font-semibold text-ink">
+        {summary.range === "7d"
+          ? "Where queue time goes · last 7 days"
+          : `Where queue time goes · ${statsRangeLabel(summary.range)}`}
+      </h3>
+      {queueMs === null && runtimeMs === null ? (
+        <p className="mt-3 text-sm text-muted">
+          No data yet — no queue-time or check-runtime median recorded in range, so there is
+          no honest split to show.
+        </p>
+      ) : (
+        <>
+          {totalMs !== null && waitMs !== null && runtimeMs !== null && totalMs > 0 ? (
+            <div
+              role="img"
+              aria-label={`Queue time split: waiting ${formatDurationMs(waitMs)}, check runtime ${formatDurationMs(runtimeMs)}`}
+              className="mt-4 flex h-4 overflow-hidden rounded-full bg-panel-alt"
+            >
+              <span className="block h-full bg-accent" style={{ width: `${(waitMs / totalMs) * 100}%` }} />
+              <span className="block h-full bg-success" style={{ width: `${(runtimeMs / totalMs) * 100}%` }} />
+            </div>
+          ) : null}
+          <ul className="mt-3 space-y-1.5 text-sm text-body">
+            <li>
+              <span aria-hidden="true" className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-accent" />
+              Waiting before and between checks ·{" "}
+              {waitMs !== null ? formatDurationMs(waitMs) : "not reported"}
+            </li>
+            <li>
+              <span aria-hidden="true" className="mr-2 inline-block h-2.5 w-2.5 rounded-full bg-success" />
+              Check runtime (median) ·{" "}
+              {runtimeMs !== null ? formatDurationMs(runtimeMs) : "not reported"}
+            </li>
+          </ul>
+          <p className="mt-2 text-xs leading-relaxed text-muted">
+            Median queue time {queueMs !== null ? formatDurationMs(queueMs) : "not reported"}.
+            Waiting is queue time minus median check runtime — a derived split, labelled as
+            such. A finer stage-by-stage breakdown (capacity, schedule, freeze, CI) is not
+            reported by the board yet; see Performance below.
+          </p>
+        </>
+      )}
+    </div>
+  );
+}
+
+function WastedRuns({ summary }: { summary: LiveCenterStatsSummary }) {
+  return (
+    <div className={LC_PANEL}>
+      <h3 className="font-semibold text-ink">
+        {summary.range === "7d"
+          ? <>Wasted runs &amp; throughput · last 7 days</>
+          : `Wasted runs & throughput · ${statsRangeLabel(summary.range)}`}
+      </h3>
+      <div className="mt-3 grid grid-cols-2 gap-3">
+        <div>
+          <p className="text-2xl font-bold text-ink">—</p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+            Wasted runs
+          </p>
+        </div>
+        <div>
+          <p className="text-2xl font-bold text-ink">
+            {summary.throughput.mergedPerDay !== null
+              ? `${summary.throughput.mergedPerDay}/day`
+              : "—"}
+          </p>
+          <p className="text-xs font-semibold uppercase tracking-wide text-muted">
+            Throughput
+          </p>
+        </div>
+      </div>
+      <p className="mt-3 text-sm leading-relaxed text-muted">
+        Wasted runs — re-runs and split-batch repeats — are not reported in board history
+        yet, so no wasted-run number or share is shown until the payload carries one.
+        Throughput beside it is real merges per recorded day.
+      </p>
+    </div>
+  );
+}
+
+function GroupMetric({
+  value,
+  label,
+}: {
+  value: string;
+  label: string;
+}) {
+  return (
+    <div className="min-w-0">
+      <p className="break-words text-xl font-bold text-ink">{value}</p>
+      <p className="text-[11px] font-semibold uppercase tracking-wide text-muted">{label}</p>
+    </div>
+  );
+}
+
+function StatsGroups({ summary }: { summary: LiveCenterStatsSummary }) {
+  const { health, throughput, performance } = summary;
+  const exits = health.exitMerged + health.exitRemoved;
+  const mergedShare = exits > 0 ? (health.exitMerged / exits) * 100 : null;
+  const maxMergedDay = Math.max(1, ...summary.days.map((day) => day.merged));
+  const duration = (value: number | null) =>
+    value === null ? "—" : formatDurationMs(value);
+  return (
+    <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+      <div className={LC_PANEL}>
+        <h3 className="font-semibold text-ink">Queue health</h3>
+        {mergedShare !== null ? (
+          <div
+            role="img"
+            aria-label={`Queue exits: ${health.exitMerged} merged, ${health.exitRemoved} dequeued`}
+            className="mt-3 flex h-3 overflow-hidden rounded-full bg-panel-alt"
+          >
+            <span className="block h-full bg-success" style={{ width: `${mergedShare}%` }} />
+            <span className="block h-full bg-danger" style={{ width: `${100 - mergedShare}%` }} />
+          </div>
+        ) : null}
+        <p className="mt-2 text-xs text-muted">
+          Merged · {health.exitMerged} &nbsp; Dequeued · {health.exitRemoved}
+        </p>
+        <div className="mt-4 grid grid-cols-3 gap-3">
+          <GroupMetric value={pct(health.ciFailureRatePct)} label="CI failure rate" />
+          <GroupMetric value="—" label="Check retries" />
+          <GroupMetric value="—" label="Bisections" />
+        </div>
+        {health.removedReasons.length > 0 ? (
+          <ul className="mt-3 space-y-1 text-sm text-body">
+            {health.removedReasons.map((entry) => (
+              <li key={entry.reason} className="flex flex-wrap justify-between gap-2">
+                <span className="min-w-0 break-words">Exit: {entry.reason}</span>
+                <span className="font-mono font-semibold text-ink">{entry.count}</span>
+              </li>
+            ))}
+          </ul>
+        ) : null}
+        <p className="mt-3 text-xs leading-relaxed text-muted">
+          Exit reasons are the recorded dequeue reasons in range (individual entries retained in history; the daily dequeued total can be higher). Check retries and batch
+          bisections are not recorded by the backend yet — honest empty until they are.
+        </p>
+      </div>
+
+      <div className={LC_PANEL}>
+        <h3 className="font-semibold text-ink">Throughput</h3>
+        {summary.days.length > 0 ? (
+          <div
+            role="img"
+            aria-label={`Merged per day, ${statsRangeLabel(summary.range)}: ${summary.days.map((day) => day.merged).join(", ")}`}
+            className="mt-3 flex h-12 items-end gap-1"
+          >
+            {summary.days.map((day, index) => (
+              <span
+                key={`${day.day || "day"}-${index}`}
+                title={`${day.day || `Day ${index + 1}`}: ${day.merged} merged`}
+                className={`min-w-0 flex-1 rounded-t ${day.merged > 0 ? "bg-success" : "bg-line"}`}
+                style={{ height: `${Math.max(4, (day.merged / maxMergedDay) * 100)}%` }}
+              />
+            ))}
+          </div>
+        ) : (
+          <p className="mt-3 text-sm text-muted">No recorded days in range yet.</p>
         )}
+        <div className="mt-4 grid grid-cols-2 gap-3">
+          <GroupMetric
+            value={throughput.mergedPerDay !== null ? `${throughput.mergedPerDay}/day` : "—"}
+            label="Merges"
+          />
+          <GroupMetric
+            value={throughput.enteredPerDay !== null ? `${throughput.enteredPerDay}/day` : "—"}
+            label="Entered"
+          />
+          <GroupMetric value={num(throughput.batchSize)} label="Batch size (configured)" />
+          <GroupMetric value={num(throughput.maxQueue)} label="Max queue" />
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-muted">
+          Entered vs merged per recorded day. Checks reported in range:{" "}
+          {throughput.checksReported === null ? "not reported" : throughput.checksReported};
+          wasted share is not reported yet. Batch size is the configured value — observed
+          average batch is not recorded yet.
+        </p>
+      </div>
+
+      <div className={LC_PANEL}>
+        <h3 className="font-semibold text-ink">Performance</h3>
+        <div className="mt-4 grid grid-cols-3 gap-3">
+          <GroupMetric value={duration(performance.queueMedianMs)} label="Median" />
+          <GroupMetric value={duration(performance.queueAvgMs)} label="Average" />
+          <GroupMetric value={duration(performance.queueP95Ms)} label="p95" />
+        </div>
+        <div className="mt-4">
+          <GroupMetric value={duration(performance.runtimeMedianMs)} label="CI runtime (median)" />
+        </div>
+        <p className="mt-3 text-xs leading-relaxed text-muted">
+          Queue time from entering to merging, {statsRangeLabel(summary.range)}
+          {summary.queueTime.source === "entries"
+            ? `, from ${summary.queueTime.samples} merged pull requests.`
+            : summary.queueTime.source === "daily-medians"
+              ? "; average and p95 need per-pull-request times, not recorded yet."
+              : "; nothing recorded yet."}{" "}
+          The stage-by-stage time breakdown (capacity, schedule, freeze, CI) is not reported
+          by the board yet — honest empty until the backend records it.
+        </p>
       </div>
     </div>
   );
 }
 
 export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
-  const daily: LiveCenterHistoryDay[] = board.history.daily;
-  const latest = daily.length > 0 ? daily[daily.length - 1] : null;
-  const period = board.history.period;
-  const failureRate = (day: LiveCenterHistoryDay | null) => {
-    if (!day || day.checksPassed === null || day.checksFailed === null) return null;
-    const total = day.checksPassed + day.checksFailed;
-    return total > 0 ? Math.round((day.checksFailed / total) * 1000) / 10 : null;
-  };
-
-  const hasHistory = daily.length > 0;
-  const queueCards: StatCard[] = [
-    {
-      title: "Entered the queue",
-      value: num(latest?.entered ?? null),
-      series: daily.map((day) => day.entered),
-      seriesLabel: "Pull requests entering the queue per day",
-      note: `Pull requests that entered the queue today. ${period.entered} entered in the last ${period.days || 14} days.`,
-      hasHistory,
-    },
-    {
-      title: "Merged",
-      value: num(latest?.merged ?? null),
-      series: daily.map((day) => day.merged),
-      seriesLabel: "Pull requests merged per day",
-      note: `Pull requests that landed today. ${period.merged} merged in the last ${period.days || 14} days.`,
-      hasHistory,
-    },
-    {
-      title: "Merged rate",
-      value: pct(latest?.mergedRatePct ?? null),
-      series: daily.map((day) => day.mergedRatePct),
-      seriesLabel: "Share of entered pull requests that merged, per day",
-      note: `Of the pull requests that entered the queue today, the share that merged today. Young queues swing wildly — read it over the whole period, not one day.${
-        (latest?.mergedRatePct ?? 0) > 100 ? OVER_100_NOTE : ""
-      }`,
-      hasHistory,
-    },
-    {
-      title: "Queue time",
-      value: latest?.queueTimeMedianMs != null ? formatDurationMs(latest.queueTimeMedianMs) : "—",
-      series: daily.map((day) => day.queueTimeMedianMs),
-      seriesLabel: "Median time from entering the queue to merging, per day",
-      note: "The middle value of how long today's merged pull requests spent in the queue, from entering to landing.",
-      hasHistory,
-    },
-  ];
-
-  const checkCards: StatCard[] = [
-    {
-      title: "Test failure rate",
-      value: pct(failureRate(latest)),
-      series: daily.map(failureRate),
-      seriesLabel: "Share of finished checks that failed, per day",
-      note: "Of the checks that finished on the latest recorded day, the share that failed. One failing pull request can fail many checks — the Pull requests tab shows which.",
-      hasHistory,
-    },
-    {
-      title: "Test runtime",
-      value: latest?.runtimeMedianMs != null ? formatDurationMs(latest.runtimeMedianMs) : "—",
-      series: daily.map((day) => day.runtimeMedianMs),
-      seriesLabel: "Median check runtime per day",
-      note: "The middle value of how long a finished check took on the latest recorded day.",
-      hasHistory,
-    },
-    {
-      title: "Waiting for a runner",
-      value: String(board.runners.waitingCount),
-      series: daily.map(() => null),
-      seriesLabel: "Jobs waiting for a runner",
-      note: "Live right now, not history: jobs GitHub has queued that no runner has picked up yet. The Runners tab lists them by name.",
-      hasHistory: true,
-    },
-    {
-      title: "Batch splits",
-      value: "—",
-      series: daily.map(() => null),
-      seriesLabel: "Batch splits per day",
-      note: "When a batch's combined check fails, the batch splits to find the pull request that broke it. Splits are recorded once batches merge automatically — the queue currently only proposes batches, so there is nothing to record yet.",
-      hasHistory: false,
-    },
-  ];
-
+  const [range, setRange] = useState<LiveCenterStatsRangeId>(
+    LIVE_CENTER_STATS_DEFAULT_RANGE,
+  );
+  const batchSize = board.rules?.batchSize ?? board.batch.batchSize ?? null;
+  const summary = summarizeStats(board.history, range, batchSize);
+  const daily = summary.days;
+  const period = { days: summary.recordedDays };
   return (
-    <section aria-label="Statistics" className="space-y-6">
+    <section aria-label="Statistics" className="space-y-4">
       <div>
         <p className="text-xs font-semibold uppercase tracking-wide text-accent">
           Merge Governance console
         </p>
         <h2 className="mt-1 text-lg font-bold text-ink">Statistics</h2>
       </div>
-      <p className="max-w-3xl text-sm text-muted">
-        How the queue and its checks have been doing over the last {period.days || 14} days. Every
-        card shows its latest recorded value and the shape of the days behind it — where a card
-        says there is no history yet, that is the truth: recording began when queue history
-        switched on, and nothing is back-filled or estimated.
+      <RangeControl
+        range={range}
+        onRange={setRange}
+        recordedDays={summary.recordedDays}
+        repoLabel={board.repoLabel}
+      />
+      <p className="text-sm text-muted">
+        Range drives every panel below — flow, checks, time, wasted, health, throughput,
+        performance. Every number is real recorded history; where the board does not report
+        a field yet, the panel says so instead of estimating.
       </p>
-      <GraphicsPanels board={board} />
-      <StatGroup title="Merge queue" cards={queueCards} />
+      <KpiRow summary={summary} />
       <EnteredVsMergedChart daily={daily} days={period.days || 14} />
+      <PrFlow summary={summary} />
+      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+        <CheckResults summary={summary} />
+        <WhereQueueTimeGoes summary={summary} />
+        <WastedRuns summary={summary} />
+      </div>
+      <StatsGroups summary={summary} />
       <DayByDayTable daily={daily} />
-      <StatGroup title="Checks" cards={checkCards} />
     </section>
   );
 }
