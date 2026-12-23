@@ -193,6 +193,15 @@ export default function SolveLangVsMergifyPage() {
             </a>
           </p>
         </section>
+        <nav aria-label="Related pages" className="mt-12 border-t border-line pt-6">
+          <h2 className="text-lg font-semibold">Keep comparing</h2>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 leading-7">
+            <li><a href="/pricing/" className="font-semibold text-accent">Merge Governance pricing</a></li>
+            <li><a href="/account/live-center/" className="font-semibold text-accent">Open the Live Center</a></li>
+            <li><a href="/learn/" className="font-semibold text-accent">Learn guides</a></li>
+            <li><a href="/learn/github-merge-queue-vs-mergify-vs-solvelang/" className="font-semibold text-accent">GitHub queue vs Mergify vs SolveLang</a></li>
+          </ul>
+        </nav>
       </div>
     </main>
   );
