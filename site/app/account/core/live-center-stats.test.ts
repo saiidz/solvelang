@@ -4,6 +4,8 @@ import test from "node:test";
 import type { LiveCenterHistory, LiveCenterHistoryDay } from "./live-center";
 import {
   LIVE_CENTER_STATS_DEFAULT_RANGE,
+  buildStatsCsv,
+  statsCsvFilename,
   entriesInDays,
   historyEntryDay,
   drillForDay,
@@ -153,4 +155,31 @@ test("drill lists exact recorded PRs for a day and for the range", () => {
   assert.equal(rangeDrill.day, "");
   const empty = drillForDay(history(), "2026-12-25");
   assert.deepEqual([empty.merged.length, empty.removed.length], [0, 0]);
+});
+
+test("CSV export carries exactly the shown range, honest labels included", () => {
+  const csv = buildStatsCsv(summarizeStats(history(), "7d", 4), "owner/repo", (ms) => `${ms}ms`);
+  assert.match(csv, /Repository,owner\/repo/);
+  assert.match(csv, /Range,last 7 days/);
+  assert.match(csv, /Entered,14/);
+  assert.match(csv, /Merge rate %,150/);
+  assert.match(csv, /Check retries,not reported/);
+  assert.match(csv, /Bisections,not reported/);
+  assert.match(csv, /Wasted share %,not reported/);
+  assert.match(csv, /Exit reason: checks failed,2/);
+  assert.match(csv, /Capacity reference — one full batch \(4 merges\),4/);
+  assert.match(csv, /2026-12-22,2,3,1,150,1320000ms,22,0,10,2,1,2340000ms/);
+  assert.equal(statsCsvFilename("owner/repo", "7d"), "live-center-statistics-owner-repo-7d.csv");
+  assert.equal(statsCsvFilename("", "all"), "live-center-statistics-repository-all.csv");
+});
+
+test("CSV cells with commas and quotes are quoted, never broken", () => {
+  const csv = buildStatsCsv(
+    summarizeStats(history({
+      removed: [{ number: 1, title: "x", at: "2026-12-22T00:00:00Z", queueTimeMs: null, reason: 'failed, "gate"' }],
+    }), "7d"),
+    "owner/repo",
+    (ms) => `${ms}ms`,
+  );
+  assert.match(csv, /"Exit reason: failed, ""gate""",1/);
 });
