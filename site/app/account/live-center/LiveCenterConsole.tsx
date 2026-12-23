@@ -14,7 +14,9 @@
 // feature-detect them on the board payload: absent fields render
 // disabled with the reason until the backend deploys. Still
 // honest placeholders: enforcement ruleset, comment commands,
-// conflict auto-resolution.
+// conflict auto-resolution. Bisection live state and per-file
+// conflict strategy render from the board payload when reported
+// (governor Stack E1/E4) and say so plainly when it is not.
 
 import { useState, type ReactNode } from "react";
 import {
@@ -223,6 +225,56 @@ export function QueueDashboard({
 
         <div className="mt-4">
           <BatchPanel board={board} />
+        </div>
+
+        <div className="mt-4 rounded-xl border border-line bg-panel-inset px-3 py-3" aria-label="Batch bisection">
+          <p className="text-sm font-semibold text-ink">Batch bisection</p>
+          {board.bisection.reported ? (
+            <div className="mt-1 space-y-1 text-sm text-body">
+              <p>
+                {board.bisection.verdict === "red_bisecting"
+                  ? "A red batch is splitting into halves that retest separately."
+                  : board.bisection.verdict === "red_bisected"
+                    ? "A red batch split into halves that retest separately; green halves land, the culprit is ejected back to the queue."
+                    : "Bisection activity is reported on this board."}
+                {board.bisection.bisectDepth !== null
+                  ? ` Split depth ${board.bisection.bisectDepth}.`
+                  : ""}
+                {board.bisection.bisectChildren.length > 0
+                  ? ` ${board.bisection.bisectChildren.length} child batch${board.bisection.bisectChildren.length === 1 ? "" : "es"} retesting.`
+                  : ""}
+              </p>
+              {board.bisection.failedChecks.length > 0 ? (
+                <p className="break-words text-muted">
+                  Failed checks: {board.bisection.failedChecks.join(", ")}
+                </p>
+              ) : null}
+              {board.bisection.culprits.length > 0 ? (
+                <ul className="space-y-1">
+                  {board.bisection.culprits.map((culprit) => (
+                    <li key={culprit.pr} className="flex flex-wrap items-center gap-2 break-words">
+                      <span className="rounded-full bg-danger-soft px-2 py-0.5 text-xs font-semibold text-danger">
+                        Culprit #{culprit.pr}
+                      </span>
+                      <span className="text-muted">
+                        ejected back to queued
+                        {culprit.checks.length > 0
+                          ? ` — failed: ${culprit.checks.join(", ")}`
+                          : ""}
+                      </span>
+                    </li>
+                  ))}
+                </ul>
+              ) : null}
+            </div>
+          ) : (
+            <p className="mt-1 text-sm text-muted">
+              No bisection is reported on this board read. When a multi-pull-request batch fails
+              its combined check, it splits in half and retests, narrowing to the one pull
+              request that broke it — that live state will show here. This payload carried no
+              bisection fields, so nothing is guessed.
+            </p>
+          )}
         </div>
 
         {frozen ? (
@@ -772,7 +824,8 @@ export function PrioritiesScopes({
           <p className="mt-2 text-sm text-muted">
             When a batch of {board.rules?.batchSize ?? board.batch.batchSize ?? "—"} fails its
             combined check, it splits in half and re-checks, narrowing to the one pull request that
-            broke it while the rest keep moving.
+            broke it while the rest keep moving. Live split state shows on the Queue dashboard
+            when the board reports it.
           </p>
           <div aria-hidden="true" className="mt-3 flex flex-wrap items-center gap-2 text-xs font-semibold text-body">
             <span className="rounded-full border border-line bg-panel-inset px-3 py-1">Batch</span>
@@ -780,7 +833,7 @@ export function PrioritiesScopes({
             <span className="rounded-full border border-line bg-panel-inset px-3 py-1">Half A</span>
             <span className="rounded-full border border-line bg-panel-inset px-3 py-1">Half B</span>
             <span>→</span>
-            <span className="rounded-full bg-danger-soft px-3 py-1 text-danger">Culprit dequeued</span>
+            <span className="rounded-full bg-danger-soft px-3 py-1 text-danger">Culprit ejected to queue</span>
           </div>
         </div>
       </div>
@@ -1141,8 +1194,16 @@ export function ActivityLog({ decisions }: { decisions: MgovDecisionRow[] }) {
   );
 }
 
+function conflictWhy(why: string): string {
+  if (why === "changed_by_both_sides") return "changed by both sides — needs a person";
+  if (why === "no_overlap_with_batch") return "no overlap with the batch — retries after eject";
+  return why || "no reason reported";
+}
+
 export function ConflictResolution({ board }: { board: LiveCenterBoardView }) {
-  const conflicts = board.pullRequests.filter((pr) => pr.mergeableState === "dirty");
+  const conflicts = board.pullRequests.filter(
+    (pr) => pr.mergeableState === "dirty" || pr.conflict !== null,
+  );
   const shapes = [
     { name: "Lockfiles", detail: "package-lock, yarn.lock, Cargo.lock and friends — regenerated, then re-gated." },
     { name: "Changelogs", detail: "Append-only entries from both sides kept, in date order, then re-gated." },
@@ -1178,7 +1239,60 @@ export function ConflictResolution({ board }: { board: LiveCenterBoardView }) {
                   #{pr.number ?? "—"} {pr.title}
                 </a>
                 <span className="ml-2 rounded-full bg-danger-soft px-3 py-1 text-xs font-semibold text-danger">Conflicts</span>
-                <p className="mt-1 text-sm text-muted">Semantic or mechanical, this one waits for its author to resolve and push.</p>
+                {pr.conflict ? (
+                  <div className="mt-2 space-y-2">
+                    <p className="text-sm text-body">
+                      Strategy: <span className="font-semibold text-ink">{pr.conflict.strategy}</span>
+                      {pr.conflict.admissionBlocker ? " · admission blocked" : ""}
+                      {pr.conflict.autoResolution
+                        ? " · automatic resolution reported"
+                        : " · no automatic resolution — nothing here pretends to resolve it"}
+                      {pr.conflict.reason ? ` · ${pr.conflict.reason}` : ""}
+                    </p>
+                    {pr.conflict.filesKnown ? (
+                      <>
+                        <p className="text-sm text-muted">
+                          {pr.conflict.overlappingFiles ?? 0} overlapping file
+                          {pr.conflict.overlappingFiles === 1 ? "" : "s"} of{" "}
+                          {pr.conflict.perFile.length} changed:
+                        </p>
+                        <ul className="space-y-1">
+                          {pr.conflict.perFile.map((file) => (
+                            <li key={file.path} className="flex flex-wrap items-center gap-2 break-all text-sm text-body">
+                              <span className="font-mono">{file.path}</span>
+                              <span
+                                className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
+                                  file.strategy === "manual"
+                                    ? "bg-danger-soft text-danger"
+                                    : "bg-warning-soft text-warning"
+                                }`}
+                              >
+                                {file.strategy === "manual"
+                                  ? "Manual"
+                                  : file.strategy === "retry_after_eject"
+                                    ? "Retry after eject"
+                                    : file.strategy}
+                              </span>
+                              <span className="text-muted">{conflictWhy(file.why)}</span>
+                            </li>
+                          ))}
+                        </ul>
+                      </>
+                    ) : (
+                      <p className="text-sm text-muted">
+                        File overlap is unknown on this board read (a changed-file list was not
+                        reported), so no per-file claim is made — this one waits for its author to
+                        resolve and push.
+                      </p>
+                    )}
+                  </div>
+                ) : (
+                  <p className="mt-1 text-sm text-muted">
+                    This board payload carried no per-file conflict strategy for this pull
+                    request, so none is shown or guessed. It waits for its author to resolve and
+                    push.
+                  </p>
+                )}
               </li>
             ))}
           </ul>

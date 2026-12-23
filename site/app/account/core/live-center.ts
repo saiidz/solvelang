@@ -77,6 +77,28 @@ export type LiveCenterProofComment = {
   source: string;
 };
 
+// Per-file conflict strategy (governor Stack E4): derived from
+// changed-file overlap, never an automatic resolution —
+// autoResolution is always false and admissionBlocker stays true.
+// filesKnown false means either side's file list was unknown, so
+// perFile is empty and no per-file claim is made.
+export type LiveCenterConflictFile = {
+  path: string;
+  strategy: string;
+  why: string;
+};
+
+export type LiveCenterConflictStrategy = {
+  prNumber: number | null;
+  admissionBlocker: boolean;
+  strategy: string;
+  autoResolution: boolean;
+  filesKnown: boolean;
+  overlappingFiles: number | null;
+  perFile: LiveCenterConflictFile[];
+  reason: string;
+};
+
 export type LiveCenterPullRequest = {
   number: number | null;
   title: string;
@@ -102,6 +124,8 @@ export type LiveCenterPullRequest = {
   review: LiveCenterReview;
   gate: LiveCenterGate;
   proofComment: LiveCenterProofComment | null;
+  conflict: LiveCenterConflictStrategy | null;
+  ejectReason: string;
   stage: LiveCenterStage;
   needsOwner: boolean;
 };
@@ -377,6 +401,26 @@ export type LiveCenterSummary = {
   nextFreezeAt: string;
 };
 
+// Batch bisection live state (governor Stack E1), feature-
+// detected from whatever the board payload reports: a bisection
+// block, batch-record fields (parentBatchId / bisectDepth /
+// bisectChildren / verdict red_bisecting|red_bisected /
+// culpritPr), queue eject reasons
+// (gate_red_culprit:pr=N:checks=...), or history removal
+// reasons. reported=false means this payload carried none of
+// it — the dashboard says so instead of guessing a state.
+export type LiveCenterBisection = {
+  reported: boolean;
+  verdict: string;
+  parentBatchId: string;
+  bisectDepth: number | null;
+  bisectChildren: string[];
+  culpritPr: number | null;
+  failedChecks: string[];
+  dissolveReason: string;
+  culprits: { pr: number; checks: string[] }[];
+};
+
 export type LiveCenterBoardView = {
   repoLabel: string;
   generatedAt: string;
@@ -405,6 +449,7 @@ export type LiveCenterBoardView = {
   automation: LiveCenterAutomation;
   pagination: LiveCenterPagination;
   batch: LiveCenterBatch;
+  bisection: LiveCenterBisection;
   rules: LiveCenterRules | null;
   summary: LiveCenterSummary;
 };
@@ -1144,6 +1189,107 @@ export function normalizeSchedulingFields(value: unknown): LiveCenterScheduling 
   };
 }
 
+export function normalizeConflictStrategy(value: unknown): LiveCenterConflictStrategy | null {
+  if (typeof value !== "object" || value === null) return null;
+  const conflict = asRecord(value);
+  if (typeof conflict.admissionBlocker !== "boolean" && typeof conflict.filesKnown !== "boolean") {
+    return null;
+  }
+  return {
+    prNumber: asNumber(conflict.prNumber),
+    admissionBlocker: conflict.admissionBlocker === true,
+    strategy: asText(conflict.strategy) || "manual",
+    autoResolution: conflict.autoResolution === true,
+    filesKnown: conflict.filesKnown === true,
+    overlappingFiles:
+      typeof conflict.overlappingFiles === "number" && Number.isFinite(conflict.overlappingFiles)
+        ? Math.floor(conflict.overlappingFiles)
+        : null,
+    perFile: asArray(conflict.perFile)
+      .map((item) => {
+        const file = asRecord(item);
+        return {
+          path: asText(file.path),
+          strategy: asText(file.strategy),
+          why: asText(file.why),
+        };
+      })
+      .filter((file) => file.path.length > 0),
+    reason: asText(conflict.reason),
+  };
+}
+
+function parseCulpritReason(reason: string): { pr: number; checks: string[] } | null {
+  const match = /gate_red_culprit:pr=(\d+)(?::checks=([^\s]*))?/.exec(reason);
+  if (!match) return null;
+  return {
+    pr: Number(match[1]),
+    checks: (match[2] || "").split(",").map((c) => c.trim()).filter(Boolean),
+  };
+}
+
+function normalizeBisection(
+  board: Record<string, unknown>,
+  batchRecord: Record<string, unknown>,
+  pullRequests: LiveCenterPullRequest[],
+  history: LiveCenterHistory,
+): LiveCenterBisection {
+  const candidates = [board.bisection, board.governorBatch, board.activeBatch, batchRecord]
+    .map((value) => asRecord(value))
+    .filter((record) => Object.keys(record).length > 0);
+  let verdict = "";
+  let parentBatchId = "";
+  let bisectDepth: number | null = null;
+  let bisectChildren: string[] = [];
+  let culpritPr: number | null = null;
+  let failedChecks: string[] = [];
+  let dissolveReason = "";
+  for (const record of candidates) {
+    const v = asText(record.verdict);
+    if (v === "red_bisecting" || v === "red_bisected") verdict = verdict || v;
+    parentBatchId = parentBatchId || asText(record.parentBatchId);
+    if (bisectDepth === null && Number.isInteger(record.bisectDepth)) {
+      bisectDepth = record.bisectDepth as number;
+    }
+    if (bisectChildren.length === 0) {
+      bisectChildren = asArray(record.bisectChildren).map((c) => asText(c)).filter(Boolean);
+    }
+    if (culpritPr === null) culpritPr = asNumber(record.culpritPr);
+    if (failedChecks.length === 0) {
+      failedChecks = asArray(record.failedChecks).map((c) => asText(c)).filter(Boolean);
+    }
+    const dissolve = asText(record.dissolveReason);
+    if (!dissolveReason && dissolve.includes("gate_red")) dissolveReason = dissolve;
+  }
+  const culprits = new Map<number, string[]>();
+  const noteReason = (reason: string) => {
+    const culprit = parseCulpritReason(reason);
+    if (culprit && !culprits.has(culprit.pr)) culprits.set(culprit.pr, culprit.checks);
+    if (!dissolveReason && reason.includes("gate_red_bisect")) dissolveReason = reason;
+  };
+  for (const pr of pullRequests) noteReason(pr.ejectReason);
+  for (const entry of history.removed) noteReason(entry.reason);
+  if (culpritPr !== null && !culprits.has(culpritPr)) culprits.set(culpritPr, failedChecks);
+  const reported =
+    verdict.length > 0 ||
+    parentBatchId.length > 0 ||
+    bisectChildren.length > 0 ||
+    culpritPr !== null ||
+    culprits.size > 0 ||
+    dissolveReason.length > 0;
+  return {
+    reported,
+    verdict,
+    parentBatchId,
+    bisectDepth,
+    bisectChildren,
+    culpritPr,
+    failedChecks,
+    dissolveReason,
+    culprits: [...culprits.entries()].map(([pr, checks]) => ({ pr, checks })),
+  };
+}
+
 function normalizeRules(raw: unknown): LiveCenterRules | null {
   if (typeof raw !== "object" || raw === null) return null;
   const root = asRecord(raw);
@@ -1307,6 +1453,8 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
       review: normalizeReview(entry.review, requestedReviewers),
       gate: normalizeGate(entry.gate),
       proofComment: normalizeProofComment(entry.proofComment),
+      conflict: normalizeConflictStrategy(entry.conflict),
+      ejectReason: firstText(entry, ["mqEjectReason", "ejectReason"]),
       stage: resolveStage(entry, { draft, total, ...summary }),
       needsOwner: number !== null && ownerPrNumbers.has(number),
     };
@@ -1344,6 +1492,8 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
         review: normalizeReview(pr.review, []),
         gate: normalizeGate(pr.gate),
         proofComment: normalizeProofComment(pr.proofComment),
+        conflict: normalizeConflictStrategy(pr.conflict),
+        ejectReason: firstText(pr, ["mqEjectReason", "ejectReason"]),
         stage: resolveStage(pr, { draft: pr.draft === true, total, ...summary }),
         needsOwner: number !== null && ownerPrNumbers.has(number),
       });
@@ -1548,6 +1698,7 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
     pages: asCount(rawPagination.pages) || 1,
   };
 
+  const history = normalizeHistory(board.history);
   return {
     repoLabel: firstText(board, ["repo", "repository", "repoFullName"]),
     generatedAt: asText(board.generatedAt),
@@ -1565,7 +1716,8 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
     ownerActionGroups,
     inboxGroups,
     inboxItems,
-    history: normalizeHistory(board.history),
+    history,
+    bisection: normalizeBisection(board, batchRecord, pullRequests, history),
     automation: normalizeAutomation(board.automation),
     pagination,
     batch,
