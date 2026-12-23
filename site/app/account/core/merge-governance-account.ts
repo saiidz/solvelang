@@ -31,6 +31,8 @@ import type {
   LiveCenterPriorityLane,
   LiveCenterProtections,
   LiveCenterScheduledFreeze,
+  LiveCenterScheduling,
+  LiveCenterSchedulingMode,
 } from "./live-center";
 import { describeFreezeWindow } from "./live-center";
 
@@ -189,6 +191,51 @@ export function priorityLanesRules(
 
 export function parseLaneList(raw: string): string[] {
   return [...new Set(raw.split(",").map((item) => item.trim()).filter(Boolean))];
+}
+
+// Scheduling (governor Stack E2): strict write gate mirrored —
+// mode serial|parallel|isolated, parallelChecks 1..16, batchWait
+// whole minutes 0..120, speculative boolean. Serial mode forces
+// the effective parallel cap to one server-side whatever is
+// stored; without speculation the planner plans one batch and
+// reports the unused cap. Only sent when the board reported the
+// scheduling fields (feature-detect in normalizeRules).
+export const MGOV_MAX_PARALLEL_CHECKS = 16;
+export const MGOV_MAX_BATCH_WAIT_MINUTES = 120;
+export const MGOV_SCHEDULING_MODES: LiveCenterSchedulingMode[] = [
+  "serial",
+  "parallel",
+  "isolated",
+];
+
+export function schedulingRules(input: {
+  schedulingMode: LiveCenterSchedulingMode;
+  parallelChecks: number;
+  batchWait: number;
+  speculative: boolean;
+}): Pick<LiveCenterScheduling, "schedulingMode" | "parallelChecks" | "batchWait" | "speculative"> | null {
+  if (!MGOV_SCHEDULING_MODES.includes(input.schedulingMode)) return null;
+  if (
+    !Number.isInteger(input.parallelChecks) ||
+    input.parallelChecks < 1 ||
+    input.parallelChecks > MGOV_MAX_PARALLEL_CHECKS
+  ) {
+    return null;
+  }
+  if (
+    !Number.isInteger(input.batchWait) ||
+    input.batchWait < 0 ||
+    input.batchWait > MGOV_MAX_BATCH_WAIT_MINUTES
+  ) {
+    return null;
+  }
+  if (typeof input.speculative !== "boolean") return null;
+  return {
+    schedulingMode: input.schedulingMode,
+    parallelChecks: input.parallelChecks,
+    batchWait: input.batchWait,
+    speculative: input.speculative,
+  };
 }
 
 export type MgovQueueSections = {

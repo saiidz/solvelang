@@ -1454,11 +1454,12 @@ export function LiveCenterBoard() {
                 {tab === "config" ? (
                   <div className="space-y-4">
                     <QueueSettings
-                      key={`${selected?.fullName ?? ""}-${board.rules?.batchSize ?? ""}`}
+                      key={`${selected?.fullName ?? ""}-${board.rules?.batchSize ?? ""}-${board.rules?.scheduling ? `${board.rules.scheduling.schedulingMode}-${board.rules.scheduling.parallelChecks}-${board.rules.scheduling.batchWait}-${board.rules.scheduling.speculative}` : "no-scheduling"}`}
                       board={board}
                       busy={busy}
                       onWriteRules={(rules) => void writeRules(rules)}
                       onInvalidBatch={invalidBatch}
+                      onInvalid={invalidSetting}
                     />
                     <QueueControls
                       key={`controls-${selected?.fullName ?? ""}-${board.rules?.batchSize ?? ""}`}

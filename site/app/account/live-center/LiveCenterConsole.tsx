@@ -9,9 +9,12 @@
 // fake apply, toast, or mock number. Wired: Freeze queue /
 // Unfreeze, Pause batching, batch size, protection switches,
 // scheduled freezes, and priority lanes (governor backend Dec 22,
-// 2026). Still honest placeholders: parallel checks, batch wait,
-// scheduling mode, speculative checks, enforcement ruleset,
-// comment commands, conflict auto-resolution.
+// 2026). Scheduling controls (mode, parallel checks, batch wait,
+// speculative) are wired to the governor scheduling fields and
+// feature-detect them on the board payload: absent fields render
+// disabled with the reason until the backend deploys. Still
+// honest placeholders: enforcement ruleset, comment commands,
+// conflict auto-resolution.
 
 import { useState, type ReactNode } from "react";
 import {
@@ -38,6 +41,7 @@ import {
   protectionsRules,
   resumeRules,
   scheduledFreezeRules,
+  schedulingRules,
   settingsFieldLabel,
   type MgovDecisionCategory,
   type MgovDecisionRow,
@@ -47,6 +51,7 @@ import {
 import type {
   LiveCenterPriorityLane,
   LiveCenterProtections,
+  LiveCenterSchedulingMode,
 } from "@/app/account/core/live-center";
 import {
   BatchPanel,
@@ -72,26 +77,6 @@ export function NotWired({ children }: { children: ReactNode }) {
     <p className="mt-2 rounded-xl border border-dashed border-line bg-panel-inset px-3 py-2 text-xs leading-relaxed text-muted">
       <span className="font-semibold text-body">Not wired yet.</span> {children}
     </p>
-  );
-}
-
-function HonestToggle({ label, detail }: { label: string; detail: string }) {
-  return (
-    <li className="flex flex-wrap items-center gap-3 py-3">
-      <div className="min-w-0 flex-1 basis-64">
-        <p className="font-medium text-ink">{label}</p>
-        <p className="mt-0.5 text-sm text-muted">{detail}</p>
-      </div>
-      <button
-        type="button"
-        disabled
-        aria-disabled="true"
-        title="Not wired yet — the backend does not accept this setting yet, so this switch cannot change anything."
-        className="inline-flex min-h-11 cursor-not-allowed items-center rounded-full border border-line bg-panel-alt px-4 py-2 text-sm font-semibold text-muted opacity-70"
-      >
-        Not wired yet
-      </button>
-    </li>
   );
 }
 
@@ -307,12 +292,18 @@ function Stepper({
   onChange,
   disabled,
   hint,
+  min = 1,
+  max = 50,
+  disabledNote,
 }: {
   label: string;
   value: number;
   onChange?: (value: number) => void;
   disabled?: boolean;
   hint: string;
+  min?: number;
+  max?: number;
+  disabledNote?: string;
 }) {
   const btn =
     "inline-flex min-h-11 min-w-11 items-center justify-center rounded-xl border border-line bg-panel px-3 text-base font-bold text-body disabled:cursor-not-allowed disabled:opacity-50";
@@ -321,41 +312,67 @@ function Stepper({
       <p className="font-semibold text-ink">{label}</p>
       <p className="mt-1 text-sm text-muted">{hint}</p>
       <div className="mt-3 flex items-center gap-2">
-        <button type="button" aria-label={`Decrease ${label}`} disabled={disabled || value <= 1} onClick={() => onChange?.(value - 1)} className={btn}>
+        <button type="button" aria-label={`Decrease ${label}`} disabled={disabled || value <= min} onClick={() => onChange?.(value - 1)} className={btn}>
           −
         </button>
         <span aria-label={`${label} value`} className="min-w-12 text-center font-mono text-xl font-bold text-ink">
           {value}
         </span>
-        <button type="button" aria-label={`Increase ${label}`} disabled={disabled || value >= 50} onClick={() => onChange?.(value + 1)} className={btn}>
+        <button type="button" aria-label={`Increase ${label}`} disabled={disabled || value >= max} onClick={() => onChange?.(value + 1)} className={btn}>
           +
         </button>
       </div>
-      {disabled ? <NotWired>The rules endpoint does not accept this setting yet; the value shown is not saved or applied.</NotWired> : null}
+      {disabled ? (
+        <NotWired>{disabledNote ?? "The rules endpoint does not accept this setting yet; the value shown is not saved or applied."}</NotWired>
+      ) : null}
     </div>
   );
 }
 
-function Segmented({ label, options, hint }: { label: string; options: string[]; hint: string }) {
+function Segmented({
+  label,
+  options,
+  value,
+  onChange,
+  disabled,
+  hint,
+  disabledNote,
+}: {
+  label: string;
+  options: { value: string; label: string }[];
+  value: string;
+  onChange?: (value: string) => void;
+  disabled?: boolean;
+  hint: string;
+  disabledNote?: string;
+}) {
   return (
     <div className={LC_CARD}>
       <p className="font-semibold text-ink">{label}</p>
       <p className="mt-1 text-sm text-muted">{hint}</p>
       <div className="mt-3 flex flex-wrap gap-1 rounded-full border border-line bg-panel-inset p-1" role="group" aria-label={label}>
-        {options.map((option) => (
-          <button
-            key={option}
-            type="button"
-            disabled
-            aria-disabled="true"
-            title="Not wired yet — the backend does not accept this setting yet."
-            className="min-h-11 flex-1 cursor-not-allowed rounded-full px-3 py-2 text-sm font-semibold text-muted opacity-70"
-          >
-            {option}
-          </button>
-        ))}
+        {options.map((option) => {
+          const selected = option.value === value;
+          return (
+            <button
+              key={option.value}
+              type="button"
+              disabled={disabled}
+              aria-pressed={selected}
+              title={disabled ? (disabledNote ?? "Not wired yet — the backend does not accept this setting yet.") : undefined}
+              onClick={() => onChange?.(option.value)}
+              className={`min-h-11 flex-1 rounded-full px-3 py-2 text-sm font-semibold transition disabled:cursor-not-allowed disabled:opacity-70 ${
+                selected ? "bg-panel text-ink shadow-sm" : "text-muted"
+              }`}
+            >
+              {option.label}
+            </button>
+          );
+        })}
       </div>
-      <NotWired>The rules endpoint does not accept this setting yet; nothing here is saved or applied.</NotWired>
+      {disabled ? (
+        <NotWired>{disabledNote ?? "The rules endpoint does not accept this setting yet; nothing here is saved or applied."}</NotWired>
+      ) : null}
     </div>
   );
 }
@@ -365,26 +382,58 @@ export function QueueSettings({
   busy,
   onWriteRules,
   onInvalidBatch,
+  onInvalid,
 }: {
   board: LiveCenterBoardView;
   busy: boolean;
   onWriteRules: (rules: Record<string, unknown>) => void;
   onInvalidBatch: () => void;
+  onInvalid?: (message: string) => void;
 }) {
   const reported = board.rules?.batchSize ?? board.batch.batchSize ?? 1;
   const [batchSize, setBatchSize] = useState(reported > 0 ? reported : 1);
+  // Scheduling is feature-detected: null means this board payload
+  // carried no scheduling fields (backend not deployed/reported
+  // yet), so the controls stay disabled with that reason and
+  // Apply saves batch size only. Defaults shown while disabled
+  // are the governor defaults, labelled not in force.
+  const scheduling = board.rules?.scheduling ?? null;
+  const schedulingNote =
+    "This board payload did not report scheduling fields, so they are not in force here yet — the values shown are the defaults, nothing is saved or applied. The controls enable when the governor reports them.";
+  const [mode, setMode] = useState<LiveCenterSchedulingMode>(
+    scheduling?.schedulingMode ?? "serial",
+  );
+  const [parallelChecks, setParallelChecks] = useState(scheduling?.parallelChecks ?? 1);
+  const [batchWait, setBatchWait] = useState(scheduling?.batchWait ?? 5);
+  const [speculative, setSpeculative] = useState(scheduling?.speculative ?? false);
   const queued = board.pullRequests.length;
   const batches = queued > 0 ? Math.ceil(queued / batchSize) : 0;
   const savedRuns = queued > 0 ? queued - batches : 0;
   const simulated = board.pullRequests.slice(0, batchSize);
 
   function apply() {
-    const rules = batchSizeRules(batchSize);
-    if (!rules) {
+    const size = batchSizeRules(batchSize);
+    if (!size) {
       onInvalidBatch();
       return;
     }
-    onWriteRules(rules);
+    if (!scheduling) {
+      onWriteRules(size);
+      return;
+    }
+    const sched = schedulingRules({
+      schedulingMode: mode,
+      parallelChecks,
+      batchWait,
+      speculative,
+    });
+    if (!sched) {
+      (onInvalid ?? onInvalidBatch)(
+        "Scheduling needs a mode, parallel checks 1–16, and a batch wait of 0–120 whole minutes.",
+      );
+      return;
+    }
+    onWriteRules({ ...size, ...sched });
   }
 
   return (
@@ -392,8 +441,9 @@ export function QueueSettings({
       <div>
         <h2 className="text-lg font-bold text-ink">Queue settings (1-click)</h2>
         <p className="mt-1 max-w-3xl text-sm text-muted">
-          Batch size is wired to the rules endpoint today. Every other control below says plainly
-          that it is not wired yet — Apply saves batch size only and never pretends the rest applied.
+          {scheduling
+            ? `Batch size and scheduling are wired to the rules endpoint. In force now: ${scheduling.schedulingMode}, ${scheduling.effectiveParallelChecks} effective parallel check${scheduling.effectiveParallelChecks === 1 ? "" : "s"}, batch wait ${scheduling.batchWait} min, speculative ${scheduling.speculative ? "on" : "off"}. Apply saves what you set here and the board re-reads the reported values.`
+            : "Batch size is wired to the rules endpoint today. Scheduling fields were not reported by this board payload, so those controls stay disabled with the reason — Apply saves batch size only and never pretends the rest applied."}
         </p>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
@@ -403,22 +453,110 @@ export function QueueSettings({
           onChange={setBatchSize}
           hint={`Pull requests checked as one combined tree. Board currently reports ${reported > 0 ? reported : "no batch size"}.`}
         />
-        <Stepper label="Parallel checks" value={1} disabled hint="How many batches may check at the same time." />
-        <Segmented label="Batch wait" options={["0 min", "5 min", "10 min"]} hint="How long the head batch waits to fill before checking." />
-        <Segmented label="Scheduling" options={["Serial", "Parallel", "Isolated"]} hint="How batches are scheduled against each other." />
+        <Stepper
+          label="Parallel checks"
+          value={parallelChecks}
+          onChange={setParallelChecks}
+          min={1}
+          max={16}
+          disabled={!scheduling}
+          disabledNote={schedulingNote}
+          hint="How many batches may check at the same time (1–16). Serial mode forces the effective cap to one whatever is stored here."
+        />
+        <Stepper
+          label="Batch wait (minutes)"
+          value={batchWait}
+          onChange={setBatchWait}
+          min={0}
+          max={120}
+          disabled={!scheduling}
+          disabledNote={schedulingNote}
+          hint="Whole minutes a partial batch waits to fill before checking (0–120)."
+        />
+        <Segmented
+          label="Scheduling"
+          options={[
+            { value: "serial", label: "Serial" },
+            { value: "parallel", label: "Parallel" },
+            { value: "isolated", label: "Isolated" },
+          ]}
+          value={mode}
+          onChange={(value) => setMode(value as LiveCenterSchedulingMode)}
+          disabled={!scheduling}
+          disabledNote={schedulingNote}
+          hint="Serial checks one batch at a time. Parallel may check several. Isolated tests every pull request on its own tree."
+        />
       </div>
       <div className={LC_CARD}>
         <ul className="divide-y divide-line">
-          <HonestToggle label="Speculative checks" detail="Check the next batch before the head lands, so a green head never waits on checks." />
+          {scheduling ? (
+            <WiredToggle
+              label="Speculative checks"
+              detail="Plan and check batches past the head before it lands, assuming the batches ahead land. Without this, extra parallel capacity stays unused and the planner says so. Saved on Apply."
+              value={speculative}
+              busy={busy}
+              onToggle={setSpeculative}
+            />
+          ) : (
+            <li className="flex flex-wrap items-center gap-3 py-3">
+              <div className="min-w-0 flex-1 basis-64">
+                <p className="font-medium text-ink">Speculative checks</p>
+                <p className="mt-0.5 text-sm text-muted">
+                  Check the next batch before the head lands, so a green head never waits on checks.
+                </p>
+              </div>
+              <button
+                type="button"
+                disabled
+                aria-disabled="true"
+                title={schedulingNote}
+                className="inline-flex min-h-11 cursor-not-allowed items-center rounded-full border border-line bg-panel-alt px-4 py-2 text-sm font-semibold text-muted opacity-70"
+              >
+                Not reported yet
+              </button>
+            </li>
+          )}
         </ul>
+        {board.batch.proposals.length > 0 ? (
+          <div className="mt-3 border-t border-line pt-3">
+            <p className="text-sm font-semibold text-ink">Planned batches on the latest board read</p>
+            <ul className="mt-2 space-y-1 text-sm text-body">
+              {board.batch.proposals.map((proposal, index) => (
+                <li key={index} className="flex flex-wrap items-center gap-2 break-words">
+                  <span className="font-mono font-semibold text-ink">
+                    {proposal.prNumbers.length > 0
+                      ? proposal.prNumbers.map((n) => `#${n}`).join(", ")
+                      : "empty"}
+                  </span>
+                  {proposal.speculative ? (
+                    <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning">
+                      speculative
+                    </span>
+                  ) : (
+                    <span className="rounded-full bg-success-soft px-2 py-0.5 text-xs font-semibold text-success">
+                      head
+                    </span>
+                  )}
+                  {proposal.stoppedReason ? (
+                    <span className="text-muted">stopped: {proposal.stoppedReason}</span>
+                  ) : null}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
       </div>
       <div className="flex flex-wrap items-center gap-3">
         <button type="button" disabled={busy} onClick={apply} className={LC_PRIMARY} style={LC_PRIMARY_STYLE}>
           Apply in one click →
         </button>
         <p className="text-sm text-muted">
-          Saves batch size {batchSize} through the rules endpoint — no configuration pull request.
-          The board re-reads and shows the reported value.
+          Saves batch size {batchSize}
+          {scheduling
+            ? `, ${mode} scheduling, ${parallelChecks} parallel check${parallelChecks === 1 ? "" : "s"}, batch wait ${batchWait} min, speculative ${speculative ? "on" : "off"}`
+            : ""}{" "}
+          through the rules endpoint — no configuration pull request. The board re-reads and shows
+          the reported values.
         </p>
       </div>
 
@@ -465,7 +603,10 @@ export function QueueSettings({
       <div className={LC_CARD}>
         <h3 className="font-semibold text-ink">What Apply actually does</h3>
         <ol className="mt-2 list-decimal space-y-1 pl-5 text-sm text-body">
-          <li>Writes the batch size to this repository&apos;s merge rules (rules endpoint).</li>
+          <li>
+            Writes the batch size{scheduling ? " and scheduling fields" : ""} to this
+            repository&apos;s merge rules (rules endpoint).
+          </li>
           <li>The planner uses it for the next batch it forms — batches already checking finish as they are.</li>
           <li>This page re-reads the board and shows the reported value; a rejected write shows the server&apos;s own error.</li>
         </ol>

@@ -236,6 +236,8 @@ test("normalizeLiveCenterBoard reads a blocked batch planner state", () => {
     members: [],
     blockedBy: { number: 101, title: "Drafty work" },
     stoppedReason: "unknown",
+    scheduling: null,
+    proposals: [],
   });
 });
 
@@ -303,7 +305,7 @@ test("normalizeLiveCenterBoard degrades a missing or empty board to empty sectio
     history: { merged: [], removed: [], daily: [], period: { days: 0, entered: 0, merged: 0, removed: 0 } },
     automation: { state: "unknown", rulesVersion: "", lastEvaluatedAt: null, reposPaused: false },
     pagination: { total: 0, page: 1, perPage: 25, pages: 1 },
-    batch: { proposed: false, size: 0, batchSize: 0, baseRef: "", members: [], blockedBy: null, stoppedReason: "" },
+    batch: { proposed: false, size: 0, batchSize: 0, baseRef: "", members: [], blockedBy: null, stoppedReason: "", scheduling: null, proposals: [] },
     rules: null,
     summary: { paused: false, frozen: false, frozenUntil: "", nextFreezeAt: "" },
   };
@@ -868,4 +870,70 @@ test("normalizeLiveCenterBoard defaults Dec 22 rules fields honestly when absent
   assert.deepEqual(view.rules?.scheduledFreezes, []);
   assert.equal(view.rules?.protections, null);
   assert.deepEqual(view.rules?.priorityLanes, []);
+  assert.equal(view.rules?.scheduling, null);
+});
+
+test("normalizeLiveCenterBoard feature-detects scheduling fields and proposals", () => {
+  const view = normalizeLiveCenterBoard({
+    repo: "acme/alpha",
+    queue: [],
+    rules: {
+      version: 5,
+      inForce: {
+        batchSize: 3,
+        schedulingMode: "parallel",
+        parallelChecks: 4,
+        batchWait: 0,
+        speculative: true,
+      },
+    },
+    batches: {
+      prNumbers: [1, 2],
+      size: 2,
+      batchSize: 3,
+      stoppedReason: "batch_size_reached",
+      scheduling: {
+        schedulingMode: "parallel",
+        parallelChecks: 4,
+        batchWait: 0,
+        speculative: true,
+        effectiveParallelChecks: 4,
+      },
+      proposals: [
+        { prNumbers: [1, 2], size: 2, stoppedReason: "batch_size_reached", blockedBy: null, speculative: false },
+        { prNumbers: [3], size: 1, stoppedReason: "queue_end", blockedBy: null, speculative: true },
+      ],
+    },
+  });
+  assert.deepEqual(view.rules?.scheduling, {
+    schedulingMode: "parallel",
+    parallelChecks: 4,
+    batchWait: 0,
+    speculative: true,
+    effectiveParallelChecks: 4,
+  });
+  assert.equal(view.batch.scheduling?.effectiveParallelChecks, 4);
+  assert.equal(view.batch.proposals.length, 2);
+  assert.equal(view.batch.proposals[1].speculative, true);
+  // Serial forces the effective cap to one even when more is stored.
+  const serial = normalizeLiveCenterBoard({
+    repo: "acme/alpha",
+    queue: [],
+    rules: {
+      version: 5,
+      inForce: { batchSize: 3, schedulingMode: "serial", parallelChecks: 8, batchWait: 5, speculative: false },
+    },
+  });
+  assert.equal(serial.rules?.scheduling?.effectiveParallelChecks, 1);
+  // Partial or malformed sets are not guessed: scheduling is null.
+  for (const inForce of [
+    { batchSize: 3, schedulingMode: "parallel" },
+    { batchSize: 3, schedulingMode: "turbo", parallelChecks: 4, batchWait: 0, speculative: true },
+    { batchSize: 3, schedulingMode: "parallel", parallelChecks: 99, batchWait: 0, speculative: true },
+    { batchSize: 3, schedulingMode: "parallel", parallelChecks: 4, batchWait: 121, speculative: true },
+    { batchSize: 3, schedulingMode: "parallel", parallelChecks: 4, batchWait: 0, speculative: "yes" },
+  ]) {
+    const bad = normalizeLiveCenterBoard({ repo: "acme/alpha", queue: [], rules: { version: 5, inForce } });
+    assert.equal(bad.rules?.scheduling, null);
+  }
 });
