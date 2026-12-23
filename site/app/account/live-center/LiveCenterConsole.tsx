@@ -135,7 +135,7 @@ function StatCard({ label, value, note }: { label: string; value: string; note: 
   return (
     <div className={LC_CARD}>
       <p className="text-xs font-semibold uppercase tracking-wide text-muted">{label}</p>
-      <p className="mt-1 font-mono text-3xl font-bold text-ink">{value}</p>
+      <p className="mt-1 break-words font-mono text-2xl font-bold text-ink sm:text-3xl">{value}</p>
       <p className="mt-2 text-xs leading-relaxed text-muted">{note}</p>
     </div>
   );
@@ -204,7 +204,7 @@ export function QueueDashboard({
           </span>
         </div>
 
-        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-2 xl:grid-cols-4">
+        <div className="mt-4 grid grid-cols-2 gap-3 xl:grid-cols-4">
           <StatCard
             label="In queue now"
             value={String(board.pullRequests.length)}

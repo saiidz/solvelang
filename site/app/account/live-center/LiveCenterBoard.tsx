@@ -91,6 +91,7 @@ import {
   githubRepoUrl,
   githubRunUrl,
 } from "@/app/account/live-center/LiveCenterPrRows";
+import { LiveCenterMobileBar } from "@/app/account/live-center/LiveCenterMobileBar";
 // The secondary tab views load on demand. Overview statistics ship
 // with the first paint because the approved Merge Governance console
 // puts the dashboard, statistics graphics, and one-click queue
@@ -1250,7 +1251,7 @@ export function LiveCenterBoard() {
               </p>
             ) : null}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-[767px]:hidden">
             <button
               type="button"
               onClick={() => setPaused((value) => !value)}
@@ -1500,6 +1501,15 @@ export function LiveCenterBoard() {
         </div>
       </div>
       </div>
+      <div aria-hidden="true" className="h-20 min-[768px]:hidden" />
+      <LiveCenterMobileBar
+        pageFrozen={frozen}
+        refreshPaused={paused}
+        refreshing={refreshing}
+        onToggleFreezePage={() => setFrozen((value) => !value)}
+        onTogglePauseRefresh={() => setPaused((value) => !value)}
+        onRefresh={() => void refresh(true)}
+      />
     </main>
   );
 }
