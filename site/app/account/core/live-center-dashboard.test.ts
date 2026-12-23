@@ -40,6 +40,8 @@ function pr(overrides: Partial<LiveCenterPullRequest>): LiveCenterPullRequest {
     stage: "ready",
     needsOwner: false,
     proofComment: null,
+    conflict: null,
+    ejectReason: "",
     ...overrides,
   };
 }

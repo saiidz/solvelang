@@ -306,6 +306,7 @@ test("normalizeLiveCenterBoard degrades a missing or empty board to empty sectio
     automation: { state: "unknown", rulesVersion: "", lastEvaluatedAt: null, reposPaused: false },
     pagination: { total: 0, page: 1, perPage: 25, pages: 1 },
     batch: { proposed: false, size: 0, batchSize: 0, baseRef: "", members: [], blockedBy: null, stoppedReason: "", scheduling: null, proposals: [] },
+    bisection: { reported: false, verdict: "", parentBatchId: "", bisectDepth: null, bisectChildren: [], culpritPr: null, failedChecks: [], dissolveReason: "", culprits: [] },
     rules: null,
     summary: { paused: false, frozen: false, frozenUntil: "", nextFreezeAt: "" },
   };
@@ -936,4 +937,66 @@ test("normalizeLiveCenterBoard feature-detects scheduling fields and proposals",
     const bad = normalizeLiveCenterBoard({ repo: "acme/alpha", queue: [], rules: { version: 5, inForce } });
     assert.equal(bad.rules?.scheduling, null);
   }
+});
+
+test("normalizeLiveCenterBoard carries conflict strategy and bisection state", () => {
+  const view = normalizeLiveCenterBoard({
+    repo: "acme/alpha",
+    queue: [
+      {
+        number: 9,
+        title: "feat: x",
+        mergeableState: "dirty",
+        conflict: {
+          prNumber: 9,
+          admissionBlocker: true,
+          strategy: "manual",
+          autoResolution: false,
+          filesKnown: true,
+          overlappingFiles: 1,
+          perFile: [
+            { path: "src/a.js", strategy: "retry_after_eject", why: "no_overlap_with_batch" },
+            { path: "src/b.js", strategy: "manual", why: "changed_by_both_sides" },
+          ],
+          reason: "merge_conflicts_with_base",
+        },
+      },
+      {
+        number: 3,
+        title: "feat: culprit",
+        mergeableState: "clean",
+        mqEjectReason: "gate_red_culprit:pr=3:checks=gate,lint",
+      },
+      { number: 10, title: "feat: y", mergeableState: "dirty" },
+    ],
+    batches: {
+      prNumbers: [9],
+      batchSize: 3,
+      verdict: "red_bisected",
+      bisectDepth: 1,
+      bisectChildren: ["child-a", "child-b"],
+      failedChecks: ["gate"],
+    },
+    history: {
+      merged: [],
+      removed: [{ number: 4, title: "old", at: "2026-12-23T00:00:00.000Z", reason: "gate_red_culprit:pr=4:checks=gate" }],
+      daily: [],
+      period: { days: 1, entered: 0, merged: 0, removed: 1 },
+    },
+  });
+  assert.equal(view.pullRequests[0].conflict?.filesKnown, true);
+  assert.equal(view.pullRequests[0].conflict?.perFile[1].strategy, "manual");
+  assert.equal(view.pullRequests[0].conflict?.autoResolution, false);
+  assert.equal(view.pullRequests[2].conflict, null);
+  assert.equal(view.bisection.reported, true);
+  assert.equal(view.bisection.verdict, "red_bisected");
+  assert.equal(view.bisection.bisectDepth, 1);
+  assert.deepEqual(view.bisection.bisectChildren, ["child-a", "child-b"]);
+  assert.deepEqual(view.bisection.culprits, [
+    { pr: 3, checks: ["gate", "lint"] },
+    { pr: 4, checks: ["gate"] },
+  ]);
+  const quiet = normalizeLiveCenterBoard({ repo: "acme/alpha", queue: [] });
+  assert.equal(quiet.bisection.reported, false);
+  assert.deepEqual(quiet.bisection.culprits, []);
 });
