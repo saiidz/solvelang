@@ -7,13 +7,14 @@ export const metadata: Metadata = {
 };
 
 const rows = [
-  { provider: "Managed runners — lowest published rate", rate: "$0.001", billing: "Per minute" },
-  { provider: "Managed runners — next published rates", rate: "$0.00125–0.002", billing: "Per minute" },
-  { provider: "Managed runners", rate: "$0.0025", billing: "Per minute" },
-  { provider: "Shape-priced unit minutes", rate: "$0.002–0.006", billing: "Per minute" },
-  { provider: "Managed runners — $0.004 tier", rate: "$0.004", billing: "Per minute" },
+  { provider: "Sengi (Basic)", rate: "$0.001", billing: "Per minute" },
+  { provider: "Ubicloud", rate: "$0.00125–0.002", billing: "Per minute" },
+  { provider: "Latchkey", rate: "$0.0025", billing: "Per minute" },
+  { provider: "Namespace", rate: "$0.002–0.006", billing: "Per minute" },
+  { provider: "Blacksmith", rate: "$0.004", billing: "Per minute" },
+  { provider: "WarpBuild", rate: "$0.004", billing: "Per minute" },
   { provider: "SolveLang Standard", rate: "$0.004", billing: "Per second, 10-second minimum" },
-  { provider: "Managed runners — plan-fee tier", rate: "$0.006", billing: "Tracks per second, bills whole minutes monthly" },
+  { provider: "Depot", rate: "$0.006", billing: "Tracks per second, bills whole minutes monthly" },
   { provider: "GitHub", rate: "$0.006", billing: "Per minute, rounded up per job" },
 ];
 
@@ -30,7 +31,7 @@ export default function RunnerPricingComparedPage() {
             <caption className="pb-3 text-left font-semibold text-ink">Hosted GitHub Actions runners — published rates, 2 vCPU Linux</caption>
             <thead>
               <tr className="border-b border-line text-ink">
-                <th scope="col" className="py-2 pr-4 font-semibold">Option</th>
+                <th scope="col" className="py-2 pr-4 font-semibold">Provider</th>
                 <th scope="col" className="py-2 pr-4 font-semibold">Published rate (per minute)</th>
                 <th scope="col" className="py-2 font-semibold">Billing</th>
               </tr>
