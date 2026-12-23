@@ -128,13 +128,26 @@ function Chip({ className, children, title }: { className: string; children: Rea
   );
 }
 
-// Proof-comment callout (approved-layout element). The board and
-// decisions payloads carry no proof-comment field today, so this
-// renders the real gate evidence for the newest commit and says so
-// plainly — it never fabricates a governor proof comment. When the
-// backend ships a proofComment field on the board PR payload, this
-// callout renders that text instead.
+// Proof-comment callout (approved-layout element). The governor now
+// ships proofComment on each board queue entry (Dec 22, 2026),
+// derived from live gate evidence at board read — rendered verbatim
+// with its source stated. Older payloads without the field fall
+// back to the same gate evidence from the row itself, labeled as
+// such. Neither path fabricates a posted comment.
 function ProofCallout({ pr }: { pr: LiveCenterPullRequest }) {
+  const proof = pr.proofComment;
+  if (proof) {
+    return (
+      <div className="mt-3 rounded-xl border border-accent bg-accent-soft p-3" role="note" aria-label="Merge proof">
+        <p className="text-xs font-semibold uppercase tracking-wide text-accent">Merge proof</p>
+        <p className="mt-1 break-words text-sm text-body">{proof.text}</p>
+        <p className="mt-1 text-xs text-muted">
+          Governor proof evidence (source: {proof.source || "live gate evidence"}), generated at
+          board read — not quoted from a posted comment.
+        </p>
+      </div>
+    );
+  }
   const gateWord =
     pr.gate.state === "passed"
       ? "Gate passed"
@@ -163,8 +176,8 @@ function ProofCallout({ pr }: { pr: LiveCenterPullRequest }) {
         ) : null}
       </p>
       <p className="mt-1 text-xs text-muted">
-        Live gate evidence from the board read. The governor does not post a proof comment yet —
-        nothing here is quoted from one.
+        Live gate evidence from the board read. This board payload carried no governor proof
+        evidence field, so nothing here is quoted from one.
       </p>
     </div>
   );

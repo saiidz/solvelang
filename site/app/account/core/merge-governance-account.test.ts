@@ -336,7 +336,7 @@ test("Queue dashboard is the approved top-menu console first screen", () => {
     "Dequeued · 7 days",
     "Avg queue time",
     "Freeze queue",
-    "Pause batching — not wired yet",
+    "Resume batching",
     "<OverviewStatistics board={board} />",
     "Apply in one click",
     "Not wired yet",
