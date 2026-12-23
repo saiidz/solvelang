@@ -744,3 +744,68 @@ test("liveCenterTabFromHash resolves approved sidebar names and legacy ids", () 
   assert.equal(liveCenterTabFromHash("#queue"), "queue");
   assert.equal(liveCenterTabFromHash("#config"), "config");
 });
+
+test("normalizeLiveCenterBoard carries proofComment and the Dec 22 rules fields", () => {
+  const view = normalizeLiveCenterBoard({
+    repo: "acme/alpha",
+    queue: [
+      {
+        number: 7,
+        title: "feat: x",
+        proofComment: {
+          text: "Proof: required gate passed; checks 3/3 passed; stage ready.",
+          gateState: "passed",
+          requiredChecks: ["gate"],
+          checks: { passed: 3, total: 3, failed: 0, pending: 0 },
+          headSha: "abc123",
+          stage: "ready",
+          generatedAt: "2026-12-22T20:00:00.000Z",
+          source: "live-gate-evidence",
+        },
+      },
+      { number: 8, title: "feat: y" },
+    ],
+    rules: {
+      version: 4,
+      inForce: {
+        batchSize: 3,
+        batchingPaused: true,
+        scheduledFreezes: [
+          { id: "f1", startsAt: "2026-12-25T00:00:00.000Z", endsAt: "2026-12-26T00:00:00.000Z", reason: "Holiday", scope: "repo" },
+          { id: "", startsAt: "", endsAt: "", reason: "", scope: "" },
+        ],
+        protections: {
+          requireGreenGate: true,
+          requireReviewApproval: false,
+          dismissStaleApprovals: true,
+          blockForcePush: true,
+          sources: { requireGreenGate: "branch-protection", requireReviewApproval: "rules" },
+        },
+        priorityLanes: [
+          { name: "Hotfix", labels: ["hotfix"], scopePaths: [] },
+          { name: "", labels: [], scopePaths: [] },
+        ],
+      },
+    },
+  });
+  assert.equal(view.pullRequests[0].proofComment?.source, "live-gate-evidence");
+  assert.equal(view.pullRequests[0].proofComment?.checks.passed, 3);
+  assert.equal(view.pullRequests[1].proofComment, null);
+  assert.equal(view.rules?.batchingPaused, true);
+  assert.equal(view.rules?.scheduledFreezes.length, 1);
+  assert.equal(view.rules?.scheduledFreezes[0].reason, "Holiday");
+  assert.equal(view.rules?.protections?.sources.requireGreenGate, "branch-protection");
+  assert.deepEqual(view.rules?.priorityLanes, [{ name: "Hotfix", labels: ["hotfix"], scopePaths: [] }]);
+});
+
+test("normalizeLiveCenterBoard defaults Dec 22 rules fields honestly when absent", () => {
+  const view = normalizeLiveCenterBoard({
+    repo: "acme/alpha",
+    queue: [],
+    rules: { version: 1, inForce: { batchSize: 2 } },
+  });
+  assert.equal(view.rules?.batchingPaused, false);
+  assert.deepEqual(view.rules?.scheduledFreezes, []);
+  assert.equal(view.rules?.protections, null);
+  assert.deepEqual(view.rules?.priorityLanes, []);
+});
