@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
 import test from "node:test";
 import {
+  activityTone,
   batchPanelState,
   countdownMs,
   formatCountdown,
+  latestActivity,
   latestRuntimeMedianMs,
   needsAttentionItems,
 } from "./live-center-dashboard";
@@ -246,4 +248,32 @@ test("countdownMs and formatCountdown render compact honest countdowns", () => {
   assert.equal(formatCountdown(90_000_000), "1d 1h");
   assert.equal(formatCountdown(0), "now");
   assert.equal(formatCountdown(null), "now");
+});
+
+test("latestActivity sorts newest first, keeps undated rows last, and honors the limit", () => {
+  const rows = [
+    { ts: "2026-12-23T10:00:00Z", action: "merged", pr: 1 },
+    { action: "note", pr: 2 },
+    { ts: "2026-12-23T12:00:00Z", action: "dequeued", pr: 3 },
+    { ts: "2026-12-23T11:00:00Z", action: "batch planned", pr: 4 },
+  ];
+  assert.deepEqual(
+    latestActivity(rows, 3).map((row) => row.pr),
+    [3, 4, 1],
+  );
+  assert.deepEqual(
+    latestActivity(rows, 10).map((row) => row.pr),
+    [3, 4, 1, 2],
+  );
+  assert.deepEqual(latestActivity(rows, 0), []);
+});
+
+test("activityTone colors only what the recorded action words carry", () => {
+  assert.equal(activityTone("merged"), "success");
+  assert.equal(activityTone("queue unfrozen"), "success");
+  assert.equal(activityTone("dequeued"), "danger");
+  assert.equal(activityTone("queue frozen"), "danger");
+  assert.equal(activityTone("batch planned"), "info");
+  assert.equal(activityTone(undefined), "info");
+  assert.equal(activityTone(""), "info");
 });

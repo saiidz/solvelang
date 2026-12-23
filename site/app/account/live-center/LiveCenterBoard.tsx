@@ -1432,9 +1432,11 @@ export function LiveCenterBoard() {
                     <QueueDashboard
                       board={board}
                       seats={seats}
+                      decisions={decisions}
                       busy={busy}
                       onWriteRules={(rules) => void writeRules(rules)}
                       onOpenSettings={() => goTab("config")}
+                      onOpenActivity={() => goTab("activity")}
                     />
                     <OverviewExtra
                       board={board}

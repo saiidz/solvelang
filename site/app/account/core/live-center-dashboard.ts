@@ -11,7 +11,11 @@ import {
   type LiveCenterBatchMember,
   type LiveCenterBoardView,
 } from "./live-center";
-import { governanceState, type MgovSeatCounts } from "./merge-governance-account";
+import {
+  governanceState,
+  type MgovDecisionRow,
+  type MgovSeatCounts,
+} from "./merge-governance-account";
 
 export type NeedsAttentionSeverity = "danger" | "info";
 
@@ -278,4 +282,40 @@ export function formatCountdown(ms: number | null): string {
   if (hours > 0) return `${hours}h ${minutes}m`;
   if (minutes > 0) return `${minutes}m ${String(seconds).padStart(2, "0")}s`;
   return `${seconds}s`;
+}
+
+// --- Right-rail activity -------------------------------------------------
+// The dashboard rail reads the same decisions list as the full
+// Activity log. Sorting is by recorded timestamp, newest first;
+// rows without a parseable timestamp keep their reported order after
+// the dated rows instead of being dropped or guessed at.
+
+export function latestActivity(
+  decisions: readonly MgovDecisionRow[],
+  limit: number,
+): MgovDecisionRow[] {
+  const dated = decisions
+    .map((decision, index) => ({ decision, index, at: Date.parse(decision.ts || "") }))
+    .sort((a, b) => {
+      const aAt = Number.isFinite(a.at) ? a.at : -Infinity;
+      const bAt = Number.isFinite(b.at) ? b.at : -Infinity;
+      if (bAt !== aAt) return bAt - aAt;
+      return a.index - b.index;
+    })
+    .map((entry) => entry.decision);
+  return dated.slice(0, Math.max(0, limit));
+}
+
+export type ActivityTone = "success" | "danger" | "info";
+
+// Status colour for a decision action, from the action words the
+// Governor itself records. Anything unrecognized stays neutral blue —
+// colour never invents a verdict the record does not carry.
+export function activityTone(action: string | undefined): ActivityTone {
+  const words = (action || "").toLowerCase();
+  if (/(merge|merged|approved|passed|resumed|unfrozen|enabled)/.test(words)) return "success";
+  if (/(fail|failed|dequeue|dequeued|removed|ejected|frozen|paused|blocked|conflict)/.test(words)) {
+    return "danger";
+  }
+  return "info";
 }
