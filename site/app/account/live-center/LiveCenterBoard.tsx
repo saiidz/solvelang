@@ -777,7 +777,7 @@ export function LiveCenterBoard() {
 
   async function loadDecisions(repo: MgovSelectedRepo) {
     try {
-      const raw = await customerApi<unknown>(API_BASE, mgovDecisionsPath(repo.fullName), { method: "GET" });
+      const raw = await customerApi<unknown>(API_BASE, mgovDecisionsPath(repo.fullName, 100), { method: "GET" });
       if (selectedRef.current?.fullName === repo.fullName) setDecisions(normalizeDecisions(raw));
     } catch {
       if (selectedRef.current?.fullName === repo.fullName) setDecisions([]);

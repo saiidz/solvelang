@@ -23,6 +23,7 @@ import {
   type LiveCenterBoardView,
 } from "@/app/account/core/live-center";
 import {
+  MGOV_DECISION_CATEGORIES,
   batchSizeRules,
   batchingPausedRules,
   browserTimeZone,
@@ -32,9 +33,13 @@ import {
   parseLaneList,
   pauseRules,
   priorityLanesRules,
+  filterDecisions,
+  formatSettingsValue,
   protectionsRules,
   resumeRules,
   scheduledFreezeRules,
+  settingsFieldLabel,
+  type MgovDecisionCategory,
   type MgovDecisionRow,
   type MgovProtectionField,
   type MgovSeatCounts,
@@ -851,34 +856,127 @@ export function ProtectionsFreezes({
 }
 
 export function ActivityLog({ decisions }: { decisions: MgovDecisionRow[] }) {
+  const [category, setCategory] = useState<MgovDecisionCategory>("all");
+  const [query, setQuery] = useState("");
+  const visible = filterDecisions(decisions, category, query);
+  const countFor = (id: MgovDecisionCategory) =>
+    filterDecisions(decisions, id, "").length;
   return (
     <section aria-label="Activity log" className="space-y-4">
       <div>
         <h2 className="text-lg font-bold text-ink">Activity log</h2>
         <p className="mt-1 max-w-3xl text-sm text-muted">
-          Governor decisions for this repository, newest first, with the reason each was made.
+          Governor decisions for this repository, newest first — who acted, why, and for
+          settings changes exactly what changed, before and after. Nothing here is gated
+          behind a plan.
         </p>
       </div>
+      <div className="flex flex-wrap items-center gap-2" role="group" aria-label="Filter activity by type">
+        {MGOV_DECISION_CATEGORIES.map((entry) => (
+          <button
+            key={entry.id}
+            type="button"
+            aria-pressed={category === entry.id}
+            onClick={() => setCategory(entry.id)}
+            className={`inline-flex min-h-11 items-center gap-1.5 rounded-full border px-3.5 py-2 text-sm font-semibold transition ${
+              category === entry.id
+                ? "border-transparent text-white"
+                : "border-line bg-panel text-body hover:bg-panel-alt"
+            }`}
+            style={category === entry.id ? LC_PRIMARY_STYLE : undefined}
+          >
+            {entry.label}
+            <span className={category === entry.id ? "text-white/80" : "text-muted"}>
+              {countFor(entry.id)}
+            </span>
+          </button>
+        ))}
+      </div>
+      <div>
+        <label htmlFor="activity-search" className="text-sm font-medium text-ink">
+          Search activity
+        </label>
+        <input
+          id="activity-search"
+          type="search"
+          value={query}
+          onChange={(event) => setQuery(event.target.value)}
+          placeholder="Search by pull request #, actor, reason, or setting…"
+          className="mt-1 min-h-11 w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm text-ink placeholder:text-muted"
+        />
+      </div>
       <div className={LC_PANEL}>
+        <p className="text-xs text-muted" aria-live="polite">
+          Showing {visible.length} of {decisions.length} recorded{" "}
+          {decisions.length === 1 ? "entry" : "entries"}.
+        </p>
         {decisions.length === 0 ? (
-          <p className="text-sm text-muted">
+          <p className="mt-2 text-sm text-muted">
             No decisions recorded yet for this repository. Entries appear here as the Governor acts —
             nothing is back-filled.
           </p>
+        ) : visible.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">
+            No entries match this filter and search. Clear the search or choose All events to
+            see the full log.
+          </p>
         ) : (
-          <ul className="divide-y divide-line">
-            {decisions.map((decision, index) => (
-              <li key={`${decision.ts ?? ""}-${index}`} className="flex flex-wrap items-baseline gap-x-3 gap-y-1 py-3">
-                <span className="rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">
-                  {decision.action ?? "decision"}
-                </span>
-                {decision.pr ? <span className="font-mono text-sm font-semibold text-ink">#{decision.pr}</span> : null}
-                <span className="min-w-0 flex-1 basis-64 break-words text-sm text-body">
-                  {decision.reason || "No reason recorded."}
-                </span>
-                <span className="text-xs text-muted">
-                  {decision.ts ? `${formatFreezeInstant(decision.ts)} · ${formatRelativeTime(decision.ts)}` : "time not recorded"}
-                </span>
+          <ul className="mt-1 divide-y divide-line">
+            {visible.map((decision, index) => (
+              <li key={`${decision.ts ?? ""}-${index}`} className="py-3">
+                <div className="flex flex-wrap items-baseline gap-x-3 gap-y-1">
+                  <span className="rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">
+                    {decision.action ?? "decision"}
+                  </span>
+                  {decision.pr ? <span className="font-mono text-sm font-semibold text-ink">#{decision.pr}</span> : null}
+                  <span className="min-w-0 flex-1 basis-64 break-words text-sm text-body">
+                    {decision.reason || "No reason recorded."}
+                  </span>
+                  <span className="text-xs text-muted">
+                    {decision.ts ? `${formatFreezeInstant(decision.ts)} · ${formatRelativeTime(decision.ts)}` : "time not recorded"}
+                  </span>
+                </div>
+                <p className="mt-1 text-xs text-muted">
+                  {decision.actor
+                    ? `By ${decision.actor}`
+                    : decision.action === "rules_updated"
+                      ? "Actor not recorded for this entry."
+                      : "By the Governor"}
+                  {decision.repo ? ` · ${decision.repo}` : ""}
+                </p>
+                {decision.settingsDiff && decision.settingsDiff.length > 0 ? (
+                  <details className="mt-2 rounded-xl border border-line bg-panel-inset px-3 py-2">
+                    <summary className="min-h-11 cursor-pointer py-2 text-sm font-semibold text-ink">
+                      Settings changed ({decision.settingsDiff.length}) — before and after
+                    </summary>
+                    <ul className="divide-y divide-line">
+                      {decision.settingsDiff.map((entry) => (
+                        <li
+                          key={entry.field}
+                          className="grid grid-cols-1 gap-1 py-2.5 sm:grid-cols-[10rem_1fr_1fr] sm:gap-3"
+                        >
+                          <span className="text-sm font-medium text-ink">
+                            {settingsFieldLabel(entry.field)}
+                          </span>
+                          <span className="min-w-0 break-words rounded-lg bg-danger-soft px-2.5 py-1.5 font-mono text-xs text-body">
+                            <span className="font-sans font-semibold">Before: </span>
+                            {formatSettingsValue(entry.before)}
+                          </span>
+                          <span className="min-w-0 break-words rounded-lg bg-success-soft px-2.5 py-1.5 font-mono text-xs text-body">
+                            <span className="font-sans font-semibold">After: </span>
+                            {formatSettingsValue(entry.after)}
+                          </span>
+                        </li>
+                      ))}
+                    </ul>
+                  </details>
+                ) : decision.action === "rules_updated" ? (
+                  <p className="mt-1 text-xs text-muted">
+                    {decision.settingsDiff
+                      ? "Saved with no effective change — every setting kept its previous value."
+                      : "Before and after were not recorded for this entry; newer settings changes show the full diff here."}
+                  </p>
+                ) : null}
               </li>
             ))}
           </ul>

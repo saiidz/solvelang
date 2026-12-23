@@ -17,7 +17,11 @@ import {
   initialRepository,
   mgovBoardPath,
   mgovDecisionsPath,
+  decisionCategory,
+  filterDecisions,
+  formatSettingsValue,
   normalizeDecisions,
+  settingsFieldLabel,
   repositoryPanelStartsExpanded,
   selectedRepo,
   pauseNowWindow,
@@ -279,12 +283,68 @@ test("normalizeDecisions keeps typed rows and drops junk", () => {
   assert.deepEqual(
     normalizeDecisions({ decisions: [{ ts: "2026-12-21T00:00:00Z", action: "merge", reason: "gate green", pr: 7 }, "junk", null, { action: 3 }] }),
     [
-      { ts: "2026-12-21T00:00:00Z", action: "merge", repo: undefined, reason: "gate green", pr: 7 },
-      { ts: undefined, action: undefined, repo: undefined, reason: undefined, pr: undefined },
+      { ts: "2026-12-21T00:00:00Z", action: "merge", repo: undefined, reason: "gate green", pr: 7, actor: undefined, settingsDiff: null },
+      { ts: undefined, action: undefined, repo: undefined, reason: undefined, pr: undefined, actor: undefined, settingsDiff: null },
     ],
   );
   assert.deepEqual(normalizeDecisions(null), []);
   assert.deepEqual(normalizeDecisions({ decisions: "nope" }), []);
+});
+
+test("normalizeDecisions carries actor and the settings before/after diff", () => {
+  const rows = normalizeDecisions({
+    decisions: [
+      {
+        ts: "2026-12-23T00:00:00Z",
+        action: "rules_updated",
+        reason: "version=2 fields=batchSize changed=batchSize",
+        actor: " owner@example.com ",
+        settingsDiff: [
+          { field: "batchSize", before: 3, after: 5 },
+          { field: 7, before: 1, after: 2 },
+          "junk",
+        ],
+      },
+      { action: "rules_updated", actor: "  ", settingsDiff: "nope" },
+    ],
+  });
+  assert.equal(rows[0].actor, "owner@example.com");
+  assert.deepEqual(rows[0].settingsDiff, [{ field: "batchSize", before: 3, after: 5 }]);
+  // Older / malformed entries stay honestly empty, never invented.
+  assert.equal(rows[1].actor, undefined);
+  assert.equal(rows[1].settingsDiff, null);
+});
+
+test("activity filters categorise decisions and search actor, PR and setting", () => {
+  assert.equal(decisionCategory("rules_updated"), "settings");
+  assert.equal(decisionCategory("batch_skipped_frozen"), "freezes");
+  assert.equal(decisionCategory("merge_landed"), "merges");
+  assert.equal(decisionCategory("pr_dequeued"), "dequeues");
+  assert.equal(decisionCategory("board_read"), "other");
+  const rows = normalizeDecisions({
+    decisions: [
+      { action: "rules_updated", actor: "owner@example.com", reason: "changed=batchSize", settingsDiff: [{ field: "batchSize", before: 3, after: 5 }] },
+      { action: "merge_landed", pr: 42, reason: "gate green" },
+      { action: "batch_skipped_frozen", reason: "freeze window" },
+    ],
+  });
+  assert.equal(filterDecisions(rows, "settings", "").length, 1);
+  assert.equal(filterDecisions(rows, "all", "#42").length, 1);
+  assert.equal(filterDecisions(rows, "all", "owner@").length, 1);
+  assert.equal(filterDecisions(rows, "all", "batchsize").length, 1);
+  assert.equal(filterDecisions(rows, "merges", "batchsize").length, 0);
+});
+
+test("settings values format exactly as stored", () => {
+  assert.equal(settingsFieldLabel("batchSize"), "Batch size");
+  assert.equal(settingsFieldLabel("unknownField"), "unknownField");
+  assert.equal(formatSettingsValue(null), "not set");
+  assert.equal(formatSettingsValue(true), "on");
+  assert.equal(formatSettingsValue(false), "off");
+  assert.equal(formatSettingsValue(5), "5");
+  assert.equal(formatSettingsValue([]), "none");
+  assert.equal(formatSettingsValue(["ci", "lint"]), "ci, lint");
+  assert.equal(formatSettingsValue({ requireGreenGate: true }), '{"requireGreenGate":true}');
 });
 
 test("Queue dashboard is the approved top-menu console first screen", () => {
