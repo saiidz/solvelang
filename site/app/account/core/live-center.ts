@@ -147,6 +147,14 @@ export type LiveCenterBatchMember = {
   title: string;
 };
 
+export type LiveCenterBatchProposal = {
+  prNumbers: number[];
+  size: number;
+  stoppedReason: string;
+  blockedBy: number | null;
+  speculative: boolean;
+};
+
 export type LiveCenterBatch = {
   proposed: boolean;
   size: number;
@@ -155,6 +163,11 @@ export type LiveCenterBatch = {
   members: LiveCenterBatchMember[];
   blockedBy: LiveCenterBatchMember | null;
   stoppedReason: string;
+  // Scheduling in force for the planned batches, as the planner
+  // reported it on the batch payload; null when the payload
+  // carries no scheduling block (backend not deployed yet).
+  scheduling: LiveCenterScheduling | null;
+  proposals: LiveCenterBatchProposal[];
 };
 
 export type LiveCenterJob = {
@@ -322,6 +335,23 @@ export type LiveCenterPriorityLane = {
   scopePaths: string[];
 };
 
+// Scheduling fields (governor Stack E2): how many batches may be
+// tested at once and how long a partial batch waits to fill.
+// Feature-detected from rules.inForce: the deployed governor
+// always reports all four fields (defaults serial / 1 / 5 /
+// false); a payload without them — or with a malformed or partial
+// set — normalizes to null and the controls render disabled with
+// the reason, never guessed values presented as in force.
+export type LiveCenterSchedulingMode = "serial" | "parallel" | "isolated";
+
+export type LiveCenterScheduling = {
+  schedulingMode: LiveCenterSchedulingMode;
+  parallelChecks: number;
+  batchWait: number;
+  speculative: boolean;
+  effectiveParallelChecks: number;
+};
+
 export type LiveCenterRules = {
   batchSize: number;
   widenTo: number;
@@ -333,6 +363,7 @@ export type LiveCenterRules = {
   scheduledFreezes: LiveCenterScheduledFreeze[];
   protections: LiveCenterProtections | null;
   priorityLanes: LiveCenterPriorityLane[];
+  scheduling: LiveCenterScheduling | null;
   version: number;
 };
 
@@ -1089,6 +1120,30 @@ export function normalizeProofComment(value: unknown): LiveCenterProofComment | 
   };
 }
 
+export function normalizeSchedulingFields(value: unknown): LiveCenterScheduling | null {
+  const fields = asRecord(value);
+  const mode = fields.schedulingMode;
+  if (mode !== "serial" && mode !== "parallel" && mode !== "isolated") return null;
+  const parallelChecks = fields.parallelChecks;
+  const batchWait = fields.batchWait;
+  if (!Number.isInteger(parallelChecks) || (parallelChecks as number) < 1 || (parallelChecks as number) > 16) return null;
+  if (!Number.isInteger(batchWait) || (batchWait as number) < 0 || (batchWait as number) > 120) return null;
+  if (typeof fields.speculative !== "boolean") return null;
+  const reportedEffective = fields.effectiveParallelChecks;
+  return {
+    schedulingMode: mode,
+    parallelChecks: parallelChecks as number,
+    batchWait: batchWait as number,
+    speculative: fields.speculative,
+    effectiveParallelChecks:
+      Number.isInteger(reportedEffective) && (reportedEffective as number) >= 1
+        ? (reportedEffective as number)
+        : mode === "serial"
+          ? 1
+          : (parallelChecks as number),
+  };
+}
+
 function normalizeRules(raw: unknown): LiveCenterRules | null {
   if (typeof raw !== "object" || raw === null) return null;
   const root = asRecord(raw);
@@ -1115,6 +1170,7 @@ function normalizeRules(raw: unknown): LiveCenterRules | null {
     priorityLanes: asArray(inForce.priorityLanes)
       .map(normalizePriorityLane)
       .filter((lane): lane is LiveCenterPriorityLane => lane !== null),
+    scheduling: normalizeSchedulingFields(inForce),
     version: asCount(root.version),
   };
 }
@@ -1443,6 +1499,20 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
         ? { number: blockedByNumber, title: titleByNumber.get(blockedByNumber) ?? "" }
         : null,
     stoppedReason: asText(batchRecord.stoppedReason ?? batchRecord.stopped_reason),
+    scheduling: normalizeSchedulingFields(batchRecord.scheduling),
+    proposals: asArray(batchRecord.proposals).map((item) => {
+      const proposal = asRecord(item);
+      const numbers = asArray(proposal.prNumbers)
+        .map((value) => asNumber(value))
+        .filter((value): value is number => value !== null);
+      return {
+        prNumbers: numbers,
+        size: asCount(proposal.size) || numbers.length,
+        stoppedReason: asText(proposal.stoppedReason),
+        blockedBy: asNumber(proposal.blockedBy),
+        speculative: proposal.speculative === true,
+      };
+    }),
   };
 
   const stats: LiveCenterStats = {

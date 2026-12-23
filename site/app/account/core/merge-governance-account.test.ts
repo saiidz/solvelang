@@ -8,6 +8,7 @@ import {
   parseLaneList,
   priorityLanesRules,
   protectionsRules,
+  schedulingRules,
   scheduledFreezeRules,
   buildAcceptRequest,
   buildEnableRequest,
@@ -404,6 +405,12 @@ test("Queue dashboard is the approved top-menu console first screen", () => {
     "priorityLanesRules",
     "Schedule freeze",
     "Add lane",
+    "schedulingRules",
+    "Parallel checks",
+    "Batch wait (minutes)",
+    "Speculative checks",
+    "did not report scheduling fields",
+    "Planned batches on the latest board read",
     "<OverviewStatistics board={board} />",
     "Apply in one click",
     "Not wired yet",
@@ -498,4 +505,21 @@ test("priorityLanesRules validates names, membership, and bounds", () => {
   assert.equal(priorityLanesRules([{ name: "Empty", labels: [], scopePaths: [] }]), null);
   assert.equal(priorityLanesRules([lane, lane]), null);
   assert.deepEqual(parseLaneList(" hotfix, urgent ,hotfix,,"), ["hotfix", "urgent"]);
+});
+
+test("schedulingRules mirrors the governor write gate", () => {
+  assert.deepEqual(
+    schedulingRules({ schedulingMode: "parallel", parallelChecks: 4, batchWait: 0, speculative: true }),
+    { schedulingMode: "parallel", parallelChecks: 4, batchWait: 0, speculative: true },
+  );
+  assert.deepEqual(
+    schedulingRules({ schedulingMode: "isolated", parallelChecks: 16, batchWait: 120, speculative: false }),
+    { schedulingMode: "isolated", parallelChecks: 16, batchWait: 120, speculative: false },
+  );
+  assert.equal(schedulingRules({ schedulingMode: "turbo" as never, parallelChecks: 4, batchWait: 0, speculative: true }), null);
+  assert.equal(schedulingRules({ schedulingMode: "parallel", parallelChecks: 0, batchWait: 0, speculative: true }), null);
+  assert.equal(schedulingRules({ schedulingMode: "parallel", parallelChecks: 17, batchWait: 0, speculative: true }), null);
+  assert.equal(schedulingRules({ schedulingMode: "parallel", parallelChecks: 4, batchWait: -1, speculative: true }), null);
+  assert.equal(schedulingRules({ schedulingMode: "parallel", parallelChecks: 4, batchWait: 121, speculative: true }), null);
+  assert.equal(schedulingRules({ schedulingMode: "parallel", parallelChecks: 4, batchWait: 2.5, speculative: true }), null);
 });
