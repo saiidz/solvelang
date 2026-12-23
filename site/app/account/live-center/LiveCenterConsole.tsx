@@ -29,14 +29,19 @@ import {
   freezeWindowLine,
   governanceState,
   newScheduledFreeze,
+  parseLaneList,
   pauseRules,
+  priorityLanesRules,
   protectionsRules,
   resumeRules,
   scheduledFreezeRules,
   type MgovDecisionRow,
   type MgovProtectionField,
 } from "@/app/account/core/merge-governance-account";
-import type { LiveCenterProtections } from "@/app/account/core/live-center";
+import type {
+  LiveCenterPriorityLane,
+  LiveCenterProtections,
+} from "@/app/account/core/live-center";
 import { LiveCenterQueue } from "@/app/account/live-center/LiveCenterQueue";
 import { OverviewStatistics } from "@/app/account/live-center/LiveCenterStats";
 import { LC_BTN, LC_PANEL, githubPrUrl } from "@/app/account/live-center/LiveCenterPrRows";
@@ -444,35 +449,135 @@ export function QueueSettings({
   );
 }
 
-export function PrioritiesScopes({ board }: { board: LiveCenterBoardView }) {
+export function PrioritiesScopes({
+  board,
+  busy,
+  onWriteRules,
+  onInvalid,
+}: {
+  board: LiveCenterBoardView;
+  busy: boolean;
+  onWriteRules: (rules: Record<string, unknown>) => void;
+  onInvalid: (message: string) => void;
+}) {
   const labels = board.rules?.priorityLabels ?? [];
+  const lanes = board.rules?.priorityLanes ?? [];
+  const [name, setName] = useState("");
+  const [laneLabels, setLaneLabels] = useState("");
+  const [scopePaths, setScopePaths] = useState("");
+  const inputClass =
+    "min-h-11 w-full rounded-xl border border-line bg-panel px-3 py-2 text-sm text-body";
   const scopes = new Map<string, number>();
   for (const pr of board.pullRequests) {
     const scope = pr.baseRef || board.defaultBranch || "default branch";
     scopes.set(scope, (scopes.get(scope) ?? 0) + 1);
   }
+
+  function writeLanes(next: LiveCenterPriorityLane[]) {
+    const rules = priorityLanesRules(next);
+    if (!rules) {
+      onInvalid("A lane needs a unique name and at least one label or scope path (max 10 lanes).");
+      return;
+    }
+    onWriteRules(rules);
+  }
+
+  function addLane() {
+    writeLanes([
+      ...lanes,
+      { name: name.trim(), labels: parseLaneList(laneLabels), scopePaths: parseLaneList(scopePaths) },
+    ]);
+    setName("");
+    setLaneLabels("");
+    setScopePaths("");
+  }
+
+  function moveLane(index: number, delta: number) {
+    const next = [...lanes];
+    const target = index + delta;
+    if (target < 0 || target >= next.length) return;
+    [next[index], next[target]] = [next[target], next[index]];
+    writeLanes(next);
+  }
+
   return (
     <section aria-label="Priorities and scopes" className="space-y-4">
       <div>
         <h2 className="text-lg font-bold text-ink">Priorities &amp; scopes</h2>
         <p className="mt-1 max-w-3xl text-sm text-muted">
-          Priority labels in force:{" "}
+          Lanes plan in order — earlier lane first, queue order inside a lane. Legacy priority
+          labels in force:{" "}
           {labels.length > 0 ? (
             <span className="font-mono font-semibold text-body">{labels.join(", ")}</span>
           ) : (
-            "none reported — pull requests are planned strictly in queue order."
+            "none reported."
           )}
         </p>
       </div>
       <div className={LC_CARD}>
-        <h3 className="font-semibold text-ink">Priority rules</h3>
-        <ul className="divide-y divide-line">
-          <HonestToggle label="Priority labels jump the queue" detail="Labelled pull requests are planned ahead of the rest; the labels in force are shown above." />
-          <HonestToggle label="Hotfix fast lane" detail="A dedicated lane for urgent fixes, checked ahead of the normal queue." />
-          <HonestToggle label="Author fairness" detail="Round-robin between authors so one large stack cannot starve everyone else." />
-          <HonestToggle label="Age boost" detail="Pull requests waiting longest rise gradually so nothing waits forever." />
-        </ul>
-        <NotWired>These rule switches are not accepted by the rules endpoint yet. The priority labels above are the board&apos;s reported state.</NotWired>
+        <h3 className="font-semibold text-ink">Priority lanes</h3>
+        {lanes.length === 0 ? (
+          <p className="mt-2 text-sm text-muted">
+            No lanes configured — pull requests plan strictly in queue order (legacy priority
+            labels aside).
+          </p>
+        ) : (
+          <ol className="mt-2 divide-y divide-line">
+            {lanes.map((lane, index) => (
+              <li key={lane.name} className="flex flex-wrap items-center gap-3 py-3">
+                <div className="min-w-0 flex-1 basis-64">
+                  <p className="font-medium text-ink">
+                    {index + 1}. {lane.name}
+                  </p>
+                  <p className="mt-0.5 break-words text-sm text-muted">
+                    {lane.labels.length > 0 ? `Labels: ${lane.labels.join(", ")}` : "No labels"}
+                    {lane.scopePaths.length > 0
+                      ? ` · Scope paths: ${lane.scopePaths.join(", ")}`
+                      : ""}
+                  </p>
+                </div>
+                <div className="flex flex-wrap gap-2">
+                  <button type="button" disabled={busy || index === 0} onClick={() => moveLane(index, -1)} className={`${LC_BTN} min-h-11`} aria-label={`Move ${lane.name} up`}>
+                    ↑
+                  </button>
+                  <button type="button" disabled={busy || index === lanes.length - 1} onClick={() => moveLane(index, 1)} className={`${LC_BTN} min-h-11`} aria-label={`Move ${lane.name} down`}>
+                    ↓
+                  </button>
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => writeLanes(lanes.filter((_, i) => i !== index))}
+                    className={`${LC_BTN} min-h-11`}
+                  >
+                    Remove
+                  </button>
+                </div>
+              </li>
+            ))}
+          </ol>
+        )}
+        <div className="mt-4 grid grid-cols-1 gap-3 sm:grid-cols-3">
+          <label className="text-sm text-body">
+            Lane name
+            <input type="text" value={name} maxLength={60} onChange={(e) => setName(e.target.value)} placeholder="Hotfix" className={inputClass} />
+          </label>
+          <label className="text-sm text-body">
+            Labels (comma separated)
+            <input type="text" value={laneLabels} onChange={(e) => setLaneLabels(e.target.value)} placeholder="hotfix, urgent" className={inputClass} />
+          </label>
+          <label className="text-sm text-body">
+            Scope paths (comma separated)
+            <input type="text" value={scopePaths} onChange={(e) => setScopePaths(e.target.value)} placeholder="apps/api/**" className={inputClass} />
+          </label>
+        </div>
+        <button type="button" disabled={busy} onClick={addLane} className={`${LC_PRIMARY} mt-3`} style={LC_PRIMARY_STYLE}>
+          Add lane
+        </button>
+        <p className="mt-2 text-xs text-muted">
+          Label membership is enforced by the planner today. Scope paths are stored and reported;
+          path-based assignment is a named backend follow-up (the queue payload carries no
+          changed-file list yet).
+        </p>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className={LC_CARD}>

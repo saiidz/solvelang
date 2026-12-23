@@ -1467,7 +1467,14 @@ export function LiveCenterBoard() {
                     <LiveCenterConfig board={board} />
                   </div>
                 ) : null}
-                {tab === "priorities" ? <PrioritiesScopes board={board} /> : null}
+                {tab === "priorities" ? (
+                  <PrioritiesScopes
+                    board={board}
+                    busy={busy}
+                    onWriteRules={(rules) => void writeRules(rules)}
+                    onInvalid={invalidSetting}
+                  />
+                ) : null}
                 {tab === "protections" ? (
                   <ProtectionsFreezes
                     board={board}
