@@ -413,10 +413,10 @@ test("github-actions-alternatives page puts the runner swap first (SEO Phase 1 #
   assert.match(routes, /segment: "github-actions-alternatives", classification: "english-only-technical", sitemap: true/);
   const page = read("app/(english)/github-actions-alternatives/page.tsx");
   assert.match(page, /swap the runners, keep GitHub Actions/);
-  assert.match(page, /Lowest published managed rate: \$0\.001\/min/);
-  assert.match(page, /\$0\.0025\/min, per minute/);
-  assert.match(page, /Managed runners at \$0\.004\/min, per minute/);
-  assert.match(page, /one provider tracks usage by the second but bills whole minutes at month end/);
+  assert.match(page, /Sengi \(Basic\): \$0\.001\/min/);
+  assert.match(page, /Latchkey: \$0\.0025\/min/);
+  assert.match(page, /Blacksmith: \$0\.004\/min/);
+  assert.match(page, /Depot tracks usage by the second but bills whole minutes at month end/);
   assert.match(page, /rewritten in a new syntax/);
   assert.match(page, /utm_campaign=alternatives/);
   assert.doesNotMatch(page, /44%|25% faster/);
