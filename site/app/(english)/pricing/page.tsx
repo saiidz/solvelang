@@ -109,6 +109,25 @@ export default function PricingPage() {
           </article>
         ))}
       </section>
+      <section className="mx-auto mt-12 max-w-4xl rounded-3xl border bg-panel p-8">
+        <h2 className="text-2xl font-bold tracking-tight">Compare before you buy</h2>
+        <p className="mt-3 leading-7 text-body">
+          Every comparison below is dated, sourced from each provider&apos;s own published pages, and states where
+          the other option wins.
+        </p>
+        <ul className="mt-4 grid gap-2 leading-7 sm:grid-cols-2">
+          <li><Link className="font-semibold text-accent" href="/merge-queue-alternatives/">Merge queue alternatives, compared</Link></li>
+          <li><Link className="font-semibold text-accent" href="/vs/mergify/">SolveLang vs Mergify</Link></li>
+          <li><Link className="font-semibold text-accent" href="/vs/coderabbit/">Verification vs CodeRabbit</Link></li>
+          <li><Link className="font-semibold text-accent" href="/vs/qodo/">Verification vs Qodo</Link></li>
+          <li><Link className="font-semibold text-accent" href="/runner-pricing-compared/">Runner pricing compared</Link></li>
+          <li><Link className="font-semibold text-accent" href="/github-actions-alternatives/">GitHub Actions alternatives</Link></li>
+          <li><Link className="font-semibold text-accent" href="/depot-alternative/">Depot alternative</Link></li>
+          <li><Link className="font-semibold text-accent" href="/namespace-pricing/">Namespace pricing, explained</Link></li>
+          <li><Link className="font-semibold text-accent" href="/runson-alternative/">RunsOn alternative</Link></li>
+          <li><Link className="font-semibold text-accent" href="/learn/">Learn guides</Link></li>
+        </ul>
+      </section>
       <section className="mx-auto mt-12 max-w-4xl">
         <p className="text-sm leading-6 text-muted">
           Prices are in USD. Runner-minutes prices include tax. Paid priority and provider-backed execution remain

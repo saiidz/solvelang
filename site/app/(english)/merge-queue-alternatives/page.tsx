@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Merge Queue Alternatives — Including the One That Runs on Your Own Runners",
+  title: "Merge Queue Alternatives Compared — Hosted Queues vs Your Own Runners",
   description: "Every merge queue in this comparison is a hosted SaaS except one. SolveLang Merge Governance runs the queue on your own runners, inside your own infrastructure — compared honestly against Mergify, Aviator, Graphite, and Trunk.",
   alternates: { canonical: "https://www.solve-lang.com/merge-queue-alternatives/" },
 };
@@ -311,6 +311,15 @@ export default function MergeQueueAlternativesPage() {
           <p className="mt-6 text-sm text-muted">Merge Governance pricing: <a href="/pricing/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=merge-queue-alternatives" className="font-semibold text-accent">see plans and seat pricing</a>.</p>
           <p className="mt-6 text-sm text-muted">SolveLang — Merge Governance, on your own runners. Queue engine live on production repositories since December 18, 2026.</p>
         </section>
+        <nav aria-label="Related pages" className="mt-12 border-t border-line pt-6">
+          <h2 className="text-lg font-semibold">Keep comparing</h2>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 leading-7">
+            <li><a href="/vs/mergify/" className="font-semibold text-accent">SolveLang vs Mergify, in depth</a></li>
+            <li><a href="/account/live-center/" className="font-semibold text-accent">Open the Live Center</a></li>
+            <li><a href="/learn/" className="font-semibold text-accent">Learn guides</a></li>
+            <li><a href="/learn/migrate-from-mergify/" className="font-semibold text-accent">Migrating from Mergify</a></li>
+          </ul>
+        </nav>
       </div>
     </main>
   );
