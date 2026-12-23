@@ -115,13 +115,8 @@ export const ciChipGroups: CiChipGroup[] = [
     label: "Works by the same mechanism — any CI that reports GitHub checks",
     tier: "by-design",
     chips: [
-      "Azure Pipelines",
-      "Buildkite",
-      "CircleCI",
-      "GitLab CI (via GitHub status reporting)",
-      "Jenkins",
-      "TeamCity",
-      "Travis CI",
+      "Any CI that reports checks to GitHub",
+      "Any CI that reports commit statuses to GitHub",
     ],
   },
 ];
