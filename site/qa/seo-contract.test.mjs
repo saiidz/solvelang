@@ -368,46 +368,6 @@ test("the bill check sends the persisted campaign and the API logs it additively
   assert.match(app, /readFirstTouchCampaign\(\)/);
   assert.match(app, /\.\.\.\(campaign \? \{ campaign \} : \{\}\)/);
 });
-test("runson-alternative page carries RunsOn own dated figures (SEO Phase 1 #7c)", () => {
-  const routes = read("app/i18n/routes.ts");
-  assert.match(routes, /segment: "runson-alternative", classification: "english-only-technical", sitemap: true/);
-  const page = read("app/(english)/runson-alternative/page.tsx");
-  assert.match(page, /read November 28, 2026/);
-  assert.match(page, /\$350\/yr under 50,000 jobs a month/);
-  assert.match(page, /\$4,200\/yr at 500,000 and up/);
-  assert.match(page, /CloudFormation stack in your AWS account/);
-  assert.match(page, /no AWS account, no license tiers/);
-  assert.match(page, /utm_campaign=runson-alternative/);
-  assert.doesNotMatch(page, /44%|25% faster/);
-});
-
-test("namespace-pricing page explains the unit minute from Namespace own pricing (SEO Phase 1 #7b)", () => {
-  const routes = read("app/i18n/routes.ts");
-  assert.match(routes, /segment: "namespace-pricing", classification: "english-only-technical", sitemap: true/);
-  const page = read("app/(english)/namespace-pricing/page.tsx");
-  assert.match(page, /read November 28, 2026/);
-  assert.match(page, /1 vCPU with 2 GB of RAM for one minute/);
-  assert.match(page, /\$0\.002\/min prepaid, \$0\.003\/min overage/);
-  assert.match(page, /\$0\.004\/min prepaid, \$0\.006\/min overage/);
-  assert.match(page, /Team is \$100\/mo including 100,000 unit minutes/);
-  assert.match(page, /utm_campaign=namespace-pricing/);
-  assert.doesNotMatch(page, /44%|25% faster/);
-});
-
-test("depot-alternative page carries Depot own dated figures (SEO Phase 1 #7a)", () => {
-  const routes = read("app/i18n/routes.ts");
-  assert.match(routes, /segment: "depot-alternative", classification: "english-only-technical", sitemap: true/);
-  const page = read("app/(english)/depot-alternative/page.tsx");
-  assert.match(page, /read November 28, 2026/);
-  assert.match(page, /\$0\.006\/min for the base 2 vCPU Linux/);
-  assert.match(page, /Developer is \$20\/mo and includes 2,000/);
-  assert.match(page, /Startup is \$200\/mo and includes 20,000/);
-  assert.match(page, /tracks usage by the second, but bills whole minutes at month end/);
-  assert.match(page, /No plan fee/);
-  assert.match(page, /utm_campaign=depot-alternative/);
-  assert.doesNotMatch(page, /44%|25% faster/);
-});
-
 test("github-actions-alternatives page puts the runner swap first (SEO Phase 1 #5)", () => {
   const routes = read("app/i18n/routes.ts");
   assert.match(routes, /segment: "github-actions-alternatives", classification: "english-only-technical", sitemap: true/);
@@ -526,6 +486,7 @@ test("commercial batch registers the four verification segments and flips refund
 test("no competitor comparison pages are registered, listed, or linked (owner rule Dec 23, 2026)", () => {
   const routes = read("app/i18n/routes.ts");
   assert.doesNotMatch(routes, /segment: "vs\//);
+  assert.doesNotMatch(routes, /segment: "[^"]*-alternative"/);
   assert.equal(fs.existsSync(path.join(root, "app/(english)/vs")), false);
   assert.doesNotMatch(llms, /\/vs\//);
   const aiCode = read("app/(english)/ai-code-verification/page.tsx");
