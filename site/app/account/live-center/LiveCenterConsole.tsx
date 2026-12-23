@@ -47,6 +47,7 @@ import {
   BatchPanel,
   NeedsAttentionStrip,
 } from "@/app/account/live-center/LiveCenterDashboardImports";
+import { LiveCenterActivityRail } from "@/app/account/live-center/LiveCenterActivityRail";
 import { LiveCenterQueue } from "@/app/account/live-center/LiveCenterQueue";
 import { OverviewStatistics } from "@/app/account/live-center/LiveCenterStats";
 import { LC_BTN, LC_PANEL, githubPrUrl } from "@/app/account/live-center/LiveCenterPrRows";
@@ -143,15 +144,19 @@ function StatCard({ label, value, note }: { label: string; value: string; note: 
 export function QueueDashboard({
   board,
   seats,
+  decisions,
   busy,
   onWriteRules,
   onOpenSettings,
+  onOpenActivity,
 }: {
   board: LiveCenterBoardView;
   seats?: MgovSeatCounts | null;
+  decisions?: MgovDecisionRow[];
   busy: boolean;
   onWriteRules: (rules: Record<string, unknown>) => void;
   onOpenSettings: () => void;
+  onOpenActivity?: () => void;
 }) {
   const week = sevenDaySummary(board.history);
   // Summary counts use the exact badge definition the rows render
@@ -166,7 +171,8 @@ export function QueueDashboard({
   const frozen = state.kind !== "active";
   const head = board.pullRequests[0] ?? null;
   return (
-    <div className="space-y-4">
+    <div className="grid grid-cols-1 gap-4 min-[1280px]:grid-cols-[minmax(0,1fr)_320px]">
+      <div className="min-w-0 space-y-4">
       <NeedsAttentionStrip board={board} seats={seats} />
       <section aria-label="Merge Governance console" className={LC_CARD}>
         <div className="flex flex-wrap items-center justify-between gap-3">
@@ -284,6 +290,8 @@ export function QueueDashboard({
 
       <LiveCenterQueue board={board} />
       <OverviewStatistics board={board} />
+      </div>
+      <LiveCenterActivityRail decisions={decisions ?? []} onOpenActivity={onOpenActivity} />
     </div>
   );
 }
