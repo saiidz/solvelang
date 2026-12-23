@@ -6,8 +6,11 @@ import {
   LIVE_CENTER_STATS_DEFAULT_RANGE,
   entriesInDays,
   historyEntryDay,
+  drillForDay,
+  drillForDays,
   sliceStatsDays,
   statsRangeLabel,
+  statsReferenceLines,
   summarizeStats,
 } from "./live-center-stats";
 
@@ -126,4 +129,28 @@ test("historyEntryDay and entriesInDays place entries on their day", () => {
   assert.equal(historyEntryDay({ number: 1, title: "", at: "not-a-date", queueTimeMs: null, reason: "" }), "");
   const inRange = entriesInDays(history().merged, sliceStatsDays(history().daily, "24h"));
   assert.deepEqual(inRange.map((entry) => entry.number), [11, 12]);
+});
+
+test("reference lines come only from configured batch size and observed average", () => {
+  const lines = statsReferenceLines(summarizeStats(history(), "7d", 4));
+  assert.deepEqual(lines.map((line) => [line.kind, line.value]), [
+    ["batch-capacity", 4],
+    ["average-merges", 3],
+  ]);
+  const bare = statsReferenceLines(summarizeStats(
+    { merged: [], removed: [], daily: [], period: { days: 0, entered: 0, merged: 0, removed: 0 } },
+    "7d",
+  ));
+  assert.deepEqual(bare, [], "no batch size and no recorded days means no invented line");
+});
+
+test("drill lists exact recorded PRs for a day and for the range", () => {
+  const dayDrill = drillForDay(history(), "2026-12-22");
+  assert.deepEqual(dayDrill.merged.map((entry) => entry.number), [11, 12]);
+  assert.deepEqual(dayDrill.removed.map((entry) => entry.number), [21, 22, 23]);
+  const rangeDrill = drillForDays(history(), sliceStatsDays(history().daily, "7d"));
+  assert.deepEqual(rangeDrill.merged.map((entry) => entry.number), [13, 11, 12]);
+  assert.equal(rangeDrill.day, "");
+  const empty = drillForDay(history(), "2026-12-25");
+  assert.deepEqual([empty.merged.length, empty.removed.length], [0, 0]);
 });

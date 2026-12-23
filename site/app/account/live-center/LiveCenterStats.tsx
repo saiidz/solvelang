@@ -8,21 +8,40 @@
 // accumulates, the panels say so — recording started with queue
 // history, and nothing is back-filled or estimated.
 
-import { useState } from "react";
+import { createContext, useContext, useState } from "react";
 
-import type { LiveCenterBoardView, LiveCenterHistoryDay } from "@/app/account/core/live-center";
+import type {
+  LiveCenterBoardView,
+  LiveCenterHistoryDay,
+  LiveCenterHistoryEntry,
+} from "@/app/account/core/live-center";
 import { formatDurationMs } from "@/app/account/core/live-center";
 import type {
+  LiveCenterStatsDrill,
   LiveCenterStatsRangeId,
+  LiveCenterStatsReferenceLine,
   LiveCenterStatsSummary,
 } from "@/app/account/core/live-center-stats";
 import {
   LIVE_CENTER_STATS_DEFAULT_RANGE,
   LIVE_CENTER_STATS_RANGES,
+  drillForDay,
+  drillForDays,
   statsRangeLabel,
+  statsReferenceLines,
   summarizeStats,
 } from "@/app/account/core/live-center-stats";
 import { LC_PANEL } from "@/app/account/live-center/LiveCenterPrRows";
+// The entered-vs-merged chart and the day-by-day table keep their
+// established call shape (daily + days). The Statistics tab supplies
+// capacity reference lines and drill handlers through this context;
+// the Overview renders both without it and gets the plain chart.
+const StatsChartContext = createContext<{
+  referenceLines: LiveCenterStatsReferenceLine[];
+  selectedDay: string;
+  onSelectDay: (day: string) => void;
+} | null>(null);
+
 function Sparkline({
   values,
   label,
@@ -120,17 +139,35 @@ const OVER_100_NOTE =
 const num = (value: number | null) => (value === null ? "—" : String(value));
 
 
-function EnteredVsMergedChart({ daily, days }: { daily: LiveCenterHistoryDay[]; days: number }) {
+function EnteredVsMergedChart({
+  daily,
+  days,
+  referenceLines: referenceLinesProp,
+  selectedDay: selectedDayProp,
+  onSelectDay: onSelectDayProp,
+}: {
+  daily: LiveCenterHistoryDay[];
+  days: number;
+  referenceLines?: LiveCenterStatsReferenceLine[];
+  selectedDay?: string;
+  onSelectDay?: (day: string) => void;
+}) {
+  const chartContext = useContext(StatsChartContext);
+  const referenceLines = referenceLinesProp ?? chartContext?.referenceLines ?? [];
+  const selectedDay = selectedDayProp ?? chartContext?.selectedDay ?? "";
+  const onSelectDay = onSelectDayProp ?? chartContext?.onSelectDay;
   const entered = daily.reduce((sum, day) => sum + day.entered, 0);
   const merged = daily.reduce((sum, day) => sum + day.merged, 0);
-  const max = Math.max(1, ...daily.flatMap((day) => [day.entered, day.merged]));
+  const lineMax = Math.max(0, ...referenceLines.map((line) => Math.ceil(line.value)));
+  const max = Math.max(1, lineMax, ...daily.flatMap((day) => [day.entered, day.merged]));
   return (
     <div className={LC_PANEL}>
       <div className="flex flex-wrap items-center justify-between gap-3">
         <div>
           <h3 className="font-semibold text-ink">Entered vs merged</h3>
           <p className="mt-1 text-sm text-muted">
-            Daily queue entries and merges for each recorded day.
+            Daily queue entries and merges over {days} recorded {days === 1 ? "day" : "days"}.
+            {onSelectDay ? " Tap a day's bars to drill into that day's pull requests." : ""}
           </p>
         </div>
         <div className="flex flex-wrap gap-4 text-xs font-medium text-body">
@@ -140,12 +177,23 @@ function EnteredVsMergedChart({ daily, days }: { daily: LiveCenterHistoryDay[]; 
           <span className="inline-flex items-center gap-1.5">
             <span aria-hidden="true" className="h-2.5 w-2.5 rounded-sm bg-success" /> Merged
           </span>
+          {referenceLines.map((line) => (
+            <span key={line.kind} className="inline-flex items-center gap-1.5">
+              <span
+                aria-hidden="true"
+                className={`w-5 border-t-2 border-dashed ${
+                  line.kind === "batch-capacity" ? "border-accent" : "border-muted"
+                }`}
+              />
+              {line.label}
+            </span>
+          ))}
         </div>
       </div>
       {daily.length === 0 ? (
         <div
           role="img"
-          aria-label={`Entered versus merged, last ${days} days: no recorded days yet, entered 0, merged 0`}
+          aria-label={`Entered versus merged: no recorded days yet, entered 0, merged 0`}
           className="mt-4 flex h-36 items-end border-b border-line"
         >
           <p className="pb-3 text-sm text-muted">
@@ -155,27 +203,66 @@ function EnteredVsMergedChart({ daily, days }: { daily: LiveCenterHistoryDay[]; 
         </div>
       ) : (
         <>
-          <div
-            role="img"
-            aria-label={`Entered versus merged, last ${days} days: ${entered} entered, ${merged} merged`}
-            className="mt-4 flex h-36 items-end gap-1 border-b border-line"
-          >
-            {daily.map((day, index) => (
+          <div className="relative mt-4">
+            <div
+              role="img"
+              aria-label={`Entered versus merged over ${days} recorded days: ${entered} entered, ${merged} merged${referenceLines.map((line) => `; ${line.label}`).join("")}`}
+              className="flex h-36 items-end gap-1 border-b border-line"
+            >
+              {daily.map((day, index) => {
+                const bars = (
+                  <>
+                    <span
+                      aria-hidden="true"
+                      className={`w-1/2 max-w-3 rounded-t ${day.entered > 0 ? "bg-accent" : "bg-line"}`}
+                      style={{ height: `${Math.max(1, (day.entered / max) * 100)}%` }}
+                    />
+                    <span
+                      aria-hidden="true"
+                      className={`w-1/2 max-w-3 rounded-t ${day.merged > 0 ? "bg-success" : "bg-line"}`}
+                      style={{ height: `${Math.max(1, (day.merged / max) * 100)}%` }}
+                    />
+                  </>
+                );
+                const className = `flex h-full min-w-0 flex-1 items-end justify-center gap-[2px] rounded-t ${
+                  selectedDay && day.day === selectedDay
+                    ? "bg-accent-soft outline outline-1 outline-accent"
+                    : ""
+                }`;
+                const title = `${day.day || `Day ${index + 1}`}: ${day.entered} entered, ${day.merged} merged`;
+                return onSelectDay && day.day ? (
+                  <button
+                    key={`${day.day}-${index}`}
+                    type="button"
+                    title={title}
+                    aria-label={`Drill into ${day.day}: ${day.entered} entered, ${day.merged} merged`}
+                    aria-pressed={selectedDay === day.day}
+                    onClick={() => onSelectDay(day.day)}
+                    className={`${className} min-h-11 cursor-pointer`}
+                  >
+                    {bars}
+                  </button>
+                ) : (
+                  <div key={`${day.day || "day"}-${index}`} title={title} className={className}>
+                    {bars}
+                  </div>
+                );
+              })}
+            </div>
+            {referenceLines.map((line) => (
               <div
-                key={`${day.day || "day"}-${index}`}
-                title={`${day.day || `Day ${index + 1}`}: ${day.entered} entered, ${day.merged} merged`}
-                className="flex h-full min-w-0 flex-1 items-end justify-center gap-[2px]"
+                key={line.kind}
+                aria-hidden="true"
+                className={`pointer-events-none absolute right-0 left-0 border-t-2 border-dashed ${
+                  line.kind === "batch-capacity" ? "border-accent" : "border-muted"
+                }`}
+                style={{ bottom: `${Math.min(100, (line.value / max) * 100)}%` }}
               >
-                <span
-                  aria-hidden="true"
-                  className={`w-1/2 max-w-3 rounded-t ${day.entered > 0 ? "bg-accent" : "bg-line"}`}
-                  style={{ height: `${Math.max(1, (day.entered / max) * 100)}%` }}
-                />
-                <span
-                  aria-hidden="true"
-                  className={`w-1/2 max-w-3 rounded-t ${day.merged > 0 ? "bg-success" : "bg-line"}`}
-                  style={{ height: `${Math.max(1, (day.merged / max) * 100)}%` }}
-                />
+                <span className="absolute right-0 top-1 max-w-full truncate rounded-full bg-panel px-2 py-0.5 text-[11px] font-medium text-muted">
+                  {line.kind === "batch-capacity"
+                    ? `Capacity ${line.value}`
+                    : `Avg ${line.value}/day`}
+                </span>
               </div>
             ))}
           </div>
@@ -183,11 +270,20 @@ function EnteredVsMergedChart({ daily, days }: { daily: LiveCenterHistoryDay[]; 
             <span>{daily[0]?.day || "First recorded day"}</span>
             <span>{daily[daily.length - 1]?.day || "Latest recorded day"}</span>
           </div>
+          {referenceLines.length > 0 ? (
+            <p className="mt-2 text-xs leading-relaxed text-muted">
+              Dashed lines are reference lines from real values only: one full batch at the
+              configured batch size, and the observed average merges per recorded day. A
+              merges-per-day capacity figure is not reported by the board, so none is drawn
+              as one.
+            </p>
+          ) : null}
         </>
       )}
     </div>
   );
 }
+
 
 export function OverviewStatistics({ board }: { board: LiveCenterBoardView }) {
   const daily = board.history.daily;
@@ -269,6 +365,7 @@ export function OverviewStatistics({ board }: { board: LiveCenterBoardView }) {
 }
 
 function DayByDayTable({ daily }: { daily: LiveCenterHistoryDay[] }) {
+  const chartContext = useContext(StatsChartContext);
   const hasRecordedDay = daily.some(
     (day) =>
       day.entered > 0 ||
@@ -294,6 +391,7 @@ function DayByDayTable({ daily }: { daily: LiveCenterHistoryDay[] }) {
     "Checks failed",
     "Checks pending",
     "Median check runtime",
+    ...(chartContext ? ["PRs"] : []),
   ];
 
   return (
@@ -320,7 +418,7 @@ function DayByDayTable({ daily }: { daily: LiveCenterHistoryDay[] }) {
       ) : null}
       {daily.length > 0 ? (
         <div className="mt-4 max-w-full overflow-x-auto rounded-2xl border border-line">
-          <table className="min-w-[920px] w-full border-collapse text-left text-sm">
+          <table className="min-w-[980px] w-full border-collapse text-left text-sm">
             <caption className="sr-only">
               Merge Governance statistics by day: entered, merged, removed, merge rate, median
               queue time, open and failing pull requests, check totals, and median check runtime.
@@ -351,6 +449,20 @@ function DayByDayTable({ daily }: { daily: LiveCenterHistoryDay[] }) {
                   <td className="px-2 py-2">{num(day.checksFailed)}</td>
                   <td className="px-2 py-2">{num(day.checksPending)}</td>
                   <td className="whitespace-nowrap px-2 py-2">{duration(day.runtimeMedianMs)}</td>
+                  {chartContext ? (
+                    <td className="px-2 py-2">
+                      <button
+                        type="button"
+                        disabled={!day.day}
+                        aria-label={day.day ? `Drill into ${day.day} pull requests` : "Day not recorded"}
+                        aria-pressed={chartContext.selectedDay === day.day}
+                        onClick={() => day.day && chartContext.onSelectDay(day.day)}
+                        className="min-h-11 rounded-xl border border-line bg-panel px-3 text-sm font-medium text-body transition hover:bg-panel-alt disabled:opacity-50"
+                      >
+                        PRs
+                      </button>
+                    </td>
+                  ) : null}
                 </tr>
               ))}
             </tbody>
@@ -802,10 +914,102 @@ function StatsGroups({ summary }: { summary: LiveCenterStatsSummary }) {
   );
 }
 
+
+// Drill-down panel: the exact recorded pull requests behind the
+// selected day (or the whole range). Merged and dequeued entries are
+// listed by number and title; entered pull requests cannot be listed
+// because the payload carries daily entered counts, not an entered
+// list — the panel says so instead of implying completeness.
+function DrillPanel({
+  drill,
+  rangeLabel,
+  onClear,
+}: {
+  drill: LiveCenterStatsDrill | null;
+  rangeLabel: string;
+  onClear: () => void;
+}) {
+  if (!drill) {
+    return (
+      <div className={LC_PANEL}>
+        <h3 className="font-semibold text-ink">Drill-down</h3>
+        <p className="mt-1 text-sm text-muted">
+          Tap a day&apos;s bars in the chart — or a PRs button in the day-by-day table — to
+          list the exact pull requests recorded as merged and dequeued that day.
+        </p>
+      </div>
+    );
+  }
+  const entryRow = (entry: LiveCenterHistoryEntry, kind: "merged" | "removed") => (
+    <li
+      key={`${kind}-${entry.number ?? "x"}-${entry.at}`}
+      className="flex flex-wrap items-baseline gap-x-3 gap-y-1 border-t border-line py-2 text-sm first:border-t-0"
+    >
+      <span
+        className={`rounded-full px-2 py-0.5 text-[11px] font-semibold uppercase tracking-wide ${
+          kind === "merged"
+            ? "bg-success-soft text-success"
+            : "bg-danger-soft text-danger"
+        }`}
+      >
+        {kind === "merged" ? "Merged" : "Dequeued"}
+      </span>
+      <span className="font-mono font-semibold text-ink">
+        {entry.number !== null ? `#${entry.number}` : "No number recorded"}
+      </span>
+      <span className="min-w-0 flex-1 basis-48 break-words text-body">
+        {entry.title || "Untitled in the recorded history"}
+      </span>
+      <span className="text-xs text-muted">
+        {entry.at ? entry.at.slice(0, 10) : "date not recorded"}
+        {kind === "merged" && entry.queueTimeMs !== null
+          ? ` · queue time ${formatDurationMs(entry.queueTimeMs)}`
+          : ""}
+        {kind === "removed" && entry.reason ? ` · ${entry.reason}` : ""}
+      </span>
+    </li>
+  );
+  const total = drill.merged.length + drill.removed.length;
+  return (
+    <div className={LC_PANEL} aria-live="polite">
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <h3 className="font-semibold text-ink">
+          Drill-down — {drill.day || rangeLabel}
+        </h3>
+        <button
+          type="button"
+          onClick={onClear}
+          className="min-h-11 rounded-xl border border-line bg-panel px-3 text-sm font-medium text-body transition hover:bg-panel-alt"
+        >
+          Clear drill-down
+        </button>
+      </div>
+      {total === 0 ? (
+        <p className="mt-2 text-sm text-muted">
+          No merged or dequeued pull requests are recorded for{" "}
+          {drill.day || "this range"} in the board history. Daily counts above can still be
+          non-zero when individual entries were not retained — nothing is reconstructed.
+        </p>
+      ) : (
+        <ul className="mt-2">
+          {drill.merged.map((entry) => entryRow(entry, "merged"))}
+          {drill.removed.map((entry) => entryRow(entry, "removed"))}
+        </ul>
+      )}
+      <p className="mt-2 text-xs leading-relaxed text-muted">
+        Entered pull requests are counted per day above but not listed here — the board
+        history carries entered counts, not an entered list.
+      </p>
+    </div>
+  );
+}
+
 export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
   const [range, setRange] = useState<LiveCenterStatsRangeId>(
     LIVE_CENTER_STATS_DEFAULT_RANGE,
   );
+  const [drillDay, setDrillDay] = useState<string | null>(null);
+  const [drillRange, setDrillRange] = useState(false);
   const batchSize = board.rules?.batchSize ?? board.batch.batchSize ?? null;
   const summary = summarizeStats(board.history, range, batchSize);
   const daily = summary.days;
@@ -820,7 +1024,11 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
       </div>
       <RangeControl
         range={range}
-        onRange={setRange}
+        onRange={(next) => {
+          setRange(next);
+          setDrillDay(null);
+          setDrillRange(false);
+        }}
         recordedDays={summary.recordedDays}
         repoLabel={board.repoLabel}
       />
@@ -830,15 +1038,57 @@ export function LiveCenterStats({ board }: { board: LiveCenterBoardView }) {
         a field yet, the panel says so instead of estimating.
       </p>
       <KpiRow summary={summary} />
-      <EnteredVsMergedChart daily={daily} days={period.days || 14} />
-      <PrFlow summary={summary} />
-      <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
-        <CheckResults summary={summary} />
-        <WhereQueueTimeGoes summary={summary} />
-        <WastedRuns summary={summary} />
-      </div>
-      <StatsGroups summary={summary} />
-      <DayByDayTable daily={daily} />
+      <StatsChartContext.Provider
+        value={{
+          referenceLines: statsReferenceLines(summary),
+          selectedDay: drillDay ?? "",
+          onSelectDay: (day) => {
+            setDrillDay(day);
+            setDrillRange(false);
+          },
+        }}
+      >
+        <div className="space-y-4">
+          <EnteredVsMergedChart daily={daily} days={period.days || 14} />
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            aria-pressed={drillRange}
+            onClick={() => {
+              setDrillRange(true);
+              setDrillDay(null);
+            }}
+            className="min-h-11 rounded-xl border border-line bg-panel px-3 text-sm font-medium text-body transition hover:bg-panel-alt"
+          >
+            Show all PRs in range
+          </button>
+        </div>
+        <div>
+          <DrillPanel
+            drill={
+              drillDay
+                ? drillForDay(board.history, drillDay)
+                : drillRange
+                  ? drillForDays(board.history, daily)
+                  : null
+            }
+            rangeLabel={statsRangeLabel(range)}
+            onClear={() => {
+              setDrillDay(null);
+              setDrillRange(false);
+            }}
+          />
+        </div>
+        <PrFlow summary={summary} />
+        <div className="grid grid-cols-1 gap-3 lg:grid-cols-3">
+          <CheckResults summary={summary} />
+          <WhereQueueTimeGoes summary={summary} />
+          <WastedRuns summary={summary} />
+        </div>
+        <StatsGroups summary={summary} />
+        <DayByDayTable daily={daily} />
+        </div>
+      </StatsChartContext.Provider>
     </section>
   );
 }
