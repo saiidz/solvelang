@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "A Depot Alternative, Priced Plainly",
+  title: "Depot Alternative — Per-Second Runners, No Plan Fee",
   description: "Depot charges GitHub’s own $0.006/min headline rate plus a plan fee before the first minute. SolveLang Standard is $0.004/min metered per second, no plan fee, prepaid packs.",
   alternates: { canonical: "https://www.solve-lang.com/depot-alternative/" },
 };
@@ -29,6 +29,16 @@ export default function Page() {
         <p className="mt-4 max-w-3xl leading-7 text-muted">Worked example, arithmetic shown: 10,000 minutes of 2 vCPU Linux jobs. Depot Developer: $20 plan + (10,000 − 2,000 included) × $0.006 = $20 + $48 = $68. SolveLang: 10,000 × $0.004 = $40, bought as two 5,000-minute packs or part of a larger pack — and short jobs meter by the second rather than rounding up. Depot may still be the right choice for your team; this page exists so the plan fee and the headline rate are on the table when you decide.</p>
 
         <p className="mt-10 leading-7 text-muted">Price your own repository’s real runs under both meters: <a href="/ci-bill-check/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=depot-alternative" className="font-semibold text-accent">the free CI Bill Check</a>. Standard minutes are $0.004/min metered per second (10-second minimum): packs of 5,000 minutes for $20, 25,000 for $100 and 100,000 for $400. Connect GitHub and get 300 free Standard minutes, no card, valid 30 days.</p>
+        <nav aria-label="Related pages" className="mt-12 border-t border-line pt-6">
+          <h2 className="text-lg font-semibold">Keep comparing</h2>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 leading-7">
+            <li><a href="/pricing/" className="font-semibold text-accent">Runner minutes pricing</a></li>
+            <li><a href="/runner-pricing-compared/" className="font-semibold text-accent">Runner pricing compared</a></li>
+            <li><a href="/github-actions-alternatives/" className="font-semibold text-accent">GitHub Actions alternatives</a></li>
+            <li><a href="/learn/" className="font-semibold text-accent">Learn guides</a></li>
+            <li><a href="/namespace-pricing/" className="font-semibold text-accent">Namespace pricing, explained</a></li>
+          </ul>
+        </nav>
       </section>
     </main>
   );

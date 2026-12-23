@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "GitHub Actions Alternatives for Cost",
+  title: "GitHub Actions Alternatives — Cheaper Runners First, Priced",
   description: "Cheaper CI than GitHub Actions, in the order to try it: swap the runners first with dated published rates, migrate the platform second with its rewrite cost stated honestly.",
   alternates: { canonical: "https://www.solve-lang.com/github-actions-alternatives/" },
 };
@@ -33,6 +33,17 @@ export default function Page() {
         <p className="mt-4 max-w-3xl leading-7 text-muted">A rate table tells you the list price, not your bill: per-job rounding and job shapes decide what you actually pay. Measure first, then choose the swap — one runs-on change, no migration.</p>
 
         <p className="mt-10 leading-7 text-muted">Price your own repository’s real runs under both meters: <a href="/ci-bill-check/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=alternatives" className="font-semibold text-accent">the free CI Bill Check</a>. Standard minutes are $0.004/min metered per second (10-second minimum): packs of 5,000 minutes for $20, 25,000 for $100 and 100,000 for $400. Connect GitHub and get 300 free Standard minutes, no card, valid 30 days.</p>
+        <nav aria-label="Related pages" className="mt-12 border-t border-line pt-6">
+          <h2 className="text-lg font-semibold">Keep comparing</h2>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 leading-7">
+            <li><a href="/pricing/" className="font-semibold text-accent">Runner minutes pricing</a></li>
+            <li><a href="/runner-pricing-compared/" className="font-semibold text-accent">Runner pricing compared</a></li>
+            <li><a href="/depot-alternative/" className="font-semibold text-accent">Depot alternative</a></li>
+            <li><a href="/namespace-pricing/" className="font-semibold text-accent">Namespace pricing, explained</a></li>
+            <li><a href="/runson-alternative/" className="font-semibold text-accent">RunsOn alternative</a></li>
+            <li><a href="/learn/" className="font-semibold text-accent">Learn guides</a></li>
+          </ul>
+        </nav>
       </section>
     </main>
   );
