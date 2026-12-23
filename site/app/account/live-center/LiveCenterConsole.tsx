@@ -24,6 +24,7 @@ import {
   queueBadgeFor,
   formatFreezeInstant,
   formatRelativeTime,
+  scopeLaneState,
   sevenDaySummary,
   type LiveCenterBoardView,
 } from "@/app/account/core/live-center";
@@ -690,6 +691,7 @@ export function PrioritiesScopes({
     const scope = pr.baseRef || board.defaultBranch || "default branch";
     scopes.set(scope, (scopes.get(scope) ?? 0) + 1);
   }
+  const scopeState = scopeLaneState(board.pullRequests, lanes);
 
   function writeLanes(next: LiveCenterPriorityLane[]) {
     const rules = priorityLanesRules(next);
@@ -753,6 +755,15 @@ export function PrioritiesScopes({
                       ? ` · Scope paths: ${lane.scopePaths.join(", ")}`
                       : ""}
                   </p>
+                  <p className="mt-0.5 break-words text-xs text-muted">
+                    {(() => {
+                      const bucket = scopeState.byLane.find((b) => b.lane.name === lane.name);
+                      if (!bucket || bucket.prNumbers.length === 0) {
+                        return "No queued pull requests assigned on this board read.";
+                      }
+                      return `Assigned now: ${bucket.prNumbers.map((n) => `#${n ?? "?"}`).join(", ")}${bucket.viaScope > 0 ? ` (${bucket.viaScope} by scope path)` : ""}`;
+                    })()}
+                  </p>
                 </div>
                 <div className="flex flex-wrap gap-2">
                   <button type="button" disabled={busy || index === 0} onClick={() => moveLane(index, -1)} className={`${LC_BTN} min-h-11`} aria-label={`Move ${lane.name} up`}>
@@ -785,41 +796,92 @@ export function PrioritiesScopes({
           </label>
           <label className="text-sm text-body">
             Scope paths (comma separated)
-            <input type="text" value={scopePaths} onChange={(e) => setScopePaths(e.target.value)} placeholder="apps/api/**" className={inputClass} />
+            <input type="text" value={scopePaths} onChange={(e) => setScopePaths(e.target.value)} placeholder="apps/api/" className={inputClass} />
           </label>
         </div>
         <button type="button" disabled={busy} onClick={addLane} className={`${LC_PRIMARY} mt-3`} style={LC_PRIMARY_STYLE}>
           Add lane
         </button>
         <p className="mt-2 text-xs text-muted">
-          Label membership is enforced by the planner today. Scope paths are stored and reported;
-          path-based assignment is a named backend follow-up (the queue payload carries no
-          changed-file list yet).
+          Label membership and scope paths are enforced by the planner. Scope paths are
+          directory prefixes (no glob patterns): a pull request joins a scope lane only when
+          every changed file sits under the lane&apos;s paths. Unknown or truncated file lists
+          never scope-match — enforcement fails closed, it does not guess.
         </p>
       </div>
       <div className="grid grid-cols-1 gap-3 md:grid-cols-2">
         <div className={LC_CARD}>
-          <h3 className="font-semibold text-ink">Per-scope parallel queues</h3>
-          {scopes.size === 0 ? (
-            <p className="mt-2 text-sm text-muted">No queued pull requests, so no scopes are active right now.</p>
+          <h3 className="font-semibold text-ink">Scope-lane enforcement</h3>
+          {!scopeState.hasScopeLanes ? (
+            <p className="mt-2 text-sm text-muted">
+              No scope lanes are configured, so nothing is scope-enforced — lanes above match by
+              label only, and the queue plans as one queue.
+            </p>
+          ) : scopeState.filesReported === 0 ? (
+            <p className="mt-2 text-sm text-muted">
+              Scope lanes are configured, but this board payload carried no changed-file lists,
+              so scope assignment is not reported here and no pull request is shown as
+              scope-matched. Unknown lists never scope-match (fail-closed) — assignment appears
+              when the governor reports changed files.
+            </p>
           ) : (
-            <ul className="mt-2 space-y-1 text-sm text-body">
-              {[...scopes.entries()].map(([scope, count]) => (
-                <li key={scope}>
-                  <span className="font-mono font-semibold text-ink">{scope}</span> — {count} queued
-                </li>
-              ))}
-            </ul>
+            <div className="mt-2 space-y-2 text-sm text-body">
+              <p className="text-muted">
+                Changed files reported for {scopeState.filesReported} of{" "}
+                {board.pullRequests.length} queued pull requests
+                {scopeState.filesUnknown > 0
+                  ? ` · ${scopeState.filesUnknown} unknown (never scope-matched)`
+                  : ""}
+                {scopeState.filesTruncated > 0
+                  ? ` · ${scopeState.filesTruncated} truncated (never scope-matched)`
+                  : ""}
+                .
+              </p>
+              <ul className="space-y-1">
+                {scopeState.byLane
+                  .filter((bucket) => bucket.lane.scopePaths.length > 0)
+                  .map((bucket) => (
+                    <li key={bucket.lane.name} className="break-words">
+                      <span className="font-semibold text-ink">{bucket.lane.name}</span>{" "}
+                      <span className="font-mono text-muted">
+                        {bucket.lane.scopePaths.join(", ")}
+                      </span>{" "}
+                      —{" "}
+                      {bucket.prNumbers.length > 0
+                        ? bucket.prNumbers.map((n) => `#${n ?? "?"}`).join(", ")
+                        : "no queued pull requests assigned"}
+                    </li>
+                  ))}
+              </ul>
+              <p className="text-muted">
+                Unscoped:{" "}
+                {scopeState.unscoped.length > 0
+                  ? scopeState.unscoped.map((n) => `#${n ?? "?"}`).join(", ")
+                  : "none"}
+                . A batch that starts inside a scope lane stops before a pull request from
+                another lane, so each scope tests as its own queue
+                {board.batch.stoppedReason === "scope_barrier"
+                  ? " — the planned batch on this read stopped at that scope barrier."
+                  : "."}
+              </p>
+            </div>
           )}
-          <NotWired>Scope splitting is not wired yet; the scopes above are the real base branches in the queue today, merged in one queue.</NotWired>
+          {scopes.size > 0 ? (
+            <p className="mt-3 text-xs text-muted">
+              Base branches in the queue:{" "}
+              {[...scopes.entries()].map(([scope, count]) => `${scope} (${count})`).join(", ")}
+            </p>
+          ) : null}
         </div>
         <div className={LC_CARD}>
           <h3 className="font-semibold text-ink">Barrier scope</h3>
           <p className="mt-2 text-sm text-muted">
-            A barrier makes every scope wait until all of them are green, for changes that must land
-            together.
+            The planner&apos;s scope barrier already applies: a batch that starts inside a scope
+            lane stops before another lane, so scopes test as their own queues. A stronger
+            barrier — every scope waiting until all are green, for changes that must land
+            together — is separate.
           </p>
-          <NotWired>No barrier is reported by the board and the endpoint does not accept one yet.</NotWired>
+          <NotWired>No all-scopes barrier switch is reported by the board and the endpoint does not accept one yet.</NotWired>
           <h3 className="mt-4 font-semibold text-ink">Batch bisection</h3>
           <p className="mt-2 text-sm text-muted">
             When a batch of {board.rules?.batchSize ?? board.batch.batchSize ?? "—"} fails its

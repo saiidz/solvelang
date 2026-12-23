@@ -42,6 +42,8 @@ function pr(overrides: Partial<LiveCenterPullRequest>): LiveCenterPullRequest {
     proofComment: null,
     conflict: null,
     ejectReason: "",
+    changedFiles: null,
+    changedFilesTruncated: false,
     ...overrides,
   };
 }
