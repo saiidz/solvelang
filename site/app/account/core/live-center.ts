@@ -1525,6 +1525,10 @@ export type LiveCenterMinutesBalance = {
   minutesLeft: number | null;
   packMinutes: number | null;
   rateText: string;
+  // Numeric rate when the service sends one; null otherwise (the
+  // projection may still read a "$x per minute" rateText, and says
+  // so — it never invents a price).
+  rateDollarsPerMinute: number | null;
   lowBalance: boolean;
   note: string;
 };
@@ -1539,10 +1543,17 @@ export type LiveCenterMinutesSection = {
   cache: { gbStored: number | null; monthCostText: string; note: string } | null;
   lanes: {
     windowLabel: string;
+    // Length of the usage window in days when the service sends
+    // it; null otherwise (a "Last N days/hours" label is parsed
+    // as the fallback basis, anything else projects nothing).
+    windowDays: number | null;
     spotMinutes: number | null;
     onDemandMinutes: number | null;
     creditsDrawn: number | null;
   } | null;
+  // Real per-day usage when the service sends it; empty otherwise
+  // and the daily bars simply do not render.
+  dailyUsage: { day: string; minutes: number | null }[];
   byRepository: { repo: string; minutes: number | null; jobs: number | null }[];
   recentJobs: {
     name: string;
@@ -1587,6 +1598,7 @@ function normalizeMinutesSection(root: Record<string, unknown>): LiveCenterMinut
         minutesLeft: nullable(balance.minutesLeft),
         packMinutes: nullable(balance.packMinutes),
         rateText: asText(balance.rateText),
+        rateDollarsPerMinute: nullable(balance.rateDollarsPerMinute),
         lowBalance: balance.lowBalance === true,
         note: asText(balance.note),
       };
@@ -1603,11 +1615,16 @@ function normalizeMinutesSection(root: Record<string, unknown>): LiveCenterMinut
       Object.keys(lanesRaw).length > 0
         ? {
             windowLabel: asText(lanesRaw.windowLabel),
+            windowDays: nullable(lanesRaw.windowDays),
             spotMinutes: nullable(lanesRaw.spotMinutes),
             onDemandMinutes: nullable(lanesRaw.onDemandMinutes),
             creditsDrawn: nullable(lanesRaw.creditsDrawn),
           }
         : null,
+    dailyUsage: asArray(root.dailyUsage).map((item) => {
+      const row = asRecord(item);
+      return { day: asText(row.day), minutes: nullable(row.minutes) };
+    }),
     byRepository: asArray(root.byRepository).map((item) => {
       const row = asRecord(item);
       return {
@@ -1641,6 +1658,7 @@ function emptyMinutesSection(): LiveCenterMinutesSection {
     balances: [],
     cache: null,
     lanes: null,
+    dailyUsage: [],
     byRepository: [],
     recentJobs: [],
     recommendation: null,
@@ -1668,6 +1686,114 @@ export function normalizeLiveCenterMinutes(raw: unknown): LiveCenterMinutesView 
   };
 }
 
+
+// --- Minutes allotment + projection (stack D2) --------------------
+// Pure derivations over the real minutes payload. A field the
+// service does not report stays null here and the tab says what is
+// missing instead of projecting from air.
+
+export type LiveCenterMinutesAllotment = {
+  usedMinutes: number;
+  packMinutes: number;
+  minutesLeft: number;
+  usedPercent: number;
+};
+
+export function minutesAllotment(
+  balance: LiveCenterMinutesBalance,
+): LiveCenterMinutesAllotment | null {
+  if (
+    balance.packMinutes === null ||
+    balance.minutesLeft === null ||
+    balance.packMinutes <= 0
+  ) {
+    return null;
+  }
+  const minutesLeft = Math.max(0, Math.min(balance.minutesLeft, balance.packMinutes));
+  const usedMinutes = balance.packMinutes - minutesLeft;
+  return {
+    usedMinutes,
+    packMinutes: balance.packMinutes,
+    minutesLeft,
+    usedPercent: Math.round((usedMinutes / balance.packMinutes) * 1000) / 10,
+  };
+}
+
+// The window length the projection divides by: the numeric field
+// when sent, else an explicit "Last N days / N hours" label.
+export function minutesWindowDays(section: LiveCenterMinutesSection): number | null {
+  const lanes = section.lanes;
+  if (!lanes) return null;
+  if (lanes.windowDays !== null && lanes.windowDays > 0) return lanes.windowDays;
+  const days = /last\s+(\d+(?:\.\d+)?)\s+days?/i.exec(lanes.windowLabel);
+  if (days) return Number(days[1]);
+  const hours = /last\s+(\d+(?:\.\d+)?)\s+hours?/i.exec(lanes.windowLabel);
+  if (hours) return Number(hours[1]) / 24;
+  return null;
+}
+
+function balanceRateDollars(balance: LiveCenterMinutesBalance): number | null {
+  if (balance.rateDollarsPerMinute !== null && balance.rateDollarsPerMinute >= 0) {
+    return balance.rateDollarsPerMinute;
+  }
+  const match = /\$\s*(\d+(?:\.\d+)?)\s*(?:per\s+minute|\/\s*min)/i.exec(balance.rateText);
+  return match ? Number(match[1]) : null;
+}
+
+export type LiveCenterMinutesProjection = {
+  windowLabel: string;
+  windowDays: number;
+  windowMinutes: number;
+  dailyMinutes: number;
+  projected30DayMinutes: number;
+  // Null when no single priced balance can price the usage (rate
+  // not reported, or several balances with different rates and no
+  // per-balance usage split) — the minutes projection still shows.
+  projected30DayCostDollars: number | null;
+  rateDollarsPerMinute: number | null;
+  // Days the current total balance covers at this pace; null when
+  // a balance figure is missing or usage is zero.
+  balanceDaysLeft: number | null;
+};
+
+export function minutesProjection(
+  section: LiveCenterMinutesSection,
+): LiveCenterMinutesProjection | null {
+  const lanes = section.lanes;
+  const windowDays = minutesWindowDays(section);
+  if (!lanes || windowDays === null || windowDays <= 0) return null;
+  if (lanes.spotMinutes === null && lanes.onDemandMinutes === null) return null;
+  const windowMinutes = (lanes.spotMinutes ?? 0) + (lanes.onDemandMinutes ?? 0);
+  const dailyMinutes = windowMinutes / windowDays;
+  const projected30DayMinutes = dailyMinutes * 30;
+  const priced = section.balances
+    .map((balance) => balanceRateDollars(balance))
+    .filter((rate): rate is number => rate !== null);
+  const rate =
+    priced.length > 0 && priced.every((value) => value === priced[0])
+      ? priced[0]
+      : null;
+  const balancesKnown =
+    section.balances.length > 0 &&
+    section.balances.every((balance) => balance.minutesLeft !== null);
+  const totalLeft = balancesKnown
+    ? section.balances.reduce((sum, balance) => sum + (balance.minutesLeft ?? 0), 0)
+    : null;
+  return {
+    windowLabel: lanes.windowLabel,
+    windowDays,
+    windowMinutes,
+    dailyMinutes,
+    projected30DayMinutes,
+    projected30DayCostDollars:
+      rate === null
+        ? null
+        : Math.round(projected30DayMinutes * rate * 100) / 100,
+    rateDollarsPerMinute: rate,
+    balanceDaysLeft:
+      totalLeft !== null && dailyMinutes > 0 ? totalLeft / dailyMinutes : null,
+  };
+}
 
 // --- Approved sidebar console (owner order Dec 22, 2026) ----------
 // Pure derivations for the Queue dashboard / Statistics graphics.

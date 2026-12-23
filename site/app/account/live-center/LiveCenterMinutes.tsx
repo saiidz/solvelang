@@ -10,11 +10,25 @@
 // one labelled section per account (paused accounts marked) so no
 // balance can ever be mistaken for another account's.
 
-import type { LiveCenterMinutesSection, LiveCenterMinutesView } from "@/app/account/core/live-center";
+import {
+  minutesAllotment,
+  minutesProjection,
+  type LiveCenterMinutesSection,
+  type LiveCenterMinutesView,
+} from "@/app/account/core/live-center";
 import { LC_BTN, LC_PANEL, LcEmpty } from "@/app/account/live-center/LiveCenterPrRows";
 
 function minutesText(value: number | null): string {
-  return value === null ? "—" : `${value.toLocaleString("en-US")} min`;
+  return value === null ? "—" : `${Math.round(value).toLocaleString("en-US")} min`;
+}
+
+function dollarsText(value: number): string {
+  return value.toLocaleString("en-US", {
+    style: "currency",
+    currency: "USD",
+    minimumFractionDigits: 2,
+    maximumFractionDigits: 2,
+  });
 }
 
 function MinutesSectionBlocks({
@@ -24,6 +38,10 @@ function MinutesSectionBlocks({
   section: LiveCenterMinutesSection;
   buyPath: string;
 }) {
+  const repoMinutesTotal = section.byRepository.reduce(
+    (sum, row) => sum + (row.minutes ?? 0),
+    0,
+  );
   const lanesTotal =
     section.lanes !== null
       ? (section.lanes.spotMinutes ?? 0) + (section.lanes.onDemandMinutes ?? 0)
@@ -52,6 +70,29 @@ function MinutesSectionBlocks({
                 of {balance.packMinutes.toLocaleString("en-US")} minutes in the current pack
               </p>
             ) : null}
+            {(() => {
+              const allotment = minutesAllotment(balance);
+              if (!allotment) return null;
+              return (
+                <div className="mt-3">
+                  <div
+                    role="img"
+                    aria-label={`${allotment.usedPercent}% of this pack used: ${minutesText(allotment.usedMinutes)} used, ${minutesText(allotment.minutesLeft)} left of ${minutesText(allotment.packMinutes)}`}
+                    className="flex h-2.5 w-full overflow-hidden rounded-full bg-panel-alt"
+                  >
+                    <span
+                      className={balance.lowBalance ? "bg-warning" : "bg-accent"}
+                      style={{ width: `${allotment.usedPercent}%` }}
+                    />
+                  </div>
+                  <p className="mt-1.5 flex flex-wrap gap-x-3 text-xs text-muted">
+                    <span>{allotment.usedPercent}% used</span>
+                    <span>{minutesText(allotment.usedMinutes)} used</span>
+                    <span>{minutesText(allotment.minutesLeft)} left</span>
+                  </p>
+                </div>
+              );
+            })()}
             {balance.rateText ? <p className="mt-1 text-sm text-muted">{balance.rateText}</p> : null}
             {balance.lowBalance ? (
               <p className="mt-2 rounded-lg border border-warning bg-warning-soft px-2.5 py-1.5 text-sm text-warning">
@@ -62,6 +103,102 @@ function MinutesSectionBlocks({
           </div>
         ))}
       </div>
+
+      {(() => {
+        const projection = minutesProjection(section);
+        if (!projection) {
+          return section.lanes ? (
+            <div className={LC_PANEL}>
+              <h3 className="font-semibold text-ink">Projected cost</h3>
+              <p className="mt-1 text-sm text-muted">
+                Not projected yet — the usage window length is not reported, so a daily pace
+                cannot be derived honestly. The real usage below still shows exactly what was
+                spent.
+              </p>
+            </div>
+          ) : null;
+        }
+        return (
+          <div className={LC_PANEL}>
+            <h3 className="font-semibold text-ink">Projected cost — from your real usage</h3>
+            <p className="mt-1 text-sm text-muted">
+              Basis: {minutesText(projection.windowMinutes)} used over{" "}
+              {projection.windowLabel || `${projection.windowDays} days`} — about{" "}
+              {minutesText(projection.dailyMinutes)} a day at this pace. A projection, not a
+              bill: it moves with your actual usage.
+            </p>
+            <div className="mt-3 grid grid-cols-1 gap-3 sm:grid-cols-3">
+              <div className="rounded-2xl border border-line bg-panel-inset p-3">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted">
+                  Next 30 days at this pace
+                </p>
+                <p className="mt-1 text-2xl font-semibold text-ink">
+                  {minutesText(projection.projected30DayMinutes)}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-line bg-panel-inset p-3">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted">
+                  Projected cost, 30 days
+                </p>
+                <p className="mt-1 text-2xl font-semibold text-ink">
+                  {projection.projected30DayCostDollars !== null
+                    ? dollarsText(projection.projected30DayCostDollars)
+                    : "—"}
+                </p>
+                <p className="mt-0.5 text-xs text-muted">
+                  {projection.rateDollarsPerMinute !== null
+                    ? `At $${projection.rateDollarsPerMinute} per minute, the rate on your balance.`
+                    : "No per-minute rate is reported on your balance, so cost is not projected — minutes only."}
+                </p>
+              </div>
+              <div className="rounded-2xl border border-line bg-panel-inset p-3">
+                <p className="text-xs font-medium uppercase tracking-wide text-muted">
+                  Balance covers
+                </p>
+                <p className="mt-1 text-2xl font-semibold text-ink">
+                  {projection.balanceDaysLeft !== null
+                    ? `${Math.floor(projection.balanceDaysLeft).toLocaleString("en-US")} days`
+                    : "—"}
+                </p>
+                <p className="mt-0.5 text-xs text-muted">
+                  {projection.balanceDaysLeft !== null
+                    ? "At the current daily pace, before a top-up is needed."
+                    : "A balance figure is not reported, so coverage is not projected."}
+                </p>
+              </div>
+            </div>
+          </div>
+        );
+      })()}
+
+      {section.dailyUsage.length > 0 ? (
+        <div className={LC_PANEL}>
+          <h3 className="font-semibold text-ink">Minutes per day</h3>
+          <ul className="mt-2 space-y-1.5">
+            {section.dailyUsage.map((row) => {
+              const max = Math.max(
+                1,
+                ...section.dailyUsage.map((entry) => entry.minutes ?? 0),
+              );
+              return (
+                <li key={row.day} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 text-sm">
+                  <span className="w-28 shrink-0 text-muted">{row.day}</span>
+                  <span
+                    aria-hidden="true"
+                    className="h-2.5 min-w-0 flex-1 basis-32 overflow-hidden rounded-full bg-panel-alt"
+                  >
+                    <span
+                      className="block h-full bg-accent"
+                      style={{ width: `${(((row.minutes ?? 0) / max) * 100).toFixed(1)}%` }}
+                    />
+                  </span>
+                  <span className="text-body">{minutesText(row.minutes)}</span>
+                </li>
+              );
+            })}
+          </ul>
+        </div>
+      ) : null}
 
       {section.lanes ? (
         <div className={LC_PANEL}>
@@ -103,12 +240,32 @@ function MinutesSectionBlocks({
           <h3 className="font-semibold text-ink">Usage by repository</h3>
           <ul className="mt-2 divide-y divide-line">
             {section.byRepository.map((row) => (
-              <li key={row.repo} className="flex flex-wrap items-center gap-x-3 gap-y-0.5 py-2.5 text-sm">
-                <span className="min-w-0 flex-1 basis-48 break-words font-medium text-body">{row.repo}</span>
-                <span className="text-body">{minutesText(row.minutes)}</span>
-                <span className="text-muted">
-                  {row.jobs === null ? "" : `${row.jobs} job${row.jobs === 1 ? "" : "s"}`}
-                </span>
+              <li key={row.repo} className="py-2.5 text-sm">
+                <div className="flex flex-wrap items-center gap-x-3 gap-y-0.5">
+                  <span className="min-w-0 flex-1 basis-48 break-words font-medium text-body">{row.repo}</span>
+                  <span className="text-body">{minutesText(row.minutes)}</span>
+                  <span className="text-muted">
+                    {row.jobs === null ? "" : `${row.jobs} job${row.jobs === 1 ? "" : "s"}`}
+                  </span>
+                  {repoMinutesTotal > 0 && row.minutes !== null ? (
+                    <span className="text-muted">
+                      {Math.round((row.minutes / repoMinutesTotal) * 1000) / 10}% of usage
+                    </span>
+                  ) : null}
+                </div>
+                {repoMinutesTotal > 0 && row.minutes !== null ? (
+                  <div
+                    aria-hidden="true"
+                    className="mt-1.5 h-2 w-full overflow-hidden rounded-full bg-panel-alt"
+                  >
+                    <span
+                      className="block h-full bg-accent"
+                      style={{
+                        width: `${((row.minutes / repoMinutesTotal) * 100).toFixed(1)}%`,
+                      }}
+                    />
+                  </div>
+                ) : null}
               </li>
             ))}
           </ul>
