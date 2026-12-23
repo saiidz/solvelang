@@ -126,6 +126,11 @@ export type LiveCenterPullRequest = {
   proofComment: LiveCenterProofComment | null;
   conflict: LiveCenterConflictStrategy | null;
   ejectReason: string;
+  // Changed-file list as reported (governor Stack E3): null means
+  // unknown — never scope-matched. Truncated lists never match
+  // either; scope enforcement fails closed.
+  changedFiles: string[] | null;
+  changedFilesTruncated: boolean;
   stage: LiveCenterStage;
   needsOwner: boolean;
 };
@@ -350,9 +355,11 @@ export type LiveCenterProtections = {
   sources: Record<string, string>;
 };
 
-// Ordered priority lane: earlier lane plans first. Label membership
-// is planner-enforced; scopePaths are stored/reported (path-based
-// assignment is a named backend follow-up).
+// Ordered priority lane: earlier lane plans first. Label
+// membership and scopePaths are planner-enforced (governor Stack
+// E3): a pull request scope-matches only when its full
+// changed-file list is known, untruncated, non-empty, and every
+// file sits under the lane's scope paths (prefix only, no glob).
 export type LiveCenterPriorityLane = {
   name: string;
   labels: string[];
@@ -1290,6 +1297,107 @@ function normalizeBisection(
   };
 }
 
+// Scope matching mirrors the governor planner exactly: a file
+// sits under a scope path when the scope is a directory prefix
+// ("site/" or "site") containing it, or names the file exactly.
+export function fileUnderScope(file: string, scopePath: string): boolean {
+  if (typeof file !== "string" || typeof scopePath !== "string") return false;
+  const scope = scopePath.trim().replace(/^\.\//, "");
+  if (scope.length === 0) return false;
+  if (scope.endsWith("/")) return file.startsWith(scope);
+  return file === scope || file.startsWith(`${scope}/`);
+}
+
+export function prMatchesScope(
+  pr: Pick<LiveCenterPullRequest, "changedFiles" | "changedFilesTruncated">,
+  scopePaths: string[],
+): boolean {
+  const scopes = (Array.isArray(scopePaths) ? scopePaths : []).filter(
+    (scope) => typeof scope === "string" && scope.trim().length > 0,
+  );
+  if (scopes.length === 0) return false;
+  if (!Array.isArray(pr.changedFiles) || pr.changedFiles.length === 0) return false;
+  if (pr.changedFilesTruncated) return false;
+  return pr.changedFiles.every((file) => scopes.some((scope) => fileUnderScope(file, scope)));
+}
+
+export type LiveCenterLaneAssignment = {
+  lane: LiveCenterPriorityLane;
+  index: number;
+  via: "label" | "scope";
+};
+
+// The lane a pull request belongs to: first usable lane whose
+// labels it carries or whose scope paths contain all its changed
+// files — the planner's own rule, so the display cannot disagree
+// with planning.
+export function laneForPr(
+  pr: Pick<LiveCenterPullRequest, "labels" | "changedFiles" | "changedFilesTruncated">,
+  priorityLanes: LiveCenterPriorityLane[],
+): LiveCenterLaneAssignment | null {
+  const lanes = (Array.isArray(priorityLanes) ? priorityLanes : []).filter(
+    (lane) => lane && (lane.labels.length > 0 || lane.scopePaths.length > 0),
+  );
+  for (let index = 0; index < lanes.length; index += 1) {
+    const lane = lanes[index];
+    if (lane.labels.some((label) => pr.labels.includes(label))) {
+      return { lane, index, via: "label" };
+    }
+    if (prMatchesScope(pr, lane.scopePaths)) return { lane, index, via: "scope" };
+  }
+  return null;
+}
+
+export type LiveCenterScopeState = {
+  hasScopeLanes: boolean;
+  filesReported: number;
+  filesUnknown: number;
+  filesTruncated: number;
+  byLane: { lane: LiveCenterPriorityLane; prNumbers: (number | null)[]; viaScope: number }[];
+  unscoped: (number | null)[];
+};
+
+export function scopeLaneState(
+  pullRequests: LiveCenterPullRequest[],
+  priorityLanes: LiveCenterPriorityLane[],
+): LiveCenterScopeState {
+  const lanes = Array.isArray(priorityLanes) ? priorityLanes : [];
+  const byLane = lanes.map((lane) => ({
+    lane,
+    prNumbers: [] as (number | null)[],
+    viaScope: 0,
+  }));
+  const unscoped: (number | null)[] = [];
+  let filesReported = 0;
+  let filesUnknown = 0;
+  let filesTruncated = 0;
+  for (const pr of pullRequests) {
+    if (Array.isArray(pr.changedFiles)) filesReported += 1;
+    else filesUnknown += 1;
+    if (pr.changedFilesTruncated) filesTruncated += 1;
+    const match = laneForPr(pr, lanes);
+    if (!match) {
+      unscoped.push(pr.number);
+      continue;
+    }
+    const bucket = byLane.find((entry) => entry.lane.name === match.lane.name);
+    if (bucket) {
+      bucket.prNumbers.push(pr.number);
+      if (match.via === "scope") bucket.viaScope += 1;
+    } else {
+      unscoped.push(pr.number);
+    }
+  }
+  return {
+    hasScopeLanes: lanes.some((lane) => lane.scopePaths.length > 0),
+    filesReported,
+    filesUnknown,
+    filesTruncated,
+    byLane,
+    unscoped,
+  };
+}
+
 function normalizeRules(raw: unknown): LiveCenterRules | null {
   if (typeof raw !== "object" || raw === null) return null;
   const root = asRecord(raw);
@@ -1455,6 +1563,10 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
       proofComment: normalizeProofComment(entry.proofComment),
       conflict: normalizeConflictStrategy(entry.conflict),
       ejectReason: firstText(entry, ["mqEjectReason", "ejectReason"]),
+      changedFiles: Array.isArray(entry.changedFiles)
+        ? entry.changedFiles.map((f) => asText(f)).filter(Boolean)
+        : null,
+      changedFilesTruncated: entry.changedFilesTruncated === true,
       stage: resolveStage(entry, { draft, total, ...summary }),
       needsOwner: number !== null && ownerPrNumbers.has(number),
     };
@@ -1494,6 +1606,10 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
         proofComment: normalizeProofComment(pr.proofComment),
         conflict: normalizeConflictStrategy(pr.conflict),
         ejectReason: firstText(pr, ["mqEjectReason", "ejectReason"]),
+        changedFiles: Array.isArray(pr.changedFiles)
+          ? pr.changedFiles.map((f) => asText(f)).filter(Boolean)
+          : null,
+        changedFilesTruncated: pr.changedFilesTruncated === true,
         stage: resolveStage(pr, { draft: pr.draft === true, total, ...summary }),
         needsOwner: number !== null && ownerPrNumbers.has(number),
       });

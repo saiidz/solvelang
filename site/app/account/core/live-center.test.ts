@@ -11,10 +11,13 @@ import {
   formatRelativeTime,
   gateStateLabel,
   groupPullRequestsByStage,
+  laneForPr,
   liveCenterTabFromHash,
   minutesAllotment,
   minutesProjection,
   minutesWindowDays,
+  prMatchesScope,
+  scopeLaneState,
   normalizeLiveCenterBoard,
   normalizeLiveCenterMinutes,
   paginateList,
@@ -999,4 +1002,47 @@ test("normalizeLiveCenterBoard carries conflict strategy and bisection state", (
   const quiet = normalizeLiveCenterBoard({ repo: "acme/alpha", queue: [] });
   assert.equal(quiet.bisection.reported, false);
   assert.deepEqual(quiet.bisection.culprits, []);
+});
+
+test("scope lanes match by path prefix, fail-closed on unknown files", () => {
+  const lanes = [
+    { name: "frontend", labels: [], scopePaths: ["site/"] },
+    { name: "backend", labels: [], scopePaths: ["services"] },
+    { name: "critical", labels: ["p0"], scopePaths: [] },
+  ];
+  const view = normalizeLiveCenterBoard({
+    repo: "acme/alpha",
+    queue: [
+      { number: 1, title: "a", labels: [], changedFiles: ["site/app.js", "site/b.js"] },
+      { number: 2, title: "b", labels: [], changedFiles: ["services/api.js"] },
+      { number: 3, title: "c", labels: ["p0"], changedFiles: ["site/app.js"] },
+      { number: 4, title: "d", labels: [], changedFiles: null },
+      { number: 5, title: "e", labels: [], changedFiles: ["site/app.js"], changedFilesTruncated: true },
+      { number: 6, title: "f", labels: [], changedFiles: ["site/app.js", "docs/readme.md"] },
+      { number: 7, title: "g", labels: [] },
+    ],
+    rules: { version: 6, inForce: { batchSize: 3, priorityLanes: lanes } },
+    batches: { prNumbers: [1], batchSize: 3, stoppedReason: "scope_barrier", blockedBy: 2 },
+  });
+  assert.equal(view.batch.stoppedReason, "scope_barrier");
+  assert.deepEqual(view.pullRequests[0].changedFiles, ["site/app.js", "site/b.js"]);
+  assert.equal(view.pullRequests[3].changedFiles, null);
+  assert.equal(view.pullRequests[6].changedFiles, null);
+  assert.equal(laneForPr(view.pullRequests[0], lanes)?.lane.name, "frontend");
+  assert.equal(laneForPr(view.pullRequests[0], lanes)?.via, "scope");
+  assert.equal(laneForPr(view.pullRequests[1], lanes)?.lane.name, "backend");
+  // Label lane is later in order, scope lane wins first for #3.
+  assert.equal(laneForPr(view.pullRequests[2], lanes)?.lane.name, "frontend");
+  assert.equal(laneForPr(view.pullRequests[3], lanes), null);
+  assert.equal(laneForPr(view.pullRequests[4], lanes), null);
+  assert.equal(laneForPr(view.pullRequests[5], lanes), null);
+  assert.equal(prMatchesScope({ changedFiles: ["services"], changedFilesTruncated: false }, ["services"]), true);
+  assert.equal(prMatchesScope({ changedFiles: ["servicesx/a.js"], changedFilesTruncated: false }, ["services"]), false);
+  const state = scopeLaneState(view.pullRequests, lanes);
+  assert.equal(state.hasScopeLanes, true);
+  assert.equal(state.filesReported, 5);
+  assert.equal(state.filesUnknown, 2);
+  assert.equal(state.filesTruncated, 1);
+  assert.deepEqual(state.byLane[0].prNumbers, [1, 3]);
+  assert.deepEqual(state.unscoped, [4, 5, 6, 7]);
 });
