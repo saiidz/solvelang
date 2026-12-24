@@ -8,7 +8,7 @@ import "../globals.css";
 // site's header, footer, or theme machinery. The globals import
 // carries the design tokens (bg-canvas, text-ink, text-body,
 // text-accent) the checker is styled with. Framing for this segment
-// is allowed by the /embed/* customHeaders block in amplify.yml; the
+// is allowed by the /embed/* customHeaders block in customHttp.yml; the
 // rest of the site keeps frame-ancestors 'none'.
 export default function EmbedRootLayout({ children }: Readonly<{ children: React.ReactNode }>) {
   return (

@@ -88,3 +88,23 @@ test("the verification service public paths proxy to the verify origin before th
     assert.ok(idx < catchAllIndex, `rewrite for ${source} must precede the catch-all rule`);
   }
 });
+
+test("security headers live in customHttp.yml, not the ignored amplify.yml block", () => {
+  const headers = readFileSync(new URL("../../customHttp.yml", import.meta.url), "utf8");
+  const spec = readFileSync(new URL("../../amplify.yml", import.meta.url), "utf8");
+  assert.match(headers, /appRoot:\s*site/);
+  for (const key of [
+    "Strict-Transport-Security",
+    "X-Content-Type-Options",
+    "Referrer-Policy",
+    "Permissions-Policy",
+    "X-Frame-Options",
+    "Content-Security-Policy-Report-Only",
+  ]) {
+    assert.ok(headers.includes(key), `customHttp.yml must set ${key}`);
+  }
+  // CSP is report-only until a clean window proves enforcement is safe.
+  assert.ok(!headers.includes("- key: 'Content-Security-Policy'\n"), "CSP must not be enforced yet");
+  // Amplify ignores customHeaders in the build spec; keep them out of it.
+  assert.ok(!spec.includes("customHeaders:"), "amplify.yml must not carry the ignored customHeaders block");
+});
