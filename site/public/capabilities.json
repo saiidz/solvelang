@@ -26,6 +26,63 @@
         ],
         "free_trial_minutes": 300
       },
+      "high_power": {
+        "machine_class": "16-vCPU-class",
+        "packs": [
+          {
+            "minutes": 1000,
+            "price_usd": 80
+          },
+          {
+            "minutes": 2000,
+            "price_usd": 140
+          },
+          {
+            "minutes": 3000,
+            "price_usd": 192
+          },
+          {
+            "minutes": 4000,
+            "price_usd": 236
+          },
+          {
+            "minutes": 5000,
+            "price_usd": 275
+          },
+          {
+            "minutes": 6000,
+            "price_usd": 306
+          },
+          {
+            "minutes": 7000,
+            "price_usd": 336
+          },
+          {
+            "minutes": 8000,
+            "price_usd": 360
+          },
+          {
+            "minutes": 9000,
+            "price_usd": 382.5
+          },
+          {
+            "minutes": 10000,
+            "price_usd": 400
+          }
+        ]
+      },
+      "premium": {
+        "machine_class": "96-vCPU-class",
+        "rate_usd_per_minute": 0.50,
+        "packs": {
+          "min_minutes": 5000,
+          "min_price_usd": 2500,
+          "max_minutes": 100000,
+          "max_price_usd": 50000
+        }
+      },
+      "on_demand_multiplier": 2,
+      "on_demand_note": "Work that starts on guaranteed On-demand capacity consumes minutes at 2x.",
       "speed_lane_cache_usd_per_month": 2
     },
     {
