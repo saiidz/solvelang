@@ -304,6 +304,16 @@ test("ci-bill-check page carries the question heading and the dated GitHub rate 
   assert.doesNotMatch(page, /\$0\.008|\$0\.016/);
 });
 
+test("ci-bill-check page carries the Tier-1 static share preview (shareable report, Dec 24, 2026)", () => {
+  const page = read("app/(english)/ci-bill-check/page.tsx");
+  assert.match(page, /CI Bill Check — price your real runs per-minute vs per-second/);
+  assert.match(page, /per-minute rounded up versus per-second metering/);
+  assert.match(page, /openGraph: \{/);
+  assert.match(page, /card: "summary_large_image"/);
+  const shareBlock = page.slice(page.indexOf("const shareTitle"), page.indexOf("export const metadata"));
+  assert.doesNotMatch(shareBlock, /github/i);
+});
+
 test("runner-pricing-compared page carries the dated honest rate table (GEO/AEO edit 4)", () => {
   const routes = read("app/i18n/routes.ts");
   assert.match(routes, /segment: "runner-pricing-compared", classification: "english-only-technical", sitemap: true/);
