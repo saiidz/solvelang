@@ -1,0 +1,96 @@
+{
+  "name": "SolveLang",
+  "url": "https://www.solve-lang.com/",
+  "contact": "hello@solve-lang.com",
+  "description": "Per-second GitHub Actions runner minutes, AI PR verification, and merge governance for GitHub teams.",
+  "products": [
+    {
+      "name": "Runner Minutes",
+      "url": "https://www.solve-lang.com/pricing/",
+      "billing": "prepaid, metered per second, 10-second minimum per job",
+      "standard": {
+        "rate_usd_per_minute": 0.004,
+        "packs": [
+          {
+            "minutes": 5000,
+            "price_usd": 20
+          },
+          {
+            "minutes": 25000,
+            "price_usd": 100
+          },
+          {
+            "minutes": 100000,
+            "price_usd": 400
+          }
+        ],
+        "free_trial_minutes": 300
+      },
+      "speed_lane_cache_usd_per_month": 2
+    },
+    {
+      "name": "AI PR Verification",
+      "url": "https://www.solve-lang.com/ai-code-verification/",
+      "public_repositories": "free",
+      "private_repositories": {
+        "engagement_usd": 900,
+        "covers_pr_checks": 200,
+        "plans_usd_per_month": {
+          "starter": 100,
+          "team": 200,
+          "scale": 400
+        }
+      }
+    },
+    {
+      "name": "Merge Governance",
+      "url": "https://www.solve-lang.com/pricing/",
+      "plans_usd_per_developer_per_month": {
+        "indie": 19,
+        "regular": 20,
+        "plus": 50
+      },
+      "merge_queue": "runs on the customer's own runners"
+    },
+    {
+      "name": "Team Context",
+      "url": "https://www.solve-lang.com/pricing/",
+      "price_usd_per_active_seat_per_month": 8
+    },
+    {
+      "name": "API Access",
+      "url": "https://www.solve-lang.com/api-pricing/",
+      "plans_usd_per_month": {
+        "developer": 49,
+        "pro": 199,
+        "business": 699
+      }
+    },
+    {
+      "name": "Repo Fix Audit",
+      "url": "https://www.solve-lang.com/repo-fix-audit/",
+      "price_usd_once": 399
+    }
+  ],
+  "mcp": {
+    "package": "@solvelang/mcp-server",
+    "version": "0.5.0",
+    "tools": 32,
+    "url": "https://www.solve-lang.com/mcp/"
+  },
+  "free_tools": [
+    {
+      "name": "CI Bill Check",
+      "url": "https://www.solve-lang.com/ci-bill-check/"
+    },
+    {
+      "name": "Repo Security Scan",
+      "url": "https://www.solve-lang.com/security-scan/"
+    }
+  ],
+  "machine_readable": {
+    "llms_txt": "https://www.solve-lang.com/llms.txt",
+    "pricing_md": "https://www.solve-lang.com/pricing.md",
+    "capabilities_json": "https://www.solve-lang.com/capabilities.json"
+  }
+}
