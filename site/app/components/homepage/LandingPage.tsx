@@ -84,7 +84,7 @@ export default function LandingPage() {
         <section id="studio" className={`${styles.studioSection} scroll-mt-24 py-24 sm:py-32`} aria-labelledby="studio-title">
           <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
             <div className="grid gap-12 lg:grid-cols-[0.9fr_1.1fr] lg:items-end lg:gap-20">
-              <div><SectionEyebrow light revealIndex={0}>03 / THE FLAGSHIP</SectionEyebrow><h2 id="studio-title" className="mt-5 text-balance text-5xl font-semibold leading-[1.02] tracking-[-0.06em] text-ink sm:text-7xl" data-reveal style={{ "--i": 1 } as React.CSSProperties}>Workflow Intelligence Studio</h2></div>
+              <div><SectionEyebrow light revealIndex={0}>03 / WORKFLOW STUDIO</SectionEyebrow><h2 id="studio-title" className="mt-5 text-balance text-5xl font-semibold leading-[1.02] tracking-[-0.06em] text-ink sm:text-7xl" data-reveal style={{ "--i": 1 } as React.CSSProperties}>Workflow Intelligence Studio</h2></div>
               <div><p className="text-2xl font-medium tracking-[-0.03em] text-accent sm:text-3xl" data-reveal style={{ "--i": 1 } as React.CSSProperties}>See the operation before you automate it.</p><p className="mt-5 max-w-xl leading-8 text-body" data-reveal style={{ "--i": 2 } as React.CSSProperties}>Most automation tools begin with execution. Studio begins with understanding. Map the people, systems, policies, decisions, and failure paths that make up a real process. Then test scenarios against that model before turning the workflow into something production has to depend on.</p></div>
             </div>
             <div className={styles.studioProduct} aria-hidden="true" data-scale="" data-studio-panel="">

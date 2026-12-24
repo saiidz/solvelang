@@ -121,7 +121,7 @@ export default function MergeQueueAlternativesPage() {
             Every queue on this page is a hosted SaaS except one. SolveLang Merge Governance runs the queue on your own runners, inside your own infrastructure — the others run it in their cloud, on their terms.
           </p>
           <p className="mt-4 max-w-3xl text-sm leading-7 text-body">
-            <strong>Status, stated plainly:</strong> the queue engine went live on December 18, 2026 — it governs merges on production repositories today: every queued pull request is judged on the combined tree before it lands. Governed merges are live today, with assisted onboarding.
+            <strong>Status, stated plainly:</strong> the queue engine went live on December 18, 2026 — it governs merges on production repositories today: every queued pull request is judged on the combined tree before it lands. Governed merges are live today — enable a repository self-serve in the Live Center, with assisted onboarding available.
           </p>
           <p className="mt-6 flex flex-wrap gap-3">
             <a href={auditHref} className="inline-block rounded-xl bg-accent-solid px-5 py-3 font-semibold text-ink focus-visible:outline focus-visible:outline-2">
