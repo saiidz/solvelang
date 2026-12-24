@@ -190,7 +190,7 @@ export function QueueDashboard({
           </div>
           <span
             className={`rounded-full px-3 py-1 text-xs font-semibold ${
-              frozen ? "bg-warning-soft text-warning" : "bg-success-soft text-success"
+              frozen ? "bg-accent-soft text-accent" : "bg-success-soft text-success"
             }`}
           >
             {state.kind === "paused" ? "Paused" : state.kind === "frozen" ? "Frozen" : "Active"}
@@ -279,7 +279,7 @@ export function QueueDashboard({
         </div>
 
         {frozen ? (
-          <p role="status" className="mt-4 rounded-xl border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
+          <p role="status" className="mt-4 rounded-xl border border-accent bg-accent-soft px-3 py-2 text-sm text-accent">
             Queue {state.kind === "paused" ? "paused" : "frozen"}
             {state.frozenUntil ? ` until ${formatFreezeInstant(state.frozenUntil)}` : ""} — no
             merge-bound batches are planned while this is in force.
@@ -582,7 +582,7 @@ export function QueueSettings({
                       : "empty"}
                   </span>
                   {proposal.speculative ? (
-                    <span className="rounded-full bg-warning-soft px-2 py-0.5 text-xs font-semibold text-warning">
+                    <span className="rounded-full bg-accent-soft px-2 py-0.5 text-xs font-semibold text-accent">
                       speculative
                     </span>
                   ) : (
@@ -1085,7 +1085,7 @@ export function ProtectionsFreezes({
           </>
         ) : null}
         {board.summary.frozen && board.summary.frozenUntil ? (
-          <p className="mt-3 text-sm text-warning">In force now — merges resume at {formatFreezeInstant(board.summary.frozenUntil)}.</p>
+          <p className="mt-3 text-sm text-accent">In force now — merges resume at {formatFreezeInstant(board.summary.frozenUntil)}.</p>
         ) : board.summary.nextFreezeAt ? (
           <p className="mt-3 text-sm text-muted">Next freeze starts {formatFreezeInstant(board.summary.nextFreezeAt)}.</p>
         ) : null}
@@ -1326,7 +1326,7 @@ export function ConflictResolution({ board }: { board: LiveCenterBoardView }) {
                                 className={`rounded-full px-2 py-0.5 text-xs font-semibold ${
                                   file.strategy === "manual"
                                     ? "bg-danger-soft text-danger"
-                                    : "bg-warning-soft text-warning"
+                                    : "bg-accent-soft text-accent"
                                 }`}
                               >
                                 {file.strategy === "manual"

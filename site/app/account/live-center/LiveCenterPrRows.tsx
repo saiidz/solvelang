@@ -43,7 +43,7 @@ export function githubRepoUrl(repoLabel: string): string {
 const STAGE_GLYPH: Record<LiveCenterStage, { glyph: string; className: string; label: string }> = {
   ready: { glyph: "✓", className: "text-success", label: "Ready" },
   failing: { glyph: "✕", className: "text-danger", label: "Failing" },
-  checking: { glyph: "◐", className: "lc-spin text-warning", label: "Checking" },
+  checking: { glyph: "◐", className: "lc-spin text-accent", label: "Checking" },
   queue: { glyph: "◌", className: "text-muted", label: "In queue" },
 };
 
@@ -69,7 +69,7 @@ export function CheckIcon({ run }: { run: LiveCenterCheckRun }) {
     return <span aria-hidden="true" className="inline-block shrink-0 text-muted">–</span>;
   }
   if (run.status === "in_progress") {
-    return <span aria-hidden="true" className="lc-spin inline-block shrink-0 text-warning">◐</span>;
+    return <span aria-hidden="true" className="lc-spin inline-block shrink-0 text-accent">◐</span>;
   }
   return <span aria-hidden="true" className="inline-block shrink-0 text-muted">○</span>;
 }
@@ -105,14 +105,14 @@ export function SegBar({ passed, failed, pending }: { passed: number; failed: nu
     >
       {passed > 0 ? <span className="bg-success" style={{ width: pct(passed) }} /> : null}
       {failed > 0 ? <span className="bg-danger" style={{ width: pct(failed) }} /> : null}
-      {pending > 0 ? <span className="bg-warning" style={{ width: pct(pending) }} /> : null}
+      {pending > 0 ? <span className="bg-accent" style={{ width: pct(pending) }} /> : null}
     </span>
   );
 }
 
 function RollupIcon({ pr }: { pr: LiveCenterPullRequest }) {
   if (pr.failed > 0) return <span aria-hidden="true" className="text-danger">✕</span>;
-  if (pr.pending > 0) return <span aria-hidden="true" className="lc-spin inline-block text-warning">◐</span>;
+  if (pr.pending > 0) return <span aria-hidden="true" className="lc-spin inline-block text-accent">◐</span>;
   if (pr.total > 0) return <span aria-hidden="true" className="text-success">✓</span>;
   return <span aria-hidden="true" className="text-muted">◌</span>;
 }
@@ -292,7 +292,7 @@ export function PrRow({
               <Chip
                 className={
                   badge === "TESTING"
-                    ? "border-warning bg-warning-soft text-warning"
+                    ? "border-accent bg-accent-soft text-accent"
                     : badge === "NEXT BATCH"
                       ? "border-accent bg-accent-soft text-accent"
                       : "border-line bg-panel text-body"
@@ -313,7 +313,7 @@ export function PrRow({
               </Chip>
             ) : null}
             {pr.needsOwner ? (
-              <Chip className="border-warning bg-warning-soft text-warning" title="Something on this pull request is waiting on a person. The Inbox tab lists exactly what.">
+              <Chip className="border-accent bg-accent-soft text-accent" title="Something on this pull request is waiting on a person. The Inbox tab lists exactly what.">
                 Waiting on you
               </Chip>
             ) : null}

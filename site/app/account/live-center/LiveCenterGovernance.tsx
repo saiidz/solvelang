@@ -88,7 +88,7 @@ export function RepositoryPanel({
           </span>
         )}
         {repository.paused || (boardPaused && repository.fullName === selected?.fullName) ? (
-          <span className="rounded-full bg-warning-soft px-3 py-1 text-xs font-semibold text-warning">
+          <span className="rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent">
             Paused
           </span>
         ) : null}
@@ -502,7 +502,7 @@ export function SeatsPanel({
                     className={
                       member.state === "active"
                         ? "rounded-full bg-success-soft px-3 py-1 text-xs font-semibold text-success"
-                        : "rounded-full bg-warning-soft px-3 py-1 text-xs font-semibold text-warning"
+                        : "rounded-full bg-accent-soft px-3 py-1 text-xs font-semibold text-accent"
                     }
                   >
                     {member.state === "active" ? "Active" : "Invited"}
