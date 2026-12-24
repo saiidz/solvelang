@@ -17,7 +17,8 @@
 | Remote auth model | Anonymous read-only tier (10 tools, 15 req/min) or `Authorization: Bearer <slmcp_...>` (60 req/min); **no OAuth** | VERIFIED (`site/app/(english)/mcp/page.tsx`, `mcp-setup/page.tsx`) |
 | Remote request cap | 4 MiB per request | VERIFIED (`site/app/(english)/mcp/page.tsx`) |
 | Glama manifest | `glama.json` (`maintainers: ["saiidz"]`) | VERIFIED (repo root) |
-| Glama connector URL | `https://glama.ai/mcp/connectors/io.github.saiidz/solvelang` | VERIFIED (HTTP 200) |
+| Glama connector URL | `https://glama.ai/mcp/connectors/io.github.saiidz/solvelang` (note: `/mcp/servers/saiidz/solvelang` returns HTTP 404) | VERIFIED (HTTP 200 / 404) |
+| Glama badge SVGs | `/mcp/connectors/io.github.saiidz/solvelang/badges/score.svg` and `/mcp/servers/saiidz/solvelang/badges/score.svg` | VERIFIED (both HTTP 200) |
 | Serverdex badge | `https://serverdex.io/server/io-github-saiidz-solvelang` | VERIFIED (`site/app/(english)/mcp/page.tsx`) |
 | Docs & legal URLs | `/mcp/`, `/mcp-setup/`, `/docs/mcp-server-local-setup/`, `/docs/remote-mcp-endpoint/`, `/privacy-policy/`, `/terms/`, `/support/` | VERIFIED (`site/app/i18n/routes.ts`) |
 | Security boundary | Read-only by design; never executes repository code, never mutates files, never downgrades invalid tokens | VERIFIED (`site/public/llms.txt`) |
