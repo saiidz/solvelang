@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "https://www.solve-lang.com/technical-evidence/" },
 };
 
-const code = "rounded bg-panel-alt/70 px-1.5 py-0.5 font-mono text-[0.9em] text-ink";
+const code = "break-all rounded bg-panel-alt/70 px-1.5 py-0.5 font-mono text-[0.9em] text-ink";
 const ext = "font-semibold text-accent underline";
 const th = "border border-line px-4 py-3 text-left align-top font-semibold";
 const td = "border border-line px-4 py-3 align-top";
