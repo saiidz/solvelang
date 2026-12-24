@@ -42,7 +42,7 @@ function RunIcon({ run }: { run: LiveCenterRun }) {
   const category = runCategory(run);
   if (category === "passed") return <span aria-hidden="true" className="text-success">✓</span>;
   if (category === "failed") return <span aria-hidden="true" className="text-danger">✕</span>;
-  if (category === "running") return <span aria-hidden="true" className="lc-spin inline-block text-warning">◐</span>;
+  if (category === "running") return <span aria-hidden="true" className="lc-spin inline-block text-accent">◐</span>;
   if (category === "queued") return <span aria-hidden="true" className="text-muted">○</span>;
   return <span aria-hidden="true" className="text-muted">–</span>;
 }

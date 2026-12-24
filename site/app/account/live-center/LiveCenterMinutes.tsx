@@ -49,8 +49,8 @@ function MinutesSectionBlocks({
   return (
     <>
       {section.recommendation ? (
-        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-warning bg-warning-soft p-4 sm:p-5">
-          <p className="min-w-0 flex-1 basis-64 text-sm text-warning">{section.recommendation.text}</p>
+        <div className="flex flex-wrap items-center gap-3 rounded-2xl border border-accent bg-accent-soft p-4 sm:p-5">
+          <p className="min-w-0 flex-1 basis-64 text-sm text-accent">{section.recommendation.text}</p>
           <a href={buyPath} className={LC_BTN}>
             {section.recommendation.actionLabel} — opens the checkout page
           </a>
@@ -81,7 +81,7 @@ function MinutesSectionBlocks({
                     className="flex h-2.5 w-full overflow-hidden rounded-full bg-panel-alt"
                   >
                     <span
-                      className={balance.lowBalance ? "bg-warning" : "bg-accent"}
+                      className={balance.lowBalance ? "bg-accent" : "bg-accent"}
                       style={{ width: `${allotment.usedPercent}%` }}
                     />
                   </div>
@@ -95,7 +95,7 @@ function MinutesSectionBlocks({
             })()}
             {balance.rateText ? <p className="mt-1 text-sm text-muted">{balance.rateText}</p> : null}
             {balance.lowBalance ? (
-              <p className="mt-2 rounded-lg border border-warning bg-warning-soft px-2.5 py-1.5 text-sm text-warning">
+              <p className="mt-2 rounded-lg border border-accent bg-accent-soft px-2.5 py-1.5 text-sm text-accent">
                 Running low — top up soon so queued checks are not held back.
               </p>
             ) : null}
@@ -368,7 +368,7 @@ export function LiveCenterMinutes({ minutes }: { minutes: LiveCenterMinutesView 
               <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
                 <h3 className="text-base font-semibold text-ink">{tenant.label}</h3>
                 <span className="text-xs text-muted">{tenant.tenantId}</span>
-                <span className={`text-xs font-medium ${tenant.paused ? "text-warning" : "text-success"}`}>
+                <span className={`text-xs font-medium ${tenant.paused ? "text-accent" : "text-success"}`}>
                   {tenant.paused ? "Paused" : "Active"}
                 </span>
               </div>

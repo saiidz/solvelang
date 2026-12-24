@@ -154,7 +154,7 @@ const PR_FILTERS: { id: LiveCenterBoardFilter; label: string }[] = [
 function runGlyph(status: string): { glyph: string; className: string } {
   if (status === "Passed") return { glyph: "✓", className: "text-success" };
   if (status === "Failed") return { glyph: "✕", className: "text-danger" };
-  if (status === "Running") return { glyph: "◐", className: "lc-spin text-warning" };
+  if (status === "Running") return { glyph: "◐", className: "lc-spin text-accent" };
   if (status === "Queued" || status === "Waiting") return { glyph: "○", className: "text-muted" };
   return { glyph: "–", className: "text-muted" };
 }
@@ -329,7 +329,7 @@ function OverviewExtra({
               Active
             </span>
           ) : board.automation.state === "paused" ? (
-            <span className="inline-block rounded-full bg-warning-soft px-2 py-0.5 text-[11px] font-medium leading-tight text-warning">
+            <span className="inline-block rounded-full bg-accent-soft px-2 py-0.5 text-[11px] font-medium leading-tight text-accent">
               Paused
             </span>
           ) : (
@@ -1283,7 +1283,7 @@ export function LiveCenterBoard() {
         </div>
 
         {board?.dataStale && !frozen ? (
-          <p className="mt-3 rounded-xl border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
+          <p className="mt-3 rounded-xl border border-accent bg-accent-soft px-3 py-2 text-sm text-accent">
             This board is showing the last good snapshot
             {board?.generatedAt
               ? ` — data as of ${formatDataAsOf(board?.generatedAt) || formatRelativeTime(board?.generatedAt)}`
@@ -1307,7 +1307,7 @@ export function LiveCenterBoard() {
           </p>
         ) : null}
         {refreshNote ? (
-          <p className="mt-3 rounded-xl border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
+          <p className="mt-3 rounded-xl border border-accent bg-accent-soft px-3 py-2 text-sm text-accent">
             {refreshNote}
           </p>
         ) : null}
@@ -1407,7 +1407,7 @@ export function LiveCenterBoard() {
             ) : !board ? (
               <div className={LC_PANEL}>
                 {boardError ? (
-                  <p className="rounded-xl border border-warning bg-warning-soft px-3 py-2 text-sm text-warning">
+                  <p className="rounded-xl border border-accent bg-accent-soft px-3 py-2 text-sm text-accent">
                     {boardError}
                   </p>
                 ) : selected ? (
