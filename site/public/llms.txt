@@ -111,7 +111,7 @@ Deployment evidence is not a live health feed or a general-availability claim. C
 
 - Runner jobs run on fresh, single-job Linux machines, destroyed when the job ends; balances and usage are always visible in the account.
 - Merge Governance writes every decision to an audit log with its reason, lands batches only on a fully green combined tree, and can be halted by kill switch.
-- Verification findings are graded verified, failed, or unverified; unverified is published as unverified, never upgraded (published proof: 13 real PRs graded, 117 findings, 0 false "verified" labels).
+- Verification findings are graded verified, failed, or unverified; unverified is published as unverified, never upgraded (public proof, Nov 2026: 13 real PRs graded, 117 findings, 19.7% unverified, 0 false "verified" labels — https://www.solve-lang.com/verification/proof/).
 - The MCP server is read-only by design and never executes repository code; the hosted anonymous tier exposes only the 10 read-only tools, and an invalid presented credential is refused, never downgraded.
 - The admin console requires a password plus a TOTP second factor. Vulnerability reports: hello@solve-lang.com (see SECURITY.md on GitHub).
 

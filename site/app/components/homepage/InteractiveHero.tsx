@@ -40,7 +40,7 @@ function VerificationSurface() {
           <div className={styles.panelRow}><span>Retry loop has no backoff cap</span><span className={styles.panelRight}>src/api/client.ts:141</span><span className={styles.chipOk}>Verified</span></div>
           <div className={styles.panelRow}><span>Cache invalidation order unclear</span><span className={styles.panelRight}>src/cache/store.ts:57</span><span className={styles.chipMute}>Unverified</span></div>
         </div>
-        <div className={styles.surfaceFooter}><span className={styles.statusDot} /> 13 PRs graded <span className={styles.footerDivider}>/</span> 117 findings <span className={styles.footerDivider}>/</span> 19.7% unverified, published <span className={styles.footerDivider}>/</span> 0 false “verified” labels</div>
+        <div className={styles.surfaceFooter}><span className={styles.statusDot} /> Public proof, Nov 2026: 13 PRs graded <span className={styles.footerDivider}>/</span> 117 findings <span className={styles.footerDivider}>/</span> 19.7% unverified, published <span className={styles.footerDivider}>/</span> 0 false “verified” labels <span className={styles.footerDivider}>/</span> <Link href="/verification/proof/">see the graded proof →</Link></div>
       </div>
     </div>
   );
@@ -101,7 +101,7 @@ export function InteractiveHero() {
             <Link href="/services/" className={styles.primaryButton}>Claim 300 Free Runner Minutes <span aria-hidden="true">↗</span></Link>
             <Link href="/verification/backtest/" className={styles.textLink}>Backtest Your Repo Free <span aria-hidden="true">↗</span></Link>
           </div>
-          <div className={styles.heroBoundary} data-hero-line="" style={{ "--i": 4 } as React.CSSProperties}><span className={styles.statusDot} /> 13 real PRs graded · 117 findings · 19.7% unverified, published · 0 false “verified” labels</div>
+          <div className={styles.heroBoundary} data-hero-line="" style={{ "--i": 4 } as React.CSSProperties}><span className={styles.statusDot} /> Public proof, Nov 2026: 13 real PRs graded · 117 findings · 19.7% unverified, published · 0 false “verified” labels · <Link href="/verification/proof/">see the graded proof →</Link></div>
         </div>
         <div className={styles.heroInteractive} data-hero-panel="">
           <div className={styles.experienceHeader}><span>CHOOSE AN EXPERIENCE</span><span>0{active + 1} / 04</span></div>
