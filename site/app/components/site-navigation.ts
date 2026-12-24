@@ -1,14 +1,16 @@
 export const primaryLinks = [
-  { label: "Runners", href: "/services/" },
+  { label: "Runner Minutes", href: "/services/" },
   { label: "Verification", href: "/ai-code-verification/" },
   { label: "Merge Governance", href: "/process-solution/" },
-  { label: "Solve Context (MCP)", href: "/mcp/" },
   { label: "Pricing", href: "/pricing/" },
   { label: "Docs", href: "/docs/" },
-  { label: "Blog", href: "/blog/" },
 ] as const;
 
 export const toolLinks = [
+  { label: "Solve Context (MCP)", href: "/mcp/" },
+  { label: "Blog", href: "/blog/" },
+  { label: "CI Bill Check", href: "/ci-bill-check/" },
+  { label: "Repo Fix Audit", href: "/repo-fix-audit/" },
   { label: "Workflow preflight", href: "/check/" },
   { label: "Repository audit", href: "/repository-audit/" },
   { label: "Server audit", href: "/server-audit/" },
