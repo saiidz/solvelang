@@ -35,11 +35,15 @@ Public repos work without a token; private repos use `GITHUB_TOKEN` /
 No-terminal alternative, also free and no signup:
 https://www.solve-lang.com/ci-bill-check/
 
-Report the audit exactly as printed: runs scanned, jobs estimated,
-rounding waste %, GitHub cost, SolveLang cost, savings, and any excluded
-jobs (self-hosted / larger runners are counted and named, never guessed).
-These are standard-runner list prices; they do not model included plan
-minutes or discounts — say so.
+Report the audit exactly as printed: runs scanned, completed Linux jobs,
+Linux rounding waste %, GitHub Linux list cost ($0.006/min), SolveLang
+Standard cost ($0.004/min per-second, 10s min/job), Linux savings, any
+non-Linux GitHub jobs (Windows/macOS — SolveLang is Linux-only today, so
+they carry no SolveLang comparison), and any excluded jobs (skipped,
+self-hosted, larger/ARM/GPU runners are counted and named, never guessed).
+These are standard-runner list prices (GitHub does not charge for standard
+runners on public repos, and plan-included minutes or discounts are not
+modelled) — say so.
 
 ## Step 2 — one-PR test with the `solvelang` label
 

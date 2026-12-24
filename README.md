@@ -12,21 +12,26 @@
 
 GitHub rounds every job **up to the next whole minute**. `ci-check` reads
 your recent runs (read-only, only `api.github.com`, nothing sent to
-SolveLang) and prices them against per-second billing. Real run,
-2026-12-24, on this repository:
+SolveLang) and compares standard 2-core **Linux** jobs under GitHub
+per-minute rounding ($0.006/min) vs SolveLang Standard per-second billing
+($0.004/min, 10-second minimum). SolveLang runners are Linux-only today,
+so Windows and macOS jobs are reported separately at GitHub rates with no
+SolveLang comparison. Real run, 2026-12-24, on this repository (using the
+Linux-only CLI from PR #2011):
 
 ```console
-$ node packages/ci-check/index.mjs saiidz/solvelang
-CI cost check — saiidz/solvelang (last 30 days)
-  Workflow runs scanned:        1000 (capped at 1000; older runs in window not counted)
-  Completed jobs estimated:     1162
-  Actual run time:              1,827.67 min
-  GitHub billed time:           2,438 min  (each job rounded up to a whole minute)
-  Rounding waste:               25.0% of billed minutes never ran
-  GitHub cost:                  $14.94  (standard runners: Linux $0.006, Windows $0.010, macOS $0.062 /min)
-  SolveLang cost:               $7.32  (per-second at $0.004/min, 10s minimum per job)
-  Savings:                      $7.62 (51.0%)
-  Excluded (not estimated): 11 self-hosted
+$ node packages/ci-check/index.mjs saiidz/solvelang --days 7
+CI cost check — saiidz/solvelang (last 7 days)
+  Workflow runs scanned:        291
+  Completed Linux jobs:         290
+  Linux actual run time:        542.97 min
+  Linux GitHub billed time:     682 min  (each job rounded up to a whole minute)
+  Linux rounding waste:         20.4% of billed minutes never ran
+  GitHub Linux cost:            $4.09  (standard 2-core Linux list rate: $0.006/min)
+  SolveLang Standard cost:      $2.17  (per-second at $0.004/min, 10s minimum per job)
+  Linux savings:                $1.92 (46.9%)
+  Excluded (not estimated): none
+  SolveLang includes 300 free Standard minutes on first GitHub connect: https://www.solve-lang.com/pricing/
 ```
 
 > **Honest status:** `@solvelang/ci-check` is not yet published to npm
@@ -38,9 +43,11 @@ CI cost check — saiidz/solvelang (last 30 days)
 > git clone --depth 1 https://github.com/saiidz/solvelang /tmp/solvelang && node /tmp/solvelang/packages/ci-check/index.mjs OWNER/REPO
 > ```
 >
-> Or use the free no-signup web version: [CI Bill Check](https://www.solve-lang.com/ci-bill-check/).
-> Estimates use standard-runner list prices and do not model included
-> plan minutes or discounts. Source and math: [`packages/ci-check`](packages/ci-check/).
+> Or use the free no-signup web version for public repos: [CI Bill Check](https://www.solve-lang.com/ci-bill-check/).
+> Estimates use standard 2-core Linux list prices ($0.006/min GitHub vs
+> $0.004/min SolveLang per second, 10s min/job); GitHub does not charge
+> for standard runners on public repositories, and plan-included minutes
+> or discounts are not modelled. Source and math: [`packages/ci-check`](packages/ci-check/).
 
 ### Try per-second runners on one PR — one-line drop-in
 
