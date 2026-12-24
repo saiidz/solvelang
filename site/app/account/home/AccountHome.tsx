@@ -27,6 +27,7 @@ import {
   type RunnerMinutesStatus,
 } from "@/app/account/core/runner-minutes-account";
 import { AutoReloadCard } from "@/app/account/home/AutoReloadCard";
+import { TEAM_CONTEXT_PRICE_LINE } from "@/app/account/core/team-context";
 import {
   TRIAL_CLAIM_ACTION_LABEL,
   TRIAL_CLAIM_ALTERNATIVES,
@@ -532,7 +533,7 @@ export function AccountHome() {
           <section className={cardClass}>
             <p className={cardEyebrowClass}>Team Context Index</p>
             <h2 className="mt-3 text-2xl font-bold">Team seats</h2>
-            <p className="mt-4 text-slate-300">Your teams on the hosted MCP service share one context index, billed per seat at  per seat per month — active members only, and the seat count follows your membership automatically.</p>
+            <p className="mt-4 text-slate-300">Your teams on the hosted MCP service share one context index, billed per seat at {TEAM_CONTEXT_PRICE_LINE} — active members only, and the seat count follows your membership automatically.</p>
             <Link href="/account/team-context/" className={cardLinkClass}>
               Manage team billing
             </Link>

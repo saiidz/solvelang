@@ -160,7 +160,7 @@ export default function ServicesPage() {
         <header className="mx-auto max-w-3xl py-12 text-center">
           <p className="text-sm font-semibold uppercase tracking-[0.25em] text-accent">SolveLang services</p>
           <h1 className="mt-5 text-5xl font-bold tracking-tight md:text-6xl">What you can buy today.</h1>
-          <p className="mt-6 text-lg leading-8 text-body">Four services, all live and purchasable on this site today — merge governance included, priced per developer, with self-serve Enable in the Live Center and assisted onboarding available. The free tools and SolveLang Verification follow below.</p>
+          <p className="mt-6 text-lg leading-8 text-body">Live services you can buy on this site today — runner minutes, API access, and merge governance, priced per developer, with self-serve Enable in the Live Center and assisted onboarding available. The open-source language and toolchain, the free tools, and SolveLang Verification follow below.</p>
         </header>
 
         <section className="rounded-3xl border border-line bg-panel p-8 sm:p-10" aria-labelledby="runner-minutes-heading">

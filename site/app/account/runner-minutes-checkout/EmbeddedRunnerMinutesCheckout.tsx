@@ -361,6 +361,14 @@ export function EmbeddedRunnerMinutesCheckout() {
             {error && phase === "select" ? (
               <div role="alert" className="mx-2 mb-5 rounded-2xl border border-danger bg-danger-soft p-5 text-sm font-medium text-danger">
                 <p>{error}</p>
+                {!accountReady ? (
+                  <p className="mt-3">
+                    Sign in or create your account to continue — your selection stays here.{" "}
+                    <Link className="font-bold underline" href="/account/api-keys/?next=/account/runner-minutes-checkout/">
+                      Sign in to continue
+                    </Link>
+                  </p>
+                ) : null}
               </div>
             ) : null}
 
@@ -457,7 +465,7 @@ export function EmbeddedRunnerMinutesCheckout() {
                 ) : (
                   <>
                     <p className="mt-6 text-sm leading-6 text-muted">
-                      Due today: <strong className="text-ink">${pack.totalDollars}.00</strong> for {pack.label.toLowerCase()}. This is a one-time purchase — nothing renews and nothing is charged again unless you buy more.
+                      Due today: <strong className="text-ink">{dollars(pack.totalDollars * 100)}</strong> for {pack.label.toLowerCase()}. This is a one-time purchase — nothing renews and nothing is charged again unless you buy more.
                     </p>
                     <label htmlFor="runner-minutes-verification-code" className="mt-6 block text-sm font-semibold text-slate-700">
                       Have a verification code?
@@ -518,7 +526,7 @@ export function EmbeddedRunnerMinutesCheckout() {
                   </div>
                 ) : null}
                 <p className="mt-5 text-sm leading-6 text-muted">
-                  Due today: <strong className="text-ink">${pack.totalDollars}.00</strong> — one-time, no renewal.
+                  Due today: <strong className="text-ink">{dollars(pack.totalDollars * 100)}</strong> — one-time, no renewal.
                 </p>
                 <button
                   type="button"
