@@ -1,18 +1,73 @@
 # SolveLang
 
-[![CI](https://github.com/saiidz/solvelang/actions/workflows/ci.yml/badge.svg)](https://github.com/saiidz/solvelang/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@solvelang/mcp-server)](https://www.npmjs.com/package/@solvelang/mcp-server) [![saiidz/solvelang MCP server](https://glama.ai/mcp/servers/saiidz/solvelang/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.saiidz/solvelang)
+<img src="site/public/solvelang-logo.svg" width="360" alt="SolveLang">
 
-![SolveLang running in the browser: a two-file workspace executes locally and prints its deterministic output](docs/demo/solvelang-run.gif)
+[![CI](https://github.com/saiidz/solvelang/actions/workflows/ci.yml/badge.svg)](https://github.com/saiidz/solvelang/actions/workflows/ci.yml) [![npm](https://img.shields.io/npm/v/@solvelang/mcp-server)](https://www.npmjs.com/package/@solvelang/mcp-server) [![saiidz/solvelang MCP server](https://glama.ai/mcp/servers/saiidz/solvelang/badges/score.svg)](https://glama.ai/mcp/connectors/io.github.saiidz/solvelang)
 
 **SolveLang: per-second GitHub Actions runner minutes (5,000/$20) + merge queue/governance that runs on your own runners**
 
 > **A readable, explainable workflow language and local-first analysis toolkit for AI-assisted business and coding workflows.**
 
-Start the SolveLang MCP server — Solve Context tools for your AI coding agent — straight from npm, no install:
+## Audit your GitHub Actions bill in one command
+
+GitHub rounds every job **up to the next whole minute**. `ci-check` reads
+your recent runs (read-only, only `api.github.com`, nothing sent to
+SolveLang) and prices them against per-second billing. Real run,
+2026-12-24, on this repository:
+
+```console
+$ node packages/ci-check/index.mjs saiidz/solvelang
+CI cost check — saiidz/solvelang (last 30 days)
+  Workflow runs scanned:        1000 (capped at 1000; older runs in window not counted)
+  Completed jobs estimated:     1162
+  Actual run time:              1,827.67 min
+  GitHub billed time:           2,438 min  (each job rounded up to a whole minute)
+  Rounding waste:               25.0% of billed minutes never ran
+  GitHub cost:                  $14.94  (standard runners: Linux $0.006, Windows $0.010, macOS $0.062 /min)
+  SolveLang cost:               $7.32  (per-second at $0.004/min, 10s minimum per job)
+  Savings:                      $7.62 (51.0%)
+  Excluded (not estimated): 11 self-hosted
+```
+
+> **Honest status:** `@solvelang/ci-check` is not yet published to npm
+> (publish pending; registry verified 404 on 2026-12-24), so
+> `npx @solvelang/ci-check` does **not** work yet. Until it does, run the
+> identical zero-dependency source from a clone, one line:
+>
+> ```bash
+> git clone --depth 1 https://github.com/saiidz/solvelang /tmp/solvelang && node /tmp/solvelang/packages/ci-check/index.mjs OWNER/REPO
+> ```
+>
+> Or use the free no-signup web version: [CI Bill Check](https://www.solve-lang.com/ci-bill-check/).
+> Estimates use standard-runner list prices and do not model included
+> plan minutes or discounts. Source and math: [`packages/ci-check`](packages/ci-check/).
+
+### Try per-second runners on one PR — one-line drop-in
+
+Connect GitHub once at [solve-lang.com](https://www.solve-lang.com)
+(300 free Standard minutes on first connect), open a small PR, then:
+
+```bash
+gh pr edit <PR_NUMBER> --repo OWNER/REPO --add-label solvelang
+```
+
+That PR's jobs route to fresh single-job SolveLang machines, metered per
+second. Remove the label to route back. Permanent form, one line in your
+workflow: `runs-on: [self-hosted, solvelang-runners-standard]`.
+
+### MCP tools for your coding agent
+
+Read-only Solve Context tools for Claude Code, Cursor, and Codex —
+published on npm, no install:
 
 ```bash
 npx --yes @solvelang/mcp-server@0.5.0
 ```
+
+Coding-agent setup skill (bill audit + one-PR test, step by step):
+[`plugins/solvelang/skills/solvelang-ci-setup/SKILL.md`](plugins/solvelang/skills/solvelang-ci-setup/SKILL.md).
+
+![SolveLang running in the browser: a two-file workspace executes locally and prints its deterministic output](docs/demo/solvelang-run.gif)
 
 ## Current verification — 2026-11-30
 
