@@ -85,13 +85,16 @@ export default function PricingPage() {
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">SolveLang pricing</p>
         <h1 className="mt-4 text-4xl font-bold tracking-tight">Every price, on one page</h1>
         <p className="mt-5 leading-7 text-body">
-          Runner minutes, verification, merge governance, Team Context, API plans, and services — the real published
-          prices, each linking to its own product or checkout page.
+          Start with the three hero products — Runner Minutes, Verification, and Merge Governance. Everything else
+          SolveLang sells is under Also available below, at the same published prices.
+        </p>
+        <p className="mt-4 leading-7 text-body">
+          Not sure what CI costs you today? <Link className="font-semibold text-accent" href="/ci-bill-check/">Check your CI bill free</Link>, then claim 300 free runner minutes.
         </p>
         <p className="mt-4 leading-7 text-body">{billingAvailability}</p>
       </section>
-      <section className="mx-auto mt-12 grid max-w-4xl gap-6">
-        {tracks.map((track) => (
+      <section className="mx-auto mt-12 grid max-w-4xl gap-6" aria-label="Hero products">
+        {tracks.slice(0, 3).map((track) => (
           <article key={track.name} className="rounded-3xl border bg-panel p-8">
             <h2 className="text-2xl font-bold tracking-tight">{track.name}</h2>
             <p className="mt-3 leading-7 text-body">{track.blurb}</p>
@@ -108,6 +111,21 @@ export default function PricingPage() {
             </Link>
           </article>
         ))}
+      </section>
+      <section className="mx-auto mt-12 max-w-4xl" aria-label="Also available">
+        <h2 className="text-2xl font-bold tracking-tight">Also available</h2>
+        <p className="mt-3 leading-7 text-body">Same products, same prices, compact rows — each links to its own page.</p>
+        <div className="mt-6 grid gap-3">
+          {tracks.slice(3).map((track) => (
+            <article key={track.name} className="flex flex-col gap-2 rounded-3xl border bg-panel p-6 sm:flex-row sm:items-center sm:justify-between">
+              <div>
+                <h3 className="text-lg font-bold tracking-tight">{track.name}</h3>
+                <p className="mt-1 leading-6 text-body">{track.lines.join(" · ")}</p>
+              </div>
+              <Link className="shrink-0 font-semibold text-accent" href={track.href}>{track.cta} →</Link>
+            </article>
+          ))}
+        </div>
       </section>
       <section className="mx-auto mt-12 max-w-4xl rounded-3xl border bg-panel p-8">
         <h2 className="text-2xl font-bold tracking-tight">Compare before you buy</h2>
