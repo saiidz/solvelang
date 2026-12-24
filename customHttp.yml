@@ -4,17 +4,29 @@
 # ignored and NO security headers were served live (verified by curl -I
 # on /, /pricing/, /account/live-center/, /ci-bill-check/, llms.txt,
 # capabilities.json). This file at the repo root is the operative layer.
-# CSP ships Report-Only first: the previously configured policy omitted
-# PostHog/GTM/Clarity/GitHub-API/verify/runners/MCP origins the site
-# actually calls, so enforcing it as-is would break analytics and
-# account flows. Enforce only after a clean report-only window.
+# CSP enforced Dec 24, 2026. Report-Only window had NO collector (no
+# report-uri/report-to anywhere), so readiness was proven headless:
+# report-only probe found 2 real violations (scripts.clarity.ms
+# script-src, www.google-analytics.com connect-src via GTM GA4);
+# widened policy adds those + Stripe network/merchant-ui, GA region
+# hosts, *.posthog.com (PostHog docs), GTM noscript frame. Enforced-
+# equivalent probe (header rewritten in-browser) clean 7/7 pages:
+# /, /pricing/, /account/live-center/, /checkout/ (Stripe iframe
+# mounts), /ci-bill-check/, /account/, /embed/ci-bill-check/.
+# Rollback: rename key back to Content-Security-Policy-Report-Only.
 applications:
   - appRoot: site
     customHeaders:
-    # Deep patterns use /** not /*: /* matches one segment only, so
-    # /account/* missed /account/live-center/ and the '**' public
-    # cache won (verified served Dec 24, 2026 after #1994/#1995).
-      - pattern: '/embed/**'
+    # ORDER: '**' FIRST, specific patterns AFTER. Served evidence Dec 24,
+    # 2026 (#1994/#1995/#1999, Amplify job 1793+): with specifics first
+    # and '**' last, '**' won every conflict -- /account/* served public
+    # s-maxage=300 (not private,no-store), /embed/ci-bill-check/ served
+    # X-Frame-Options DENY (embeds must be frameable), /_next/static/*
+    # served s-maxage=300 (not immutable). Amplify applies matching
+    # patterns in file order, last match wins per header key, so the
+    # catch-all must come first and overrides after it.
+    # Deep patterns use /** not /*: /* matches one segment only.
+      - pattern: '**'
         headers:
           - key: 'Strict-Transport-Security'
             value: 'max-age=63072000; includeSubDomains'
@@ -24,8 +36,31 @@ applications:
             value: 'strict-origin-when-cross-origin'
           - key: 'Permissions-Policy'
             value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
-          - key: 'Content-Security-Policy-Report-Only'
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors *"
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
+      - pattern: '/embed/**'
+        headers:
+          # Embeds must be frameable by third parties. XFO has no allow-all
+          # value; a lone ALLOWALL is invalid per HTML standard and browsers
+          # treat it as no header (embedding allowed), overriding the '**'
+          # DENY under last-match-wins. CSP-RO frame-ancestors * below is
+          # the enforced-policy successor once CSP leaves report-only.
+          - key: 'X-Frame-Options'
+            value: 'ALLOWALL'
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors *"
       - pattern: '/account/**'
         headers:
           - key: 'Strict-Transport-Security'
@@ -38,8 +73,8 @@ applications:
             value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
           - key: 'X-Frame-Options'
             value: 'DENY'
-          - key: 'Content-Security-Policy-Report-Only'
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
           - key: 'Cache-Control'
             value: 'private, no-store'
       - pattern: '/account'
@@ -54,8 +89,8 @@ applications:
             value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
           - key: 'X-Frame-Options'
             value: 'DENY'
-          - key: 'Content-Security-Policy-Report-Only'
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
           - key: 'Cache-Control'
             value: 'private, no-store'
       - pattern: '/admin'
@@ -70,8 +105,8 @@ applications:
             value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
           - key: 'X-Frame-Options'
             value: 'DENY'
-          - key: 'Content-Security-Policy-Report-Only'
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
           - key: 'Cache-Control'
             value: 'private, no-store'
       - pattern: '/admin/**'
@@ -86,8 +121,8 @@ applications:
             value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
           - key: 'X-Frame-Options'
             value: 'DENY'
-          - key: 'Content-Security-Policy-Report-Only'
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
           - key: 'Cache-Control'
             value: 'private, no-store'
       - pattern: '/_next/static/**'
@@ -102,8 +137,8 @@ applications:
             value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
           - key: 'X-Frame-Options'
             value: 'DENY'
-          - key: 'Content-Security-Policy-Report-Only'
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
           - key: 'Cache-Control'
             value: 'public, max-age=31536000, immutable'
       - pattern: '/solvelang-logo.svg'
@@ -118,8 +153,8 @@ applications:
             value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
           - key: 'X-Frame-Options'
             value: 'DENY'
-          - key: 'Content-Security-Policy-Report-Only'
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
           - key: 'Cache-Control'
             value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
       - pattern: '/solvelang-mark.svg'
@@ -134,8 +169,8 @@ applications:
             value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
           - key: 'X-Frame-Options'
             value: 'DENY'
-          - key: 'Content-Security-Policy-Report-Only'
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
           - key: 'Cache-Control'
             value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
       - pattern: '/icon.svg'
@@ -150,23 +185,7 @@ applications:
             value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
           - key: 'X-Frame-Options'
             value: 'DENY'
-          - key: 'Content-Security-Policy-Report-Only'
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
-          - key: 'Cache-Control'
-            value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
-      - pattern: '**'
-        headers:
-          - key: 'Strict-Transport-Security'
-            value: 'max-age=63072000; includeSubDomains'
-          - key: 'X-Content-Type-Options'
-            value: 'nosniff'
-          - key: 'Referrer-Policy'
-            value: 'strict-origin-when-cross-origin'
-          - key: 'Permissions-Policy'
-            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
-          - key: 'X-Frame-Options'
-            value: 'DENY'
-          - key: 'Content-Security-Policy-Report-Only'
-            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
           - key: 'Cache-Control'
             value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'

@@ -29,6 +29,7 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, priced per developer (Indie $19/mo, Regular $20/mo, Plus $50/mo); self-serve Enable in the Live Center, assisted onboarding available
 - [SolveLang MCP/plugin reference](https://www.solve-lang.com/mcp/): MCP and plugin integration reference
 - [Public support](https://www.solve-lang.com/support/): How to get help with SolveLang
+- [Security](https://www.solve-lang.com/security/): How SolveLang protects your code — fresh single-job runner machines destroyed after every job, merge governance that never checks out your code, least-privilege GitHub App access, embedded Stripe checkout, website security headers (CSP report-only, stated plainly), subprocessors, and the vulnerability reporting route; no SOC 2 or ISO 27001 claim
 - [Solutions library](https://www.solve-lang.com/solutions/): Step-by-step fixes for common SolveLang problems
 - [Documentation hub](https://www.solve-lang.com/docs/): Problem-first developer guides — MCP setup, the remote endpoint, context packs, repository audit, runner minutes
 - [Set up the MCP server locally](https://www.solve-lang.com/docs/mcp-server-local-setup/): Install SolveLang and run the published read-only MCP server with npx
@@ -48,6 +49,9 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [Runner pricing compared](https://www.solve-lang.com/runner-pricing-compared/): Published 2 vCPU Linux runner rates dated and sourced, including where SolveLang is not the cheapest
 - [GitHub Actions alternatives](https://www.solve-lang.com/github-actions-alternatives/): Cheaper CI in adoption order — swap runners first with dated rates, migrate platforms second
 - [Depot alternative](https://www.solve-lang.com/depot-alternative/): Depot plan fee plus headline rate vs per-second minutes with no plan fee, worked example shown
+- [Migrate from BuildJet](https://www.solve-lang.com/migrate-from-buildjet/): BuildJet stopped running jobs March 31, 2026; same bash.004/min headline rate on SolveLang Standard, metered per second instead of rounded up, label and cache cutover shown
+- [Migrate from Cirrus CI](https://www.solve-lang.com/migrate-from-cirrus-ci/): Cirrus CI shut down June 1, 2026; .cirrus.yml Linux tasks translated to GitHub Actions on per-second minutes, macOS/Windows/FreeBSD limits stated
+- [CodeRabbit noise alternative](https://www.solve-lang.com/coderabbit-noise-alternative/): Tune CodeRabbit quiet profile first; if the comment thread itself is the noise, one graded verification receipt instead
 - [Namespace pricing explained](https://www.solve-lang.com/namespace-pricing/): The unit-minute model from Namespace's own pricing, and what the GitHub-matching shape really costs
 - [RunsOn alternative](https://www.solve-lang.com/runson-alternative/): Flat license plus AWS stack vs prepaid per-second minutes with no stack to run
 - [GitHub merge queue vs Mergify vs SolveLang](https://www.solve-lang.com/learn/github-merge-queue-vs-mergify-vs-solvelang/): Availability, price, configuration and audit trail side by side, sources dated
@@ -114,6 +118,7 @@ Deployment evidence is not a live health feed or a general-availability claim. C
 - Verification findings are graded verified, failed, or unverified; unverified is published as unverified, never upgraded (public proof, Nov 2026: 13 real PRs graded, 117 findings, 19.7% unverified, 0 false "verified" labels — https://www.solve-lang.com/verification/proof/).
 - The MCP server is read-only by design and never executes repository code; the hosted anonymous tier exposes only the 10 read-only tools, and an invalid presented credential is refused, never downgraded.
 - The admin console requires a password plus a TOTP second factor. Vulnerability reports: hello@solve-lang.com (see SECURITY.md on GitHub).
+- The full security page — isolation, no-checkout governance, embedded payments, headers, subprocessors, and honest boundaries — is [Security](https://www.solve-lang.com/security/).
 
 ## Pricing facts
 
