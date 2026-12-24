@@ -28,6 +28,17 @@ const plans = [
 type Screen = "loading" | "signed-out" | "dashboard";
 type TotpSetup = { secret: string; otpauthUri: string; expiresInSeconds: number };
 
+// A buyer bounced here from a checkout carries ?next=<checkout path>;
+// after sign-in they return there instead of losing the checkout.
+// Only same-site account paths are honored — never an external URL,
+// never this page itself.
+function safeNextPath(): string | null {
+  const next = new URLSearchParams(window.location.search).get("next");
+  if (!next || !/^\/account\/[a-z0-9\-/]*$/.test(next)) return null;
+  if (next.startsWith("/account/api-keys")) return null;
+  return next;
+}
+
 function readableDate(value: number | string | null | undefined): string {
   if (!value) return "—";
   const date = new Date(value);
@@ -85,6 +96,8 @@ export default function ApiKeysPage() {
     }
     setMfaChallenge("");
     await refreshDashboard();
+    const next = safeNextPath();
+    if (next) window.location.replace(next);
   }
 
   useEffect(() => {
@@ -124,6 +137,11 @@ export default function ApiKeysPage() {
         }
         const account = await customerApi<CustomerDashboard>(API_BASE, "/customer/account", { method: "GET" });
         if (active) {
+          const next = safeNextPath();
+          if (next) {
+            window.location.replace(next);
+            return;
+          }
           setDashboard(account);
           setCredentialUsername(account.auth.username ?? "");
           setScreen("dashboard");

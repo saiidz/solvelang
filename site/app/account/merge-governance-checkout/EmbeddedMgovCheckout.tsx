@@ -269,6 +269,14 @@ export function EmbeddedMgovCheckout() {
             {error && phase === "code" ? (
               <div role="alert" className="mx-2 mb-5 rounded-2xl border border-danger bg-danger-soft p-5 text-sm font-medium text-danger">
                 <p>{error}</p>
+                {!accountReady ? (
+                  <p className="mt-3">
+                    Sign in or create your account to continue — your selection stays here.{" "}
+                    <Link className="font-bold underline" href="/account/api-keys/?next=/account/merge-governance-checkout/">
+                      Sign in to continue
+                    </Link>
+                  </p>
+                ) : null}
               </div>
             ) : null}
 
