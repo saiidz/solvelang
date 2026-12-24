@@ -1,179 +1,392 @@
 {
-  "schema": "solvelang.rounding-tax-index.v1",
+  "schema": "solvelang.rounding-tax-index.v2",
   "capturedDate": "2026-12-24",
-  "windowDays": 7,
-  "maxRunsPerRepo": 1000,
+  "windowDays": 30,
+  "maxRunsPerRepo": 30,
+  "selection": "75 most-starred recently-pushed public repos (stars:>=10000, fork:false, archived:false, pushed:>2026-11-24, sort stars desc), selection fixed before any job data was fetched",
   "rates": {
     "githubLinuxUsdPerMin": 0.006,
     "solvelangStandardUsdPerMin": 0.004,
     "solvelangMinSeconds": 10,
-    "provenance": "GitHub Actions January 2026 standard 2-core Linux list rate ($0.006/min, per-job whole-minute ceiling) vs SolveLang Standard ($0.004/min, per-second, 10-second minimum per job)."
+    "provenance": "GitHub standard-runner list rates billed per whole minute (Linux $0.006, Windows $0.010, macOS $0.062) vs SolveLang Standard Linux $0.004/min per second, 10-second minimum."
   },
-  "tool": {
-    "source": "packages/ci-check/index.mjs",
-    "commandTemplate": "node packages/ci-check/index.mjs <owner/repo> --days 7 --json"
+  "totals": {
+    "repoCount": 75,
+    "reposWithEstimatedJobs": 67,
+    "runsScanned": 1909,
+    "estimatedJobs": 3403,
+    "excludedJobs": 488,
+    "excluded": {
+      "unknown-runner": 329,
+      "larger-or-arm-runner": 148,
+      "self-hosted": 11
+    },
+    "osMix": {
+      "linux": 3004,
+      "windows": 244,
+      "macos": 155
+    },
+    "actualMinutes": 6485.8,
+    "billedMinutes": 8265,
+    "pooledWastePct": 21.5,
+    "medianRepoWastePct": 34.0,
+    "medianRepoN": 43,
+    "medianNonzeroJobSeconds": 34,
+    "nonzeroJobsUnder60sPct": 66,
+    "linuxNonzero": {
+      "jobs": 2604,
+      "actualMinutes": 5327.25,
+      "billedMinutes": 6921,
+      "wastePct": 23.0,
+      "githubUsd": 41.53,
+      "solvelangUsd": 21.47,
+      "savingsPct": 48.3
+    }
   },
   "repos": [
     {
-      "repo": "fastify/fastify-static",
-      "category": "Node.js Fastify plugin",
-      "windowDays": 7,
-      "runsScanned": 13,
-      "truncated": false,
-      "linuxJobs": 43,
-      "actualSeconds": 1246,
-      "actualMinutes": 20.77,
-      "billedMinutes": 44,
-      "roundingWasteMinutes": 23.23,
-      "roundingWastePct": 52.8,
-      "githubLinuxUsd": 0.26,
-      "solvelangLinuxUsd": 0.08,
-      "linuxSavingsUsd": 0.18,
-      "linuxSavingsPct": 68.1,
-      "nonLinuxJobs": 32,
-      "excluded": {
-        "skipped": 11
-      },
-      "generatedAt": "2026-12-24T19:05:38.440Z"
+      "repo": "yt-dlp/yt-dlp",
+      "nonzeroJobs": 22,
+      "runsScanned": 30,
+      "actualMinutes": 1.58,
+      "billedMinutes": 22,
+      "roundingWastePct": 92.8
     },
     {
-      "repo": "pmndrs/zustand",
-      "category": "React state management",
-      "windowDays": 7,
-      "runsScanned": 172,
-      "truncated": false,
-      "linuxJobs": 672,
-      "actualSeconds": 22202,
-      "actualMinutes": 370.03,
-      "billedMinutes": 679,
-      "roundingWasteMinutes": 308.97,
-      "roundingWastePct": 45.5,
-      "githubLinuxUsd": 4.07,
-      "solvelangLinuxUsd": 1.48,
-      "linuxSavingsUsd": 2.59,
-      "linuxSavingsPct": 63.7,
-      "nonLinuxJobs": 0,
-      "excluded": {},
-      "generatedAt": "2026-12-24T19:05:57.612Z"
+      "repo": "mattpocock/skills",
+      "nonzeroJobs": 26,
+      "runsScanned": 30,
+      "actualMinutes": 3.08,
+      "billedMinutes": 26,
+      "roundingWastePct": 88.1
     },
     {
-      "repo": "evanw/esbuild",
-      "category": "JS/TS bundler (Go)",
-      "windowDays": 7,
-      "runsScanned": 40,
-      "truncated": false,
-      "linuxJobs": 32,
-      "actualSeconds": 2007,
-      "actualMinutes": 33.45,
-      "billedMinutes": 52,
-      "roundingWasteMinutes": 18.55,
-      "roundingWastePct": 35.7,
-      "githubLinuxUsd": 0.31,
-      "solvelangLinuxUsd": 0.13,
-      "linuxSavingsUsd": 0.18,
-      "linuxSavingsPct": 57.1,
-      "nonLinuxJobs": 0,
-      "excluded": {},
-      "generatedAt": "2026-12-24T19:05:38.433Z"
+      "repo": "openai/codex",
+      "nonzeroJobs": 50,
+      "runsScanned": 30,
+      "actualMinutes": 8.42,
+      "billedMinutes": 50,
+      "roundingWastePct": 83.2
     },
     {
-      "repo": "preactjs/preact",
-      "category": "UI library",
-      "windowDays": 7,
-      "runsScanned": 83,
-      "truncated": false,
-      "linuxJobs": 395,
-      "actualSeconds": 26616,
-      "actualMinutes": 443.6,
-      "billedMinutes": 674,
-      "roundingWasteMinutes": 230.4,
-      "roundingWastePct": 34.2,
-      "githubLinuxUsd": 4.04,
-      "solvelangLinuxUsd": 1.8,
-      "linuxSavingsUsd": 2.25,
-      "linuxSavingsPct": 55.5,
-      "nonLinuxJobs": 0,
-      "excluded": {
-        "skipped": 71
-      },
-      "generatedAt": "2026-12-24T19:06:21.015Z"
+      "repo": "nilbuild/developer-roadmap",
+      "nonzeroJobs": 30,
+      "runsScanned": 30,
+      "actualMinutes": 7.12,
+      "billedMinutes": 30,
+      "roundingWastePct": 76.3
     },
     {
-      "repo": "elysiajs/elysia",
-      "category": "TypeScript web framework",
-      "windowDays": 7,
-      "runsScanned": 41,
-      "truncated": false,
-      "linuxJobs": 112,
-      "actualSeconds": 7637,
-      "actualMinutes": 127.28,
-      "billedMinutes": 189,
-      "roundingWasteMinutes": 61.72,
-      "roundingWastePct": 32.7,
-      "githubLinuxUsd": 1.13,
-      "solvelangLinuxUsd": 0.51,
-      "linuxSavingsUsd": 0.62,
-      "linuxSavingsPct": 55.1,
-      "nonLinuxJobs": 0,
-      "excluded": {},
-      "generatedAt": "2026-12-24T19:05:39.962Z"
+      "repo": "ripienaar/free-for-dev",
+      "nonzeroJobs": 90,
+      "runsScanned": 30,
+      "actualMinutes": 23.73,
+      "billedMinutes": 94,
+      "roundingWastePct": 74.8
     },
     {
-      "repo": "colinhacks/zod",
-      "category": "TypeScript schema validation",
-      "windowDays": 7,
-      "runsScanned": 65,
-      "truncated": false,
-      "linuxJobs": 77,
-      "actualSeconds": 7242,
-      "actualMinutes": 120.7,
-      "billedMinutes": 159,
-      "roundingWasteMinutes": 38.3,
-      "roundingWastePct": 24.1,
-      "githubLinuxUsd": 0.95,
-      "solvelangLinuxUsd": 0.48,
-      "linuxSavingsUsd": 0.47,
-      "linuxSavingsPct": 49.2,
-      "nonLinuxJobs": 0,
-      "excluded": {
-        "skipped": 36
-      },
-      "generatedAt": "2026-12-24T19:06:18.087Z"
+      "repo": "iptv-org/iptv",
+      "nonzeroJobs": 30,
+      "runsScanned": 30,
+      "actualMinutes": 8.9,
+      "billedMinutes": 30,
+      "roundingWastePct": 70.3
     },
     {
-      "repo": "BurntSushi/ripgrep",
-      "category": "Rust CLI",
-      "windowDays": 7,
-      "runsScanned": 26,
-      "truncated": false,
-      "linuxJobs": 456,
-      "actualSeconds": 58020,
-      "actualMinutes": 967,
-      "billedMinutes": 1189,
-      "roundingWasteMinutes": 222,
-      "roundingWastePct": 18.7,
-      "githubLinuxUsd": 7.13,
-      "solvelangLinuxUsd": 3.87,
-      "linuxSavingsUsd": 3.26,
-      "linuxSavingsPct": 45.7,
-      "nonLinuxJobs": 72,
-      "excluded": {
-        "larger-or-arm-runner (rate not estimated)": 24
-      },
-      "generatedAt": "2026-12-24T19:06:21.681Z"
+      "repo": "huggingface/transformers",
+      "nonzeroJobs": 32,
+      "runsScanned": 30,
+      "actualMinutes": 11.93,
+      "billedMinutes": 39,
+      "roundingWastePct": 69.4
+    },
+    {
+      "repo": "anthropics/claude-code",
+      "nonzeroJobs": 22,
+      "runsScanned": 30,
+      "actualMinutes": 8.42,
+      "billedMinutes": 23,
+      "roundingWastePct": 63.4
+    },
+    {
+      "repo": "anomalyco/opencode",
+      "nonzeroJobs": 22,
+      "runsScanned": 30,
+      "actualMinutes": 10.45,
+      "billedMinutes": 28,
+      "roundingWastePct": 62.7
+    },
+    {
+      "repo": "Shubhamsaboo/awesome-llm-apps",
+      "nonzeroJobs": 141,
+      "runsScanned": 30,
+      "actualMinutes": 66.6,
+      "billedMinutes": 146,
+      "roundingWastePct": 54.4
+    },
+    {
+      "repo": "TheAlgorithms/Python",
+      "nonzeroJobs": 27,
+      "runsScanned": 30,
+      "actualMinutes": 14.95,
+      "billedMinutes": 32,
+      "roundingWastePct": 53.3
+    },
+    {
+      "repo": "react/react",
+      "nonzeroJobs": 24,
+      "runsScanned": 30,
+      "actualMinutes": 16.57,
+      "billedMinutes": 32,
+      "roundingWastePct": 48.2
+    },
+    {
+      "repo": "EbookFoundation/free-programming-books",
+      "nonzeroJobs": 42,
+      "runsScanned": 30,
+      "actualMinutes": 35.05,
+      "billedMinutes": 66,
+      "roundingWastePct": 46.9
+    },
+    {
+      "repo": "github/gitignore",
+      "nonzeroJobs": 21,
+      "runsScanned": 30,
+      "actualMinutes": 15.65,
+      "billedMinutes": 29,
+      "roundingWastePct": 46.0
+    },
+    {
+      "repo": "golang/go",
+      "nonzeroJobs": 30,
+      "runsScanned": 30,
+      "actualMinutes": 16.45,
+      "billedMinutes": 30,
+      "roundingWastePct": 45.2
+    },
+    {
+      "repo": "krahets/hello-algo",
+      "nonzeroJobs": 336,
+      "runsScanned": 30,
+      "actualMinutes": 216.83,
+      "billedMinutes": 386,
+      "roundingWastePct": 43.8
+    },
+    {
+      "repo": "avelino/awesome-go",
+      "nonzeroJobs": 33,
+      "runsScanned": 30,
+      "actualMinutes": 28.25,
+      "billedMinutes": 47,
+      "roundingWastePct": 39.9
+    },
+    {
+      "repo": "langgenius/dify",
+      "nonzeroJobs": 49,
+      "runsScanned": 30,
+      "actualMinutes": 57.23,
+      "billedMinutes": 92,
+      "roundingWastePct": 37.8
+    },
+    {
+      "repo": "langchain-ai/langchain",
+      "nonzeroJobs": 226,
+      "runsScanned": 30,
+      "actualMinutes": 213.22,
+      "billedMinutes": 342,
+      "roundingWastePct": 37.7
+    },
+    {
+      "repo": "nextlevelbuilder/ui-ux-pro-max-skill",
+      "nonzeroJobs": 45,
+      "runsScanned": 30,
+      "actualMinutes": 49.85,
+      "billedMinutes": 77,
+      "roundingWastePct": 35.3
+    },
+    {
+      "repo": "clash-verge-rev/clash-verge-rev",
+      "nonzeroJobs": 21,
+      "runsScanned": 30,
+      "actualMinutes": 26.87,
+      "billedMinutes": 41,
+      "roundingWastePct": 34.5
+    },
+    {
+      "repo": "firecrawl/firecrawl",
+      "nonzeroJobs": 48,
+      "runsScanned": 30,
+      "actualMinutes": 56.13,
+      "billedMinutes": 85,
+      "roundingWastePct": 34.0
+    },
+    {
+      "repo": "open-webui/open-webui",
+      "nonzeroJobs": 109,
+      "runsScanned": 30,
+      "actualMinutes": 153.63,
+      "billedMinutes": 231,
+      "roundingWastePct": 33.5
+    },
+    {
+      "repo": "ultraworkers/claw-code",
+      "nonzeroJobs": 90,
+      "runsScanned": 30,
+      "actualMinutes": 144.08,
+      "billedMinutes": 203,
+      "roundingWastePct": 29.0
+    },
+    {
+      "repo": "vinta/awesome-python",
+      "nonzeroJobs": 42,
+      "runsScanned": 30,
+      "actualMinutes": 36.62,
+      "billedMinutes": 51,
+      "roundingWastePct": 28.2
+    },
+    {
+      "repo": "Snailclimb/JavaGuide",
+      "nonzeroJobs": 29,
+      "runsScanned": 30,
+      "actualMinutes": 38.85,
+      "billedMinutes": 53,
+      "roundingWastePct": 26.7
+    },
+    {
+      "repo": "microsoft/vscode",
+      "nonzeroJobs": 25,
+      "runsScanned": 30,
+      "actualMinutes": 44.65,
+      "billedMinutes": 60,
+      "roundingWastePct": 25.6
+    },
+    {
+      "repo": "f/prompts.chat",
+      "nonzeroJobs": 27,
+      "runsScanned": 30,
+      "actualMinutes": 58.07,
+      "billedMinutes": 77,
+      "roundingWastePct": 24.6
+    },
+    {
+      "repo": "ytdl-org/youtube-dl",
+      "nonzeroJobs": 64,
+      "runsScanned": 11,
+      "actualMinutes": 97.13,
+      "billedMinutes": 128,
+      "roundingWastePct": 24.1
+    },
+    {
+      "repo": "CyC2018/CS-Notes",
+      "nonzeroJobs": 26,
+      "runsScanned": 30,
+      "actualMinutes": 19.87,
+      "billedMinutes": 26,
+      "roundingWastePct": 23.6
+    },
+    {
+      "repo": "Leonxlnx/taste-skill",
+      "nonzeroJobs": 45,
+      "runsScanned": 30,
+      "actualMinutes": 65.5,
+      "billedMinutes": 82,
+      "roundingWastePct": 20.1
+    },
+    {
+      "repo": "pbakaus/impeccable",
+      "nonzeroJobs": 59,
+      "runsScanned": 30,
+      "actualMinutes": 149.68,
+      "billedMinutes": 182,
+      "roundingWastePct": 17.8
+    },
+    {
+      "repo": "microsoft/PowerToys",
+      "nonzeroJobs": 30,
+      "runsScanned": 30,
+      "actualMinutes": 106.1,
+      "billedMinutes": 127,
+      "roundingWastePct": 16.5
+    },
+    {
+      "repo": "Genymobile/scrcpy",
+      "nonzeroJobs": 46,
+      "runsScanned": 3,
+      "actualMinutes": 146.68,
+      "billedMinutes": 175,
+      "roundingWastePct": 16.2
+    },
+    {
+      "repo": "debpalash/VoiceStudio",
+      "nonzeroJobs": 45,
+      "runsScanned": 30,
+      "actualMinutes": 142.5,
+      "billedMinutes": 169,
+      "roundingWastePct": 15.7
+    },
+    {
+      "repo": "Comfy-Org/ComfyUI",
+      "nonzeroJobs": 29,
+      "runsScanned": 30,
+      "actualMinutes": 104.57,
+      "billedMinutes": 123,
+      "roundingWastePct": 15.0
+    },
+    {
+      "repo": "farion1231/cc-switch",
+      "nonzeroJobs": 89,
+      "runsScanned": 30,
+      "actualMinutes": 380.63,
+      "billedMinutes": 439,
+      "roundingWastePct": 13.3
+    },
+    {
+      "repo": "Graphify-Labs/graphify",
+      "nonzeroJobs": 36,
+      "runsScanned": 30,
+      "actualMinutes": 144.1,
+      "billedMinutes": 164,
+      "roundingWastePct": 12.1
+    },
+    {
+      "repo": "langflow-ai/langflow",
+      "nonzeroJobs": 360,
+      "runsScanned": 30,
+      "actualMinutes": 1517.85,
+      "billedMinutes": 1713,
+      "roundingWastePct": 11.4
+    },
+    {
+      "repo": "freeCodeCamp/freeCodeCamp",
+      "nonzeroJobs": 116,
+      "runsScanned": 30,
+      "actualMinutes": 683.67,
+      "billedMinutes": 747,
+      "roundingWastePct": 8.5
+    },
+    {
+      "repo": "tensorflow/tensorflow",
+      "nonzeroJobs": 48,
+      "runsScanned": 30,
+      "actualMinutes": 248.18,
+      "billedMinutes": 271,
+      "roundingWastePct": 8.4
+    },
+    {
+      "repo": "harry0703/MoneyPrinterTurbo",
+      "nonzeroJobs": 105,
+      "runsScanned": 30,
+      "actualMinutes": 726.78,
+      "billedMinutes": 782,
+      "roundingWastePct": 7.1
+    },
+    {
+      "repo": "rustdesk/rustdesk",
+      "nonzeroJobs": 36,
+      "runsScanned": 30,
+      "actualMinutes": 383.47,
+      "billedMinutes": 409,
+      "roundingWastePct": 6.2
     }
-  ],
-  "totals": {
-    "repoCount": 7,
-    "runsScanned": 440,
-    "linuxJobs": 1787,
-    "actualMinutes": 2082.83,
-    "billedMinutes": 2986,
-    "roundingWasteMinutes": 903.17,
-    "roundingWastePct": 30.2,
-    "githubLinuxUsd": 17.92,
-    "solvelangLinuxUsd": 8.35,
-    "linuxSavingsUsd": 9.57,
-    "linuxSavingsPct": 53.4
-  }
+  ]
 }
