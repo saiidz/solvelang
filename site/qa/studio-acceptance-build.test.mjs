@@ -99,12 +99,25 @@ test("security headers live in customHttp.yml, not the ignored amplify.yml block
     "Referrer-Policy",
     "Permissions-Policy",
     "X-Frame-Options",
-    "Content-Security-Policy-Report-Only",
+    "Content-Security-Policy",
   ]) {
     assert.ok(headers.includes(key), `customHttp.yml must set ${key}`);
   }
-  // CSP is report-only until a clean window proves enforcement is safe.
-  assert.ok(!headers.includes("- key: 'Content-Security-Policy'\n"), "CSP must not be enforced yet");
+  // CSP enforced Dec 24, 2026: the report-only window had no collector
+  // (no report-uri/report-to), so readiness was proven by headless
+  // enforced-equivalent probe (7/7 pages clean). Guard the widened
+  // origins the served site actually loads so enforcement cannot
+  // silently regress to breaking Clarity/GA4/Stripe/PostHog.
+  assert.ok(!headers.includes("- key: 'Content-Security-Policy-Report-Only'"), "CSP must stay enforced, not report-only");
+  for (const origin of [
+    "https://scripts.clarity.ms",
+    "https://www.google-analytics.com",
+    "https://m.stripe.network",
+    "https://*.posthog.com",
+    "https://challenges.cloudflare.com",
+  ]) {
+    assert.ok(headers.includes(origin), `CSP must allow ${origin}`);
+  }
   // Amplify ignores customHeaders in the build spec; keep them out of it.
   assert.ok(!spec.includes("customHeaders:"), "amplify.yml must not carry the ignored customHeaders block");
 });

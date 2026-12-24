@@ -35,49 +35,88 @@ export function classifyJob(labels = [], runnerName = "") {
   return { excluded: "unknown-runner" };
 }
 
-/** Actual run seconds for a completed job, or null if not measurable. */
+/** Actual run seconds for a completed job that ran, or null if skipped/unmeasurable. */
 export function jobSeconds(job) {
-  if (!job || job.status !== "completed" || !job.started_at || !job.completed_at) return null;
+  if (!job || job.status !== "completed" || job.conclusion === "skipped") return null;
+  if (!job.started_at || !job.completed_at) return null;
   const sec = (Date.parse(job.completed_at) - Date.parse(job.started_at)) / 1000;
-  return Number.isFinite(sec) && sec >= 0 ? sec : null;
+  return Number.isFinite(sec) && sec > 0 ? sec : null;
 }
 
 /** GitHub billed minutes for one job: rounded up to the next whole minute. */
 export function billedMinutes(seconds) {
-  return Math.ceil(seconds / 60);
+  return seconds <= 0 ? 0 : Math.ceil(seconds / 60);
 }
 
-/** SolveLang cost for one job: per-second, 10s minimum. */
+/** SolveLang cost for one Linux job: per-second, 10s minimum. */
 export function solvelangCost(seconds) {
   return (Math.max(seconds, SOLVELANG_MIN_SECONDS) / 60) * SOLVELANG_USD_PER_MIN;
 }
 
-/** Summarize normalized entries: [{ seconds, os|null, excluded? }] */
+/** Summarize normalized entries: [{ seconds, os|null, excluded? }].
+ *  SolveLang runners are Linux-only today, so SolveLang pricing and savings
+ *  are computed on Linux jobs only; Windows/macOS jobs are reported at GitHub
+ *  rates without a SolveLang comparison. */
 export function summarize(entries) {
-  const r = {
+  const linux = {
     jobs: 0, actualSeconds: 0, billedMinutes: 0,
-    githubCost: 0, solvelangCost: 0, excluded: {},
+    githubCost: 0, solvelangCost: 0,
   };
+  const nonLinux = {
+    jobs: 0, actualSeconds: 0, billedMinutes: 0, githubCost: 0,
+  };
+  const excluded = {};
   for (const e of entries) {
     if (!e.os) {
       const k = e.excluded || "unknown-runner";
-      r.excluded[k] = (r.excluded[k] || 0) + 1;
+      excluded[k] = (excluded[k] || 0) + 1;
       continue;
     }
-    r.jobs += 1;
-    r.actualSeconds += e.seconds;
     const bm = billedMinutes(e.seconds);
-    r.billedMinutes += bm;
-    r.githubCost += bm * GITHUB_RATES_USD_PER_MIN[e.os];
-    r.solvelangCost += solvelangCost(e.seconds);
+    const ghCost = bm * GITHUB_RATES_USD_PER_MIN[e.os];
+    if (e.os === "linux") {
+      linux.jobs += 1;
+      linux.actualSeconds += e.seconds;
+      linux.billedMinutes += bm;
+      linux.githubCost += ghCost;
+      linux.solvelangCost += solvelangCost(e.seconds);
+    } else {
+      nonLinux.jobs += 1;
+      nonLinux.actualSeconds += e.seconds;
+      nonLinux.billedMinutes += bm;
+      nonLinux.githubCost += ghCost;
+    }
   }
-  r.actualMinutes = r.actualSeconds / 60;
-  // Share of billed minutes that rounding added (billed but never run).
-  r.roundingWastePct = r.billedMinutes > 0
-    ? ((r.billedMinutes - r.actualMinutes) / r.billedMinutes) * 100 : 0;
-  r.savings = r.githubCost - r.solvelangCost;
-  r.savingsPct = r.githubCost > 0 ? (r.savings / r.githubCost) * 100 : 0;
-  return r;
+  linux.actualMinutes = linux.actualSeconds / 60;
+  linux.roundingWastePct = linux.billedMinutes > 0
+    ? ((linux.billedMinutes - linux.actualMinutes) / linux.billedMinutes) * 100 : 0;
+  linux.savings = linux.githubCost - linux.solvelangCost;
+  linux.savingsPct = linux.githubCost > 0 ? (linux.savings / linux.githubCost) * 100 : 0;
+
+  nonLinux.actualMinutes = nonLinux.actualSeconds / 60;
+
+  const jobs = linux.jobs + nonLinux.jobs;
+  const actualSeconds = linux.actualSeconds + nonLinux.actualSeconds;
+  const actualMinutes = actualSeconds / 60;
+  const totalBilledMinutes = linux.billedMinutes + nonLinux.billedMinutes;
+  const githubCost = linux.githubCost + nonLinux.githubCost;
+  const roundingWastePct = totalBilledMinutes > 0
+    ? ((totalBilledMinutes - actualMinutes) / totalBilledMinutes) * 100 : 0;
+
+  return {
+    jobs,
+    actualSeconds,
+    actualMinutes,
+    billedMinutes: totalBilledMinutes,
+    roundingWastePct,
+    githubCost,
+    solvelangCost: linux.solvelangCost,
+    savings: linux.savings,
+    savingsPct: linux.savingsPct,
+    linux,
+    nonLinux,
+    excluded,
+  };
 }
 
 const fmt = (n, d = 2) => n.toLocaleString("en-US", { minimumFractionDigits: d, maximumFractionDigits: d });
@@ -85,14 +124,22 @@ const money = (n) => `$${fmt(n)}`;
 
 export function formatReport(report, { markdown = false } = {}) {
   const s = report.summary;
+  const l = s.linux;
+  const nl = s.nonLinux;
   const excludedTotal = Object.values(s.excluded).reduce((a, b) => a + b, 0);
   const excludedLine = excludedTotal
     ? `Excluded (not estimated): ${Object.entries(s.excluded).map(([k, v]) => `${v} ${k}`).join(", ")}`
     : "Excluded (not estimated): none";
+  const nonLinuxNote = nl.jobs > 0
+    ? `Non-Linux GitHub jobs (Windows/macOS — SolveLang is Linux-only today): ${nl.jobs} jobs, ${fmt(nl.billedMinutes, 0)} billed min, ${money(nl.githubCost)} GitHub list cost (not priced on SolveLang).`
+    : null;
   const trunc = report.truncated
     ? ` Note: capped at ${MAX_RUNS} runs — older runs in the window were not counted.`
     : "";
-  const free = "SolveLang includes 300 free minutes to start: https://solve-lang.com";
+  const free = "SolveLang includes 300 free Standard minutes on first GitHub connect: https://www.solve-lang.com/pricing/";
+  const linuxSavingsCell = l.jobs > 0
+    ? `${money(l.savings)} (${fmt(l.savingsPct, 1)}%)`
+    : "n/a (no Linux jobs in sample)";
   if (markdown) {
     return [
       `## CI cost check — ${report.repo} (last ${report.days} days)`,
@@ -100,14 +147,15 @@ export function formatReport(report, { markdown = false } = {}) {
       "| Metric | Value |",
       "| --- | ---: |",
       `| Workflow runs scanned | ${report.runsScanned} |`,
-      `| Completed jobs estimated | ${s.jobs} |`,
-      `| Actual run time | ${fmt(s.actualMinutes)} min |`,
-      `| GitHub billed time (per-job minute rounding) | ${fmt(s.billedMinutes, 0)} min |`,
-      `| Rounding waste (share of billed minutes never run) | ${fmt(s.roundingWastePct, 1)}% |`,
-      `| GitHub cost (standard runners) | ${money(s.githubCost)} |`,
-      `| SolveLang cost (per-second, 10s min/job) | ${money(s.solvelangCost)} |`,
-      `| Savings | ${money(s.savings)} (${fmt(s.savingsPct, 1)}%) |`,
+      `| Completed Linux jobs estimated | ${l.jobs} |`,
+      `| Linux actual run time | ${fmt(l.actualMinutes)} min |`,
+      `| Linux GitHub billed time (per-job minute rounding) | ${fmt(l.billedMinutes, 0)} min |`,
+      `| Linux rounding waste (share of billed minutes never run) | ${fmt(l.roundingWastePct, 1)}% |`,
+      `| GitHub Linux cost ($0.006/min list rate) | ${money(l.githubCost)} |`,
+      `| SolveLang Standard cost ($0.004/min, per-second, 10s min/job) | ${money(l.solvelangCost)} |`,
+      `| Linux savings | ${linuxSavingsCell} |`,
       "",
+      ...(nonLinuxNote ? [nonLinuxNote, ""] : []),
       `${excludedLine}.${trunc}`,
       "",
       free,
@@ -117,13 +165,14 @@ export function formatReport(report, { markdown = false } = {}) {
   return [
     `CI cost check — ${report.repo} (last ${report.days} days)`,
     `  Workflow runs scanned:        ${report.runsScanned}${report.truncated ? ` (capped at ${MAX_RUNS}; older runs in window not counted)` : ""}`,
-    `  Completed jobs estimated:     ${s.jobs}`,
-    `  Actual run time:              ${fmt(s.actualMinutes)} min`,
-    `  GitHub billed time:           ${fmt(s.billedMinutes, 0)} min  (each job rounded up to a whole minute)`,
-    `  Rounding waste:               ${fmt(s.roundingWastePct, 1)}% of billed minutes never ran`,
-    `  GitHub cost:                  ${money(s.githubCost)}  (standard runners: Linux $0.006, Windows $0.010, macOS $0.062 /min)`,
-    `  SolveLang cost:               ${money(s.solvelangCost)}  (per-second at $0.004/min, 10s minimum per job)`,
-    `  Savings:                      ${money(s.savings)} (${fmt(s.savingsPct, 1)}%)`,
+    `  Completed Linux jobs:         ${l.jobs}`,
+    `  Linux actual run time:        ${fmt(l.actualMinutes)} min`,
+    `  Linux GitHub billed time:     ${fmt(l.billedMinutes, 0)} min  (each job rounded up to a whole minute)`,
+    `  Linux rounding waste:         ${fmt(l.roundingWastePct, 1)}% of billed minutes never ran`,
+    `  GitHub Linux cost:            ${money(l.githubCost)}  (standard 2-core Linux list rate: $0.006/min)`,
+    `  SolveLang Standard cost:      ${money(l.solvelangCost)}  (per-second at $0.004/min, 10s minimum per job)`,
+    `  Linux savings:                ${linuxSavingsCell}`,
+    ...(nonLinuxNote ? [`  ${nonLinuxNote}`] : []),
     `  ${excludedLine}`,
     `  ${free}`,
     "",
@@ -131,6 +180,9 @@ export function formatReport(report, { markdown = false } = {}) {
 }
 
 // ---------- GitHub API (read-only GETs, api.github.com only) ----------
+
+const sleep = (ms) => new Promise((r) => setTimeout(r, ms));
+const RETRYABLE_STATUS = new Set([502, 503, 504]);
 
 function findToken() {
   if (process.env.GITHUB_TOKEN) return process.env.GITHUB_TOKEN;
@@ -141,28 +193,34 @@ function findToken() {
   } catch { return null; }
 }
 
-async function ghGet(path, token) {
-  const res = await fetch(`${API}${path}`, {
-    headers: {
-      Accept: "application/vnd.github+json",
-      "X-GitHub-Api-Version": "2022-11-28",
-      "User-Agent": "@solvelang/ci-check",
-      ...(token ? { Authorization: `Bearer ${token}` } : {}),
-    },
-  });
-  if (res.status === 404)
-    throw new Error("Repository not found, or it is private and your token has no access to it.");
-  if (res.status === 403 || res.status === 429) {
-    const remaining = res.headers.get("x-ratelimit-remaining");
-    const reset = res.headers.get("x-ratelimit-reset");
-    if (remaining === "0" || res.status === 429) {
-      const when = reset ? new Date(Number(reset) * 1000).toLocaleString() : "unknown";
-      throw new Error(`GitHub API rate limit reached. Resets at ${when}. Set GITHUB_TOKEN (or run \`gh auth login\`) for a higher limit.`);
+async function ghGet(path, token, attempts = 3) {
+  for (let attempt = 1; attempt <= attempts; attempt++) {
+    const res = await fetch(`${API}${path}`, {
+      headers: {
+        Accept: "application/vnd.github+json",
+        "X-GitHub-Api-Version": "2022-11-28",
+        "User-Agent": "@solvelang/ci-check",
+        ...(token ? { Authorization: `Bearer ${token}` } : {}),
+      },
+    });
+    if (res.status === 404)
+      throw new Error("Repository not found, or it is private and your token has no access to it.");
+    if (res.status === 403 || res.status === 429) {
+      const remaining = res.headers.get("x-ratelimit-remaining");
+      const reset = res.headers.get("x-ratelimit-reset");
+      if (remaining === "0" || res.status === 429) {
+        const when = reset ? new Date(Number(reset) * 1000).toLocaleString() : "unknown";
+        throw new Error(`GitHub API rate limit reached. Resets at ${when}. Set GITHUB_TOKEN (or run \`gh auth login\`) for a higher limit.`);
+      }
+      throw new Error("GitHub API returned 403 (forbidden). Your token may lack access to this repository.");
     }
-    throw new Error("GitHub API returned 403 (forbidden). Your token may lack access to this repository.");
+    if (RETRYABLE_STATUS.has(res.status) && attempt < attempts) {
+      await sleep(attempt * 400);
+      continue;
+    }
+    if (!res.ok) throw new Error(`GitHub API error: HTTP ${res.status} on ${path.split("?")[0]}`);
+    return res.json();
   }
-  if (!res.ok) throw new Error(`GitHub API error: HTTP ${res.status} on ${path.split("?")[0]}`);
-  return res.json();
 }
 
 async function fetchRuns(repo, days, token) {
@@ -219,11 +277,14 @@ export function parseArgs(argv) {
   return opts;
 }
 
-const HELP = `Usage: npx @solvelang/ci-check <owner/repo> [--days 30] [--markdown] [--json]
+const HELP = `Usage: node packages/ci-check/index.mjs <owner/repo> [--days 30] [--markdown] [--json]
+       (or \`npx @solvelang/ci-check <owner/repo>\` once published to npm)
 
-Read-only: compares what your GitHub Actions jobs cost under GitHub's
-per-job minute rounding vs SolveLang per-second billing ($0.004/min,
-10s minimum per job). Runs locally; only calls api.github.com.
+Read-only: compares what your GitHub Actions Linux jobs cost under GitHub's
+per-job minute rounding ($0.006/min) vs SolveLang Standard per-second billing
+($0.004/min, 10s minimum per job). Windows/macOS jobs are reported at GitHub
+rates without a SolveLang comparison (SolveLang is Linux-only today).
+Runs locally; only calls api.github.com.
 
 Options:
   --repo <owner/repo>  Repository (or pass it as the first argument)
@@ -235,7 +296,7 @@ Options:
 Auth: uses GITHUB_TOKEN / GH_TOKEN, else \`gh auth token\`. Public repos
 work without a token (lower GitHub rate limit). The token is never printed
 and nothing is sent to SolveLang servers.
-300 free minutes to start: https://solve-lang.com
+300 free Standard minutes on first GitHub connect: https://www.solve-lang.com/pricing/
 `;
 
 export async function main(argv = process.argv.slice(2)) {
@@ -253,11 +314,18 @@ export async function main(argv = process.argv.slice(2)) {
     console.error("Note: no GitHub token found (GITHUB_TOKEN / gh auth). Continuing unauthenticated — public repos only, lower rate limit.");
   try {
     const { runs, truncated } = await fetchRuns(opts.repo, opts.days, token);
-    const jobLists = await mapLimit(runs, 16, (r) => fetchJobs(opts.repo, r.id, token));
+    const jobLists = await mapLimit(runs, 6, (r) => fetchJobs(opts.repo, r.id, token));
     const entries = [];
     for (const job of jobLists.flat()) {
+      if (job && job.status === "completed" && job.conclusion === "skipped") {
+        entries.push({ seconds: 0, excluded: "skipped" });
+        continue;
+      }
       const seconds = jobSeconds(job);
-      if (seconds === null) continue;
+      if (seconds === null) {
+        if (job && job.status === "completed") entries.push({ seconds: 0, excluded: "zero-duration" });
+        continue;
+      }
       entries.push({ seconds, ...classifyJob(job.labels, job.runner_name) });
     }
     const report = {

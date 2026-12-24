@@ -31,43 +31,54 @@ test("OS classification from labels, exclusions named", () => {
   assert.deepEqual(classifyJob([], "macos-runner-1"), { os: "macos" });
 });
 
-test("jobSeconds only for completed jobs with both timestamps", () => {
-  const base = { status: "completed", started_at: "2026-12-24T00:00:00Z", completed_at: "2026-12-24T00:01:30Z" };
+test("jobSeconds excludes skipped, zero-duration, and incomplete jobs", () => {
+  const base = { status: "completed", conclusion: "success", started_at: "2026-12-24T00:00:00Z", completed_at: "2026-12-24T00:01:30Z" };
   assert.equal(jobSeconds(base), 90);
+  assert.equal(jobSeconds({ ...base, conclusion: "skipped" }), null);
+  assert.equal(jobSeconds({ ...base, completed_at: "2026-12-24T00:00:00Z" }), null);
   assert.equal(jobSeconds({ ...base, status: "in_progress" }), null);
   assert.equal(jobSeconds({ ...base, completed_at: null }), null);
 });
 
-test("summarize: OS rates, waste, savings, excluded counted", () => {
+test("summarize: Linux priced on SolveLang; Windows/macOS stay GitHub-only", () => {
   const s = summarize([
-    { seconds: 30, os: "linux" },     // billed 1 min × $0.006
-    { seconds: 61, os: "windows" },   // billed 2 min × $0.010
-    { seconds: 60, os: "macos" },     // billed 1 min × $0.062
+    { seconds: 30, os: "linux" },     // billed 1 min × $0.006 vs SolveLang 30s × $0.004/min = $0.002
+    { seconds: 61, os: "windows" },   // billed 2 min × $0.010 (not priced on SolveLang)
+    { seconds: 60, os: "macos" },     // billed 1 min × $0.062 (not priced on SolveLang)
     { seconds: 120, excluded: "self-hosted" },
+    { seconds: 0, excluded: "skipped" },
   ]);
   assert.equal(s.jobs, 3);
   assert.equal(s.billedMinutes, 4);
   assert.ok(Math.abs(s.githubCost - (0.006 + 0.02 + 0.062)) < 1e-12);
-  assert.ok(Math.abs(s.actualMinutes - 151 / 60) < 1e-12);
-  assert.ok(Math.abs(s.roundingWastePct - ((4 - 151 / 60) / 4) * 100) < 1e-9);
-  assert.ok(Math.abs(s.solvelangCost - ((30 + 61 + 60) / 60) * 0.004) < 1e-12);
-  assert.ok(Math.abs(s.savings - (s.githubCost - s.solvelangCost)) < 1e-12);
-  assert.deepEqual(s.excluded, { "self-hosted": 1 });
+  assert.equal(s.linux.jobs, 1);
+  assert.equal(s.linux.billedMinutes, 1);
+  assert.ok(Math.abs(s.linux.githubCost - 0.006) < 1e-12);
+  assert.ok(Math.abs(s.solvelangCost - (30 / 60) * 0.004) < 1e-12);
+  assert.ok(Math.abs(s.savings - (0.006 - (30 / 60) * 0.004)) < 1e-12);
+  assert.equal(s.nonLinux.jobs, 2);
+  assert.ok(Math.abs(s.nonLinux.githubCost - (0.02 + 0.062)) < 1e-12);
+  assert.deepEqual(s.excluded, { "self-hosted": 1, skipped: 1 });
 });
 
-test("markdown output is a table with savings and free-minutes line", () => {
+test("markdown and plain output separate non-Linux jobs and use canonical URL", () => {
   const report = {
     repo: "acme/app", days: 30, runsScanned: 12, truncated: false,
-    summary: summarize([{ seconds: 45, os: "linux" }]),
+    summary: summarize([
+      { seconds: 45, os: "linux" },
+      { seconds: 90, os: "macos" },
+    ]),
   };
   const md = formatReport(report, { markdown: true });
   assert.match(md, /\| Metric \| Value \|/);
   assert.match(md, /acme\/app/);
-  assert.match(md, /300 free minutes/);
-  assert.match(md, /solve-lang\.com/);
+  assert.match(md, /300 free Standard minutes/);
+  assert.match(md, /https:\/\/www\.solve-lang\.com\/pricing\//);
+  assert.match(md, /SolveLang is Linux-only today/);
   const plain = formatReport(report);
-  assert.match(plain, /Rounding waste:/);
-  assert.match(plain, /Savings:/);
+  assert.match(plain, /Linux rounding waste:/);
+  assert.match(plain, /Linux savings:/);
+  assert.match(plain, /Non-Linux GitHub jobs/);
 });
 
 test("parseArgs: positional repo, flags, defaults", () => {
