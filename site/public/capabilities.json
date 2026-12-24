@@ -50,7 +50,8 @@
         "regular": 20,
         "plus": 50
       },
-      "merge_queue": "runs on the customer's own runners"
+      "merge_queue": "runs on the customer's own runners",
+      "onboarding": "self-serve Enable in the Live Center; assisted onboarding available"
     },
     {
       "name": "Team Context",
@@ -86,6 +87,10 @@
     {
       "name": "Repo Security Scan",
       "url": "https://www.solve-lang.com/security-scan/"
+    },
+    {
+      "name": "Verification Backtest",
+      "url": "https://www.solve-lang.com/verification/backtest/"
     }
   ],
   "machine_readable": {
