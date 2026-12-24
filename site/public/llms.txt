@@ -48,6 +48,9 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [Runner pricing compared](https://www.solve-lang.com/runner-pricing-compared/): Published 2 vCPU Linux runner rates dated and sourced, including where SolveLang is not the cheapest
 - [GitHub Actions alternatives](https://www.solve-lang.com/github-actions-alternatives/): Cheaper CI in adoption order — swap runners first with dated rates, migrate platforms second
 - [Depot alternative](https://www.solve-lang.com/depot-alternative/): Depot plan fee plus headline rate vs per-second minutes with no plan fee, worked example shown
+- [Migrate from BuildJet](https://www.solve-lang.com/migrate-from-buildjet/): BuildJet stopped running jobs March 31, 2026; same bash.004/min headline rate on SolveLang Standard, metered per second instead of rounded up, label and cache cutover shown
+- [Migrate from Cirrus CI](https://www.solve-lang.com/migrate-from-cirrus-ci/): Cirrus CI shut down June 1, 2026; .cirrus.yml Linux tasks translated to GitHub Actions on per-second minutes, macOS/Windows/FreeBSD limits stated
+- [CodeRabbit noise alternative](https://www.solve-lang.com/coderabbit-noise-alternative/): Tune CodeRabbit quiet profile first; if the comment thread itself is the noise, one graded verification receipt instead
 - [Namespace pricing explained](https://www.solve-lang.com/namespace-pricing/): The unit-minute model from Namespace's own pricing, and what the GitHub-matching shape really costs
 - [RunsOn alternative](https://www.solve-lang.com/runson-alternative/): Flat license plus AWS stack vs prepaid per-second minutes with no stack to run
 - [GitHub merge queue vs Mergify vs SolveLang](https://www.solve-lang.com/learn/github-merge-queue-vs-mergify-vs-solvelang/): Availability, price, configuration and audit trail side by side, sources dated
