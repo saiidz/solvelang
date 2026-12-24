@@ -7,7 +7,7 @@ It packages one shared read-only MCP configuration and workflow-review skill for
 - Codex manifest: `.codex-plugin/plugin.json`
 - Claude manifest: `.claude-plugin/plugin.json`
 - MCP configuration: `.mcp.json`
-- shared skill: `skills/solvelang-workflow-review/SKILL.md`
+- shared skills: `skills/solvelang-workflow-review/SKILL.md`, `skills/solvelang-ci-setup/SKILL.md` (one-command Actions bill audit + one-PR `solvelang`-label test for Claude Code / Cursor / Codex)
 
 ## Distribution truth
 
