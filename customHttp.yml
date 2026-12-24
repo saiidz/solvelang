@@ -1,0 +1,169 @@
+# Amplify Hosting custom headers (monorepo format).
+# Migrated Dec 24, 2026 from amplify.yml: AWS moved custom headers out of
+# the build spec, so the amplify.yml customHeaders block was silently
+# ignored and NO security headers were served live (verified by curl -I
+# on /, /pricing/, /account/live-center/, /ci-bill-check/, llms.txt,
+# capabilities.json). This file at the repo root is the operative layer.
+# CSP ships Report-Only first: the previously configured policy omitted
+# PostHog/GTM/Clarity/GitHub-API/verify/runners/MCP origins the site
+# actually calls, so enforcing it as-is would break analytics and
+# account flows. Enforce only after a clean report-only window.
+applications:
+  - appRoot: site
+    customHeaders:
+      - pattern: '**'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy-Report-Only'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
+      - pattern: '/embed/*'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'Content-Security-Policy-Report-Only'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors *"
+      - pattern: '/account/*'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy-Report-Only'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'private, no-store'
+      - pattern: '/account'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy-Report-Only'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'private, no-store'
+      - pattern: '/admin'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy-Report-Only'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'private, no-store'
+      - pattern: '/admin/*'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy-Report-Only'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'private, no-store'
+      - pattern: '/_next/static/*'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy-Report-Only'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'public, max-age=31536000, immutable'
+      - pattern: '/solvelang-logo.svg'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy-Report-Only'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
+      - pattern: '/solvelang-mark.svg'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy-Report-Only'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
+      - pattern: '/icon.svg'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy-Report-Only'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
