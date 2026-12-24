@@ -3,7 +3,7 @@ import Link from "next/link";
 
 export const metadata: Metadata = {
   title: "Technical Evidence",
-  description: "SolveLang full-project completion evidence: requirement-by-requirement status, verification evidence, and remaining acceptance gates, re-audited 2026-09-22.",
+  description: "SolveLang technical evidence: receipts scoreboard (117 findings, 0 false verified labels, November 28, 2026), the anti-noise specification, MCP v0.5.0 scope, and requirement-by-requirement completion status.",
   alternates: { canonical: "https://www.solve-lang.com/technical-evidence/" },
 };
 
@@ -29,6 +29,43 @@ export default function TechnicalEvidencePage() {
         <div className="mt-10 space-y-4 leading-7 text-body">
           <p>Repository source status was re-audited on 2026-09-22 at main <code className={code}>59ab9ff271850454a2029495c2faf34cb93a10c7</code> after #945. Production/runtime and native-platform observations below were checked on 2026-09-20 through main <code className={code}>632b6ff82f2f54babe46e4e11e672675e4ca838e</code> (#938–#942); each external observation is separately identified and keeps its own collection date. The goal includes the existing roadmap and requested Studio account persistence. It excludes the separately deferred Solve Runners/Solblend product and does not invent a 1.0 language/platform promise. Completion requires evidence, not a percentage estimate or a count of merged PRs.</p>
         </div>
+
+        <section aria-labelledby="receipts-scoreboard" className="mt-12">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-accent">Public proof · November 28, 2026</p>
+          <h2 id="receipts-scoreboard" className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">Receipts scoreboard</h2>
+          <p className="mt-4 leading-7 text-body">Thirteen real pull requests graded by the same machinery a customer installs: 8 live by the deployed check on its proof repository and 5 through the receipt path, audited by hand. The unverified share is published rather than hidden, and a false &ldquo;verified&rdquo; label is counted as a defect.</p>
+          <div className="mt-6 grid grid-cols-2 gap-3 sm:gap-4 lg:grid-cols-4">
+            <div className="min-w-0 rounded-2xl border border-line bg-panel p-4 sm:p-5">
+              <p className="text-3xl font-semibold tracking-tight text-accent">13</p>
+              <p className="mt-2 text-sm leading-6 text-body">real PRs graded</p>
+            </div>
+            <div className="min-w-0 rounded-2xl border border-line bg-panel p-4 sm:p-5">
+              <p className="text-3xl font-semibold tracking-tight text-accent">117</p>
+              <p className="mt-2 text-sm leading-6 text-body">graded findings</p>
+            </div>
+            <div className="min-w-0 rounded-2xl border border-line bg-panel p-4 sm:p-5">
+              <p className="text-3xl font-semibold tracking-tight text-accent">19.7%</p>
+              <p className="mt-2 text-sm leading-6 text-body">unverified, published</p>
+            </div>
+            <div className="min-w-0 rounded-2xl border border-line bg-panel p-4 sm:p-5">
+              <p className="text-3xl font-semibold tracking-tight text-accent">0</p>
+              <p className="mt-2 text-sm leading-6 text-body">false &ldquo;verified&rdquo; labels</p>
+            </div>
+          </div>
+          <p className="mt-5 leading-7 text-body">Defective PRs caught: 3 of 3. Clean PRs falsely blocked: 0 of 5. Scope: the dated public-proof dataset behind the <Link className={ext} href="/verification/proof/">proof page</Link>, with the <Link className={ext} href="/verification/backtest/">full backtest</Link> and <Link className={ext} href="/verification/methodology/">methodology</Link> published alongside it. These are November 2026 proof numbers, not a live counter.</p>
+        </section>
+
+        <section aria-labelledby="anti-noise-specification" className="mt-12 rounded-2xl border border-line bg-panel p-5 sm:p-6">
+          <p className="text-sm font-semibold uppercase tracking-[0.18em] text-accent">Specification — not a shipped-backend claim</p>
+          <h2 id="anti-noise-specification" className="mt-3 text-2xl font-semibold tracking-tight sm:text-3xl">Anti-noise specification</h2>
+          <p className="mt-4 leading-7 text-body">This section states the anti-noise rules the receipts above are graded against. It does not claim a separate anti-noise backend is shipped; no such backend claim is made on this page.</p>
+          <ul className="mt-4 list-disc space-y-3 pl-6 leading-7 text-body">
+            <li><strong className="text-ink">Grade every finding.</strong> Each finding is verified, failed, or unverified. The unverified share is published — never hidden, and never dressed up as verified.</li>
+            <li><strong className="text-ink">Zero tolerance for false &ldquo;verified&rdquo;.</strong> The scoreboard above is 0 false &ldquo;verified&rdquo; labels across 117 findings. A false verified label is a defect, not noise to average away.</li>
+            <li><strong className="text-ink">Only blocking evidence blocks.</strong> Defective PRs caught and clean PRs falsely blocked are both published (3 of 3 and 0 of 5 above), so noise that blocks clean work stays visible.</li>
+            <li><strong className="text-ink">Report-only by default.</strong> Enforce mode is a repository&rsquo;s own config choice, and every run is written to an audit log with its receipt.</li>
+          </ul>
+        </section>
 
         <div className="mt-10 overflow-x-auto">
           <table className="w-full border-collapse text-left text-sm leading-6 text-body">
@@ -57,8 +94,8 @@ export default function TechnicalEvidencePage() {
               </tr>
               <tr>
                 <td className={td}>MCP v0.5.0 publication (current; v0.3.0 was the historical release audited 2026-09-22)</td>
-                <td className={td}>Confirmed npm registry and published GitHub Release</td>
-                <td className={td}>Does not prove marketplace installation</td>
+                <td className={td}>Published on npm and GitHub, verified 2026-11-30. Scope: <code className={code}>@solvelang/mcp-server@0.5.0</code> distributes the tagged release source; later main changes require a separate versioned release.</td>
+                <td className={td}>Does not prove managed-workspace marketplace installation or public Plugin Directory listing; both remain unverified</td>
               </tr>
               <tr>
                 <td className={td}>Studio account saving</td>
@@ -141,6 +178,8 @@ export default function TechnicalEvidencePage() {
               <li><a className={ext} href="https://github.com/saiidz/solvelang/pull/941">Native qualification #941</a> and <a className={ext} href="https://github.com/saiidz/solvelang/actions/runs/35530427540">both-platform run</a>.</li>
               <li>Native workflow artifact IDs: Windows <code className={code}>10611202508</code>; macOS ARM64 <code className={code}>10610698792</code>. These expire after 14 days and are qualification evidence, not public releases.</li>
               <li><a className={ext} href="https://github.com/saiidz/solvelang/rules/18206723">Main ruleset</a></li>
+              <li><Link className={ext} href="/verification/proof/">Verification proof</Link>, <Link className={ext} href="/verification/backtest/">backtest</Link>, and <Link className={ext} href="/verification/methodology/">methodology</Link> — the dated November 28, 2026 receipts scoreboard above (13 PRs, 117 findings, 19.7% unverified, 0 false &ldquo;verified&rdquo; labels).</li>
+              <li><a className={ext} href="https://github.com/saiidz/solvelang/releases/tag/v0.5.0">MCP v0.5.0 release</a> (verified 2026-11-30; tagged-source scope only)</li>
               <li><a className={ext} href="https://github.com/saiidz/solvelang/releases/tag/v0.3.0">MCP v0.3.0 release (historical)</a></li>
               <li>npm read: <code className={code}>npm view @solvelang/mcp-server@0.3.0 version dist.integrity dist.tarball --json</code></li>
               <li>npm integrity: <code className={code}>sha512-aOH/Sg6OF17sePGlnoJ6hfFdEY4tL1Wj/ZW8A3ZmpZg9doFJpCC4IUTmhWnTZZY8iToc5y52+n9+Cu/Z68xUlA==</code></li>
