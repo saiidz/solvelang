@@ -22,8 +22,32 @@ function Paragraphs({ lines }: { lines: readonly string[] }) {
 }
 
 export function LearnArticle({ entry }: { entry: LearnEntry }) {
+  const url = "https://www.solve-lang.com/learn/" + entry.slug + "/";
+  const jsonLd = [
+    {
+      "@context": "https://schema.org",
+      "@type": "Article",
+      headline: entry.title,
+      description: entry.summary,
+      author: { "@type": "Organization", name: entry.author },
+      publisher: { "@type": "Organization", name: "SolveLang", url: "https://www.solve-lang.com/" },
+      mainEntityOfPage: url,
+    },
+    {
+      "@context": "https://schema.org",
+      "@type": "FAQPage",
+      mainEntity: [
+        {
+          "@type": "Question",
+          name: entry.question,
+          acceptedAnswer: { "@type": "Answer", text: entry.summary },
+        },
+      ],
+    },
+  ];
   return (
     <main className="min-h-screen bg-panel text-ink">
+      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
       <section className="mx-auto max-w-4xl px-6 py-20">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">Learn</p>
         <h1 className="mt-4 text-4xl font-semibold">{entry.title}</h1>
