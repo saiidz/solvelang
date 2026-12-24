@@ -380,7 +380,7 @@ export default function ServicesPage() {
           <p className="mt-6 leading-7 text-body">SolveLang is operated by <strong>UPCOMINGSOUNDS S.R.L.</strong>, Bucharest, Romania. Support: <a href="mailto:hello@solve-lang.com" className="font-semibold text-accent underline underline-offset-4 hover:text-ink">hello@solve-lang.com</a>.</p>
         </section>
 
-        <p className="mt-10 text-center text-sm leading-6 text-muted">UPCOMINGSOUNDS S.R.L. is the operator and merchant for paid services; Stripe processes payments. Purchases happen only on SolveLang&apos;s own pages.</p>
+        <p className="mt-10 text-center text-sm leading-6 text-muted">UPCOMINGSOUNDS S.R.L. is the operator and merchant for paid services; Stripe processes payments. Purchases happen only on SolveLang&apos;s own pages. How we protect your code — fresh single-job machines, merge governance that never checks out your code, embedded checkout — is on the <Link href="/security/" className="font-semibold text-accent underline underline-offset-4 hover:text-ink">security page</Link>.</p>
       </div>
     </main>
   );
