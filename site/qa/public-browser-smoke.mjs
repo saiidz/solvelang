@@ -97,9 +97,7 @@ try {
         await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[2].click()`);
         await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'governance'`), "Governance experience did not open");
         assert.equal(await evaluate(`document.querySelector('[data-home-experience] a')?.getAttribute('href')`), "/process-solution/");
-        await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[3].click()`);
-        await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'studio'`), "Studio experience did not open");
-        assert.equal(await evaluate(`document.querySelector('[data-home-experience] a')?.getAttribute('href')`), "/studio/");
+        assert.equal(await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button').length`), 3, "hero shows the three hero products only");
         if (width !== 320) {
           for (const section of ["studio", "solve-context", "evidence", "quickstart"]) {
             await evaluate(`document.getElementById(${JSON.stringify(section)}).scrollIntoView({ behavior: 'instant' })`);

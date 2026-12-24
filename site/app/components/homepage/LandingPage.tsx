@@ -27,6 +27,18 @@ export default function LandingPage() {
       <main>
         <InteractiveHero />
 
+        <section id="hero-products" className="light-island scroll-mt-24 bg-[#f5f6f4] py-16 sm:py-20" aria-labelledby="hero-products-title">
+          <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
+            <SectionEyebrow revealIndex={0}>START HERE</SectionEyebrow>
+            <h2 id="hero-products-title" className="mt-5 max-w-4xl text-balance text-4xl font-semibold tracking-[-0.055em] sm:text-5xl" data-reveal style={{ "--i": 1 } as React.CSSProperties}>Three products. One path from pull request to green main.</h2>
+            <div className="mt-10 grid gap-6 md:grid-cols-3">
+              <article className="rounded-3xl border border-line bg-white p-8" data-reveal style={{ "--i": 0 } as React.CSSProperties}><p className={styles.capabilityKicker}>Runner Minutes</p><h3 className="mt-2 text-2xl font-semibold tracking-[-0.03em]">CI billed by the second</h3><p className="mt-3 leading-7 text-body">Prepaid GitHub Actions minutes at $0.004/min, metered per second — 5,000 for $20, 300 free to start.</p><Link href="/ci-bill-check/" className={styles.darkInlineLink}>Check your CI bill free <span aria-hidden="true">↗</span></Link></article>
+              <article className="rounded-3xl border border-line bg-white p-8" data-reveal style={{ "--i": 1 } as React.CSSProperties}><p className={styles.capabilityKicker}>Verification</p><h3 className="mt-2 text-2xl font-semibold tracking-[-0.03em]">Proof on every PR</h3><p className="mt-3 leading-7 text-body">Findings graded verified, failed, or unverified against the combined tree. Free for public repositories.</p><Link href="/ai-code-verification/" className={styles.darkInlineLink}>See verification <span aria-hidden="true">↗</span></Link></article>
+              <article className="rounded-3xl border border-line bg-white p-8" data-reveal style={{ "--i": 2 } as React.CSSProperties}><p className={styles.capabilityKicker}>Merge Governance</p><h3 className="mt-2 text-2xl font-semibold tracking-[-0.03em]">The landed tree is the tested tree</h3><p className="mt-3 leading-7 text-body">A merge queue on your own runners, from $19 per developer/mo, with a written reason for every decision.</p><Link href="/process-solution/" className={styles.darkInlineLink}>See merge governance <span aria-hidden="true">↗</span></Link></article>
+            </div>
+          </div>
+        </section>
+
         <section id="boundaries" className={`${styles.boundarySection} scroll-mt-24`} aria-labelledby="boundary-title">
           <div className="mx-auto grid max-w-[1440px] gap-12 px-5 py-24 sm:px-8 lg:grid-cols-[1fr_0.85fr] lg:gap-24 lg:px-10 lg:py-32">
             <div>
@@ -175,6 +187,22 @@ export default function LandingPage() {
           <article data-reveal style={{ "--i": 7 } as React.CSSProperties}><span>08 / REPO FIX AUDIT — LIVE</span><h3>SolveLang fixes code</h3><p>The Repo Fix Audit runs the SolveLang recipes engine over one JavaScript/TypeScript repository, grades every finding, and delivers one fix pull request applying the four deterministic autofix classes — license headers, import organization, lint formatting, and error-message wording. Security, dependency, and code-review findings are reported, never auto-fixed. $399 once.</p><Link href="/repo-fix-audit/" className={styles.darkInlineLink}>Get the Repo Fix Audit <span aria-hidden="true">↗</span></Link></article>
           <article data-reveal style={{ "--i": 8 } as React.CSSProperties}><span>09 / PR CLEAR — PREVIEW</span><h3>Your PR queue, cleared</h3><p>A spec&apos;d service, in preview: every pull request read in full, fixed scoped and restore-only, and merged only on proof — tiered proof for ordinary changes, the full battery for payments, auth, and uploads. Not zero-CI: fast local iteration, hard merge gate. No public price yet.</p><Link href="/pr-clear/" className={styles.darkInlineLink}>See the PR Clear preview <span aria-hidden="true">↗</span></Link></article>
         </div></div></section>
+
+
+        <section id="more-from-solvelang" className="light-island scroll-mt-24 bg-[#eaf0f3] py-16 sm:py-20" aria-labelledby="more-title">
+          <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
+            <SectionEyebrow revealIndex={0}>MORE FROM SOLVELANG</SectionEyebrow>
+            <h2 id="more-title" className="mt-5 text-balance text-3xl font-semibold tracking-[-0.045em] sm:text-4xl" data-reveal style={{ "--i": 1 } as React.CSSProperties}>Also available, unchanged.</h2>
+            <ul className="mt-8 grid gap-3 leading-7 sm:grid-cols-2 lg:grid-cols-3">
+              <li><Link href="/services/" className={styles.darkInlineLink}>Team Context — $8 per active seat/mo</Link></li>
+              <li><Link href="/mcp/" className={styles.darkInlineLink}>API Access &amp; MCP — plans from $49/mo</Link></li>
+              <li><Link href="/repo-fix-audit/" className={styles.darkInlineLink}>Repo Fix Audit — $399 once</Link></li>
+              <li><Link href="/services/" className={styles.darkInlineLink}>Services — fixed scope, priced up front</Link></li>
+              <li><Link href="/studio/" className={styles.darkInlineLink}>Studio &amp; Language — model before you automate</Link></li>
+              <li><Link href="/docs/" className={styles.darkInlineLink}>Docs — guides and reference</Link></li>
+            </ul>
+          </div>
+        </section>
 
         <section className={styles.finalSection} aria-labelledby="final-title" data-glow-trigger=""><div className="mx-auto flex max-w-[1440px] flex-col items-start gap-10 px-5 py-24 sm:px-8 sm:py-32 lg:flex-row lg:items-end lg:justify-between lg:px-10"><div><SectionEyebrow light revealIndex={0}>YOUR NEXT MOVE</SectionEyebrow><h2 id="final-title" className="mt-5 max-w-4xl text-balance text-5xl font-semibold tracking-[-0.06em] text-ink sm:text-7xl" data-reveal style={{ "--i": 1 } as React.CSSProperties}>Understand first.<br /><span className="text-accent">Automate second.</span></h2></div><Link href="/run/" className={`${styles.primaryButton} ${anim.ctaGlowWrap}`} data-reveal style={{ "--i": 2 } as React.CSSProperties}><span className={anim.ctaGlow} aria-hidden="true" />Try Solve <span aria-hidden="true">↗</span></Link></div></section>
       </main>
