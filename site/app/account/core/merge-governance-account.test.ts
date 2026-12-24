@@ -3,6 +3,13 @@ import test from "node:test";
 import { readFileSync } from "node:fs";
 import {
   batchSizeRules,
+  batchingPausedRules,
+  newScheduledFreeze,
+  parseLaneList,
+  priorityLanesRules,
+  protectionsRules,
+  schedulingRules,
+  scheduledFreezeRules,
   buildAcceptRequest,
   buildEnableRequest,
   buildInviteRequest,
@@ -11,7 +18,11 @@ import {
   initialRepository,
   mgovBoardPath,
   mgovDecisionsPath,
+  decisionCategory,
+  filterDecisions,
+  formatSettingsValue,
   normalizeDecisions,
+  settingsFieldLabel,
   repositoryPanelStartsExpanded,
   selectedRepo,
   pauseNowWindow,
@@ -273,12 +284,68 @@ test("normalizeDecisions keeps typed rows and drops junk", () => {
   assert.deepEqual(
     normalizeDecisions({ decisions: [{ ts: "2026-12-21T00:00:00Z", action: "merge", reason: "gate green", pr: 7 }, "junk", null, { action: 3 }] }),
     [
-      { ts: "2026-12-21T00:00:00Z", action: "merge", repo: undefined, reason: "gate green", pr: 7 },
-      { ts: undefined, action: undefined, repo: undefined, reason: undefined, pr: undefined },
+      { ts: "2026-12-21T00:00:00Z", action: "merge", repo: undefined, reason: "gate green", pr: 7, actor: undefined, settingsDiff: null },
+      { ts: undefined, action: undefined, repo: undefined, reason: undefined, pr: undefined, actor: undefined, settingsDiff: null },
     ],
   );
   assert.deepEqual(normalizeDecisions(null), []);
   assert.deepEqual(normalizeDecisions({ decisions: "nope" }), []);
+});
+
+test("normalizeDecisions carries actor and the settings before/after diff", () => {
+  const rows = normalizeDecisions({
+    decisions: [
+      {
+        ts: "2026-12-23T00:00:00Z",
+        action: "rules_updated",
+        reason: "version=2 fields=batchSize changed=batchSize",
+        actor: " owner@example.com ",
+        settingsDiff: [
+          { field: "batchSize", before: 3, after: 5 },
+          { field: 7, before: 1, after: 2 },
+          "junk",
+        ],
+      },
+      { action: "rules_updated", actor: "  ", settingsDiff: "nope" },
+    ],
+  });
+  assert.equal(rows[0].actor, "owner@example.com");
+  assert.deepEqual(rows[0].settingsDiff, [{ field: "batchSize", before: 3, after: 5 }]);
+  // Older / malformed entries stay honestly empty, never invented.
+  assert.equal(rows[1].actor, undefined);
+  assert.equal(rows[1].settingsDiff, null);
+});
+
+test("activity filters categorise decisions and search actor, PR and setting", () => {
+  assert.equal(decisionCategory("rules_updated"), "settings");
+  assert.equal(decisionCategory("batch_skipped_frozen"), "freezes");
+  assert.equal(decisionCategory("merge_landed"), "merges");
+  assert.equal(decisionCategory("pr_dequeued"), "dequeues");
+  assert.equal(decisionCategory("board_read"), "other");
+  const rows = normalizeDecisions({
+    decisions: [
+      { action: "rules_updated", actor: "owner@example.com", reason: "changed=batchSize", settingsDiff: [{ field: "batchSize", before: 3, after: 5 }] },
+      { action: "merge_landed", pr: 42, reason: "gate green" },
+      { action: "batch_skipped_frozen", reason: "freeze window" },
+    ],
+  });
+  assert.equal(filterDecisions(rows, "settings", "").length, 1);
+  assert.equal(filterDecisions(rows, "all", "#42").length, 1);
+  assert.equal(filterDecisions(rows, "all", "owner@").length, 1);
+  assert.equal(filterDecisions(rows, "all", "batchsize").length, 1);
+  assert.equal(filterDecisions(rows, "merges", "batchsize").length, 0);
+});
+
+test("settings values format exactly as stored", () => {
+  assert.equal(settingsFieldLabel("batchSize"), "Batch size");
+  assert.equal(settingsFieldLabel("unknownField"), "unknownField");
+  assert.equal(formatSettingsValue(null), "not set");
+  assert.equal(formatSettingsValue(true), "on");
+  assert.equal(formatSettingsValue(false), "off");
+  assert.equal(formatSettingsValue(5), "5");
+  assert.equal(formatSettingsValue([]), "none");
+  assert.equal(formatSettingsValue(["ci", "lint"]), "ci, lint");
+  assert.equal(formatSettingsValue({ requireGreenGate: true }), '{"requireGreenGate":true}');
 });
 
 test("Queue dashboard is the approved top-menu console first screen", () => {
@@ -330,7 +397,30 @@ test("Queue dashboard is the approved top-menu console first screen", () => {
     "Dequeued · 7 days",
     "Avg queue time",
     "Freeze queue",
-    "Pause batching — not wired yet",
+    "Pause batching",
+    "Resume batching",
+    "batchingPausedRules",
+    "protectionsRules",
+    "scheduledFreezeRules",
+    "priorityLanesRules",
+    "Schedule freeze",
+    "Add lane",
+    "schedulingRules",
+    "Parallel checks",
+    "Batch wait (minutes)",
+    "Speculative checks",
+    "did not report scheduling fields",
+    "Planned batches on the latest board read",
+    "Batch bisection",
+    "No bisection is reported on this board read",
+    "Culprit #",
+    "Retry after eject",
+    "no per-file claim is made",
+    "carried no per-file conflict strategy",
+    "Scope-lane enforcement",
+    "carried no changed-file lists",
+    "never scope-matched",
+    "scope barrier",
     "<OverviewStatistics board={board} />",
     "Apply in one click",
     "Not wired yet",
@@ -384,4 +474,62 @@ test("Queue dashboard is the approved top-menu console first screen", () => {
     assert.ok(panels.includes(label), `Repository bar carries ${label}`);
   }
   assert.ok(panels.includes("Pause merges"), "Pause merges control remains wired");
+});
+
+test("batchingPausedRules carries the boolean exactly", () => {
+  assert.deepEqual(batchingPausedRules(true), { batchingPaused: true });
+  assert.deepEqual(batchingPausedRules(false), { batchingPaused: false });
+});
+
+test("scheduledFreezeRules validates like the governor write gate", () => {
+  const good = { id: "f1", startsAt: "2026-12-25T00:00:00.000Z", endsAt: "2026-12-26T00:00:00.000Z", reason: "Holiday", scope: "repo" };
+  assert.deepEqual(scheduledFreezeRules([good]), { scheduledFreezes: [good] });
+  assert.deepEqual(scheduledFreezeRules([]), { scheduledFreezes: [] });
+  assert.equal(scheduledFreezeRules([{ ...good, endsAt: good.startsAt }]), null);
+  assert.equal(scheduledFreezeRules([{ ...good, reason: " " }]), null);
+  assert.equal(scheduledFreezeRules([good, good]), null);
+  const created = newScheduledFreeze({ startsAt: good.startsAt, endsAt: good.endsAt, reason: " Holiday ", scope: "" });
+  assert.equal(created?.reason, "Holiday");
+  assert.equal(created?.scope, "repo");
+  assert.ok(created && created.id.length > 0);
+  assert.equal(newScheduledFreeze({ startsAt: good.endsAt, endsAt: good.startsAt, reason: "x", scope: "repo" }), null);
+});
+
+test("protectionsRules sends all four switches with one flipped", () => {
+  const current = {
+    requireGreenGate: true,
+    requireReviewApproval: false,
+    dismissStaleApprovals: false,
+    blockForcePush: true,
+    sources: { requireGreenGate: "branch-protection" },
+  };
+  assert.deepEqual(protectionsRules(current, "requireReviewApproval", true), {
+    protections: { requireGreenGate: true, requireReviewApproval: true, dismissStaleApprovals: false, blockForcePush: true },
+  });
+});
+
+test("priorityLanesRules validates names, membership, and bounds", () => {
+  const lane = { name: "Hotfix", labels: ["hotfix"], scopePaths: [] };
+  assert.deepEqual(priorityLanesRules([lane]), { priorityLanes: [lane] });
+  assert.deepEqual(priorityLanesRules([]), { priorityLanes: [] });
+  assert.equal(priorityLanesRules([{ name: "Empty", labels: [], scopePaths: [] }]), null);
+  assert.equal(priorityLanesRules([lane, lane]), null);
+  assert.deepEqual(parseLaneList(" hotfix, urgent ,hotfix,,"), ["hotfix", "urgent"]);
+});
+
+test("schedulingRules mirrors the governor write gate", () => {
+  assert.deepEqual(
+    schedulingRules({ schedulingMode: "parallel", parallelChecks: 4, batchWait: 0, speculative: true }),
+    { schedulingMode: "parallel", parallelChecks: 4, batchWait: 0, speculative: true },
+  );
+  assert.deepEqual(
+    schedulingRules({ schedulingMode: "isolated", parallelChecks: 16, batchWait: 120, speculative: false }),
+    { schedulingMode: "isolated", parallelChecks: 16, batchWait: 120, speculative: false },
+  );
+  assert.equal(schedulingRules({ schedulingMode: "turbo" as never, parallelChecks: 4, batchWait: 0, speculative: true }), null);
+  assert.equal(schedulingRules({ schedulingMode: "parallel", parallelChecks: 0, batchWait: 0, speculative: true }), null);
+  assert.equal(schedulingRules({ schedulingMode: "parallel", parallelChecks: 17, batchWait: 0, speculative: true }), null);
+  assert.equal(schedulingRules({ schedulingMode: "parallel", parallelChecks: 4, batchWait: -1, speculative: true }), null);
+  assert.equal(schedulingRules({ schedulingMode: "parallel", parallelChecks: 4, batchWait: 121, speculative: true }), null);
+  assert.equal(schedulingRules({ schedulingMode: "parallel", parallelChecks: 4, batchWait: 2.5, speculative: true }), null);
 });

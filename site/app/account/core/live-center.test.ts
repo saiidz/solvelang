@@ -11,7 +11,13 @@ import {
   formatRelativeTime,
   gateStateLabel,
   groupPullRequestsByStage,
+  laneForPr,
   liveCenterTabFromHash,
+  minutesAllotment,
+  minutesProjection,
+  minutesWindowDays,
+  prMatchesScope,
+  scopeLaneState,
   normalizeLiveCenterBoard,
   normalizeLiveCenterMinutes,
   paginateList,
@@ -233,6 +239,8 @@ test("normalizeLiveCenterBoard reads a blocked batch planner state", () => {
     members: [],
     blockedBy: { number: 101, title: "Drafty work" },
     stoppedReason: "unknown",
+    scheduling: null,
+    proposals: [],
   });
 });
 
@@ -300,7 +308,8 @@ test("normalizeLiveCenterBoard degrades a missing or empty board to empty sectio
     history: { merged: [], removed: [], daily: [], period: { days: 0, entered: 0, merged: 0, removed: 0 } },
     automation: { state: "unknown", rulesVersion: "", lastEvaluatedAt: null, reposPaused: false },
     pagination: { total: 0, page: 1, perPage: 25, pages: 1 },
-    batch: { proposed: false, size: 0, batchSize: 0, baseRef: "", members: [], blockedBy: null, stoppedReason: "" },
+    batch: { proposed: false, size: 0, batchSize: 0, baseRef: "", members: [], blockedBy: null, stoppedReason: "", scheduling: null, proposals: [] },
+    bisection: { reported: false, verdict: "", parentBatchId: "", bisectDepth: null, bisectChildren: [], culpritPr: null, failedChecks: [], dissolveReason: "", culprits: [] },
     rules: null,
     summary: { paused: false, frozen: false, frozenUntil: "", nextFreezeAt: "" },
   };
@@ -577,6 +586,63 @@ test("normalizeLiveCenterMinutes maps the owner's per-tenant breakdown with labe
   assert.deepEqual(normalizeLiveCenterMinutes({ configured: false }).tenants, []);
 });
 
+test("minutes allotment derives used share from the real pack balance", () => {
+  const view = normalizeLiveCenterMinutes({
+    configured: true,
+    balances: [
+      { kind: "standard", label: "Standard", minutesLeft: 812, packMinutes: 1000, rateText: "$0.004 per minute" },
+      { kind: "trial", label: "Trial", minutesLeft: null, packMinutes: null, rateText: "" },
+    ],
+  });
+  assert.deepEqual(minutesAllotment(view.balances[0]), {
+    usedMinutes: 188,
+    packMinutes: 1000,
+    minutesLeft: 812,
+    usedPercent: 18.8,
+  });
+  // No pack figure reported: no bar, never an invented allotment.
+  assert.equal(minutesAllotment(view.balances[1]), null);
+});
+
+test("minutes projection prices real usage and refuses to invent a rate", () => {
+  const view = normalizeLiveCenterMinutes({
+    configured: true,
+    balances: [
+      { kind: "standard", label: "Standard", minutesLeft: 3400, packMinutes: 5000, rateText: "$0.004 per minute" },
+    ],
+    lanes: { windowLabel: "Last 7 days", spotMinutes: 2100, onDemandMinutes: 280, creditsDrawn: 2380 },
+    dailyUsage: [{ day: "2026-12-22", minutes: 340 }],
+  });
+  assert.equal(minutesWindowDays(view), 7);
+  assert.deepEqual(view.dailyUsage, [{ day: "2026-12-22", minutes: 340 }]);
+  const projection = minutesProjection(view);
+  assert.ok(projection);
+  assert.equal(projection.windowMinutes, 2380);
+  assert.equal(projection.dailyMinutes, 340);
+  assert.equal(projection.projected30DayMinutes, 10200);
+  assert.equal(projection.projected30DayCostDollars, 40.8);
+  assert.equal(projection.balanceDaysLeft, 10);
+
+  // No rate reported: minutes project, cost stays null.
+  const unpriced = normalizeLiveCenterMinutes({
+    configured: true,
+    balances: [{ kind: "standard", label: "Standard", minutesLeft: 100, packMinutes: 1000, rateText: "Draws at 1x" }],
+    lanes: { windowLabel: "Last 24 hours", windowDays: 1, spotMinutes: 50, onDemandMinutes: 0 },
+  });
+  const unpricedProjection = minutesProjection(unpriced);
+  assert.ok(unpricedProjection);
+  assert.equal(unpricedProjection.projected30DayMinutes, 1500);
+  assert.equal(unpricedProjection.projected30DayCostDollars, null);
+
+  // Unknown window length: no projection at all.
+  const unknownWindow = normalizeLiveCenterMinutes({
+    configured: true,
+    balances: [],
+    lanes: { windowLabel: "Recent usage", spotMinutes: 50, onDemandMinutes: 0 },
+  });
+  assert.equal(minutesProjection(unknownWindow), null);
+});
+
 test("the board page proves the session before fetching anything and handles the not-connected state", () => {
   const board = readFileSync("app/account/live-center/LiveCenterBoard.tsx", "utf8");
   const accountCheck = board.indexOf('"/customer/account"');
@@ -743,4 +809,240 @@ test("liveCenterTabFromHash resolves approved sidebar names and legacy ids", () 
   assert.equal(liveCenterTabFromHash("#conflict-resolution"), "conflicts");
   assert.equal(liveCenterTabFromHash("#queue"), "queue");
   assert.equal(liveCenterTabFromHash("#config"), "config");
+});
+
+test("normalizeLiveCenterBoard carries proofComment and the Dec 22 rules fields", () => {
+  const view = normalizeLiveCenterBoard({
+    repo: "acme/alpha",
+    queue: [
+      {
+        number: 7,
+        title: "feat: x",
+        proofComment: {
+          text: "Proof: required gate passed; checks 3/3 passed; stage ready.",
+          gateState: "passed",
+          requiredChecks: ["gate"],
+          checks: { passed: 3, total: 3, failed: 0, pending: 0 },
+          headSha: "abc123",
+          stage: "ready",
+          generatedAt: "2026-12-22T20:00:00.000Z",
+          source: "live-gate-evidence",
+        },
+      },
+      { number: 8, title: "feat: y" },
+    ],
+    rules: {
+      version: 4,
+      inForce: {
+        batchSize: 3,
+        batchingPaused: true,
+        scheduledFreezes: [
+          { id: "f1", startsAt: "2026-12-25T00:00:00.000Z", endsAt: "2026-12-26T00:00:00.000Z", reason: "Holiday", scope: "repo" },
+          { id: "", startsAt: "", endsAt: "", reason: "", scope: "" },
+        ],
+        protections: {
+          requireGreenGate: true,
+          requireReviewApproval: false,
+          dismissStaleApprovals: true,
+          blockForcePush: true,
+          sources: { requireGreenGate: "branch-protection", requireReviewApproval: "rules" },
+        },
+        priorityLanes: [
+          { name: "Hotfix", labels: ["hotfix"], scopePaths: [] },
+          { name: "", labels: [], scopePaths: [] },
+        ],
+      },
+    },
+  });
+  assert.equal(view.pullRequests[0].proofComment?.source, "live-gate-evidence");
+  assert.equal(view.pullRequests[0].proofComment?.checks.passed, 3);
+  assert.equal(view.pullRequests[1].proofComment, null);
+  assert.equal(view.rules?.batchingPaused, true);
+  assert.equal(view.rules?.scheduledFreezes.length, 1);
+  assert.equal(view.rules?.scheduledFreezes[0].reason, "Holiday");
+  assert.equal(view.rules?.protections?.sources.requireGreenGate, "branch-protection");
+  assert.deepEqual(view.rules?.priorityLanes, [{ name: "Hotfix", labels: ["hotfix"], scopePaths: [] }]);
+});
+
+test("normalizeLiveCenterBoard defaults Dec 22 rules fields honestly when absent", () => {
+  const view = normalizeLiveCenterBoard({
+    repo: "acme/alpha",
+    queue: [],
+    rules: { version: 1, inForce: { batchSize: 2 } },
+  });
+  assert.equal(view.rules?.batchingPaused, false);
+  assert.deepEqual(view.rules?.scheduledFreezes, []);
+  assert.equal(view.rules?.protections, null);
+  assert.deepEqual(view.rules?.priorityLanes, []);
+  assert.equal(view.rules?.scheduling, null);
+});
+
+test("normalizeLiveCenterBoard feature-detects scheduling fields and proposals", () => {
+  const view = normalizeLiveCenterBoard({
+    repo: "acme/alpha",
+    queue: [],
+    rules: {
+      version: 5,
+      inForce: {
+        batchSize: 3,
+        schedulingMode: "parallel",
+        parallelChecks: 4,
+        batchWait: 0,
+        speculative: true,
+      },
+    },
+    batches: {
+      prNumbers: [1, 2],
+      size: 2,
+      batchSize: 3,
+      stoppedReason: "batch_size_reached",
+      scheduling: {
+        schedulingMode: "parallel",
+        parallelChecks: 4,
+        batchWait: 0,
+        speculative: true,
+        effectiveParallelChecks: 4,
+      },
+      proposals: [
+        { prNumbers: [1, 2], size: 2, stoppedReason: "batch_size_reached", blockedBy: null, speculative: false },
+        { prNumbers: [3], size: 1, stoppedReason: "queue_end", blockedBy: null, speculative: true },
+      ],
+    },
+  });
+  assert.deepEqual(view.rules?.scheduling, {
+    schedulingMode: "parallel",
+    parallelChecks: 4,
+    batchWait: 0,
+    speculative: true,
+    effectiveParallelChecks: 4,
+  });
+  assert.equal(view.batch.scheduling?.effectiveParallelChecks, 4);
+  assert.equal(view.batch.proposals.length, 2);
+  assert.equal(view.batch.proposals[1].speculative, true);
+  // Serial forces the effective cap to one even when more is stored.
+  const serial = normalizeLiveCenterBoard({
+    repo: "acme/alpha",
+    queue: [],
+    rules: {
+      version: 5,
+      inForce: { batchSize: 3, schedulingMode: "serial", parallelChecks: 8, batchWait: 5, speculative: false },
+    },
+  });
+  assert.equal(serial.rules?.scheduling?.effectiveParallelChecks, 1);
+  // Partial or malformed sets are not guessed: scheduling is null.
+  for (const inForce of [
+    { batchSize: 3, schedulingMode: "parallel" },
+    { batchSize: 3, schedulingMode: "turbo", parallelChecks: 4, batchWait: 0, speculative: true },
+    { batchSize: 3, schedulingMode: "parallel", parallelChecks: 99, batchWait: 0, speculative: true },
+    { batchSize: 3, schedulingMode: "parallel", parallelChecks: 4, batchWait: 121, speculative: true },
+    { batchSize: 3, schedulingMode: "parallel", parallelChecks: 4, batchWait: 0, speculative: "yes" },
+  ]) {
+    const bad = normalizeLiveCenterBoard({ repo: "acme/alpha", queue: [], rules: { version: 5, inForce } });
+    assert.equal(bad.rules?.scheduling, null);
+  }
+});
+
+test("normalizeLiveCenterBoard carries conflict strategy and bisection state", () => {
+  const view = normalizeLiveCenterBoard({
+    repo: "acme/alpha",
+    queue: [
+      {
+        number: 9,
+        title: "feat: x",
+        mergeableState: "dirty",
+        conflict: {
+          prNumber: 9,
+          admissionBlocker: true,
+          strategy: "manual",
+          autoResolution: false,
+          filesKnown: true,
+          overlappingFiles: 1,
+          perFile: [
+            { path: "src/a.js", strategy: "retry_after_eject", why: "no_overlap_with_batch" },
+            { path: "src/b.js", strategy: "manual", why: "changed_by_both_sides" },
+          ],
+          reason: "merge_conflicts_with_base",
+        },
+      },
+      {
+        number: 3,
+        title: "feat: culprit",
+        mergeableState: "clean",
+        mqEjectReason: "gate_red_culprit:pr=3:checks=gate,lint",
+      },
+      { number: 10, title: "feat: y", mergeableState: "dirty" },
+    ],
+    batches: {
+      prNumbers: [9],
+      batchSize: 3,
+      verdict: "red_bisected",
+      bisectDepth: 1,
+      bisectChildren: ["child-a", "child-b"],
+      failedChecks: ["gate"],
+    },
+    history: {
+      merged: [],
+      removed: [{ number: 4, title: "old", at: "2026-12-23T00:00:00.000Z", reason: "gate_red_culprit:pr=4:checks=gate" }],
+      daily: [],
+      period: { days: 1, entered: 0, merged: 0, removed: 1 },
+    },
+  });
+  assert.equal(view.pullRequests[0].conflict?.filesKnown, true);
+  assert.equal(view.pullRequests[0].conflict?.perFile[1].strategy, "manual");
+  assert.equal(view.pullRequests[0].conflict?.autoResolution, false);
+  assert.equal(view.pullRequests[2].conflict, null);
+  assert.equal(view.bisection.reported, true);
+  assert.equal(view.bisection.verdict, "red_bisected");
+  assert.equal(view.bisection.bisectDepth, 1);
+  assert.deepEqual(view.bisection.bisectChildren, ["child-a", "child-b"]);
+  assert.deepEqual(view.bisection.culprits, [
+    { pr: 3, checks: ["gate", "lint"] },
+    { pr: 4, checks: ["gate"] },
+  ]);
+  const quiet = normalizeLiveCenterBoard({ repo: "acme/alpha", queue: [] });
+  assert.equal(quiet.bisection.reported, false);
+  assert.deepEqual(quiet.bisection.culprits, []);
+});
+
+test("scope lanes match by path prefix, fail-closed on unknown files", () => {
+  const lanes = [
+    { name: "frontend", labels: [], scopePaths: ["site/"] },
+    { name: "backend", labels: [], scopePaths: ["services"] },
+    { name: "critical", labels: ["p0"], scopePaths: [] },
+  ];
+  const view = normalizeLiveCenterBoard({
+    repo: "acme/alpha",
+    queue: [
+      { number: 1, title: "a", labels: [], changedFiles: ["site/app.js", "site/b.js"] },
+      { number: 2, title: "b", labels: [], changedFiles: ["services/api.js"] },
+      { number: 3, title: "c", labels: ["p0"], changedFiles: ["site/app.js"] },
+      { number: 4, title: "d", labels: [], changedFiles: null },
+      { number: 5, title: "e", labels: [], changedFiles: ["site/app.js"], changedFilesTruncated: true },
+      { number: 6, title: "f", labels: [], changedFiles: ["site/app.js", "docs/readme.md"] },
+      { number: 7, title: "g", labels: [] },
+    ],
+    rules: { version: 6, inForce: { batchSize: 3, priorityLanes: lanes } },
+    batches: { prNumbers: [1], batchSize: 3, stoppedReason: "scope_barrier", blockedBy: 2 },
+  });
+  assert.equal(view.batch.stoppedReason, "scope_barrier");
+  assert.deepEqual(view.pullRequests[0].changedFiles, ["site/app.js", "site/b.js"]);
+  assert.equal(view.pullRequests[3].changedFiles, null);
+  assert.equal(view.pullRequests[6].changedFiles, null);
+  assert.equal(laneForPr(view.pullRequests[0], lanes)?.lane.name, "frontend");
+  assert.equal(laneForPr(view.pullRequests[0], lanes)?.via, "scope");
+  assert.equal(laneForPr(view.pullRequests[1], lanes)?.lane.name, "backend");
+  // Label lane is later in order, scope lane wins first for #3.
+  assert.equal(laneForPr(view.pullRequests[2], lanes)?.lane.name, "frontend");
+  assert.equal(laneForPr(view.pullRequests[3], lanes), null);
+  assert.equal(laneForPr(view.pullRequests[4], lanes), null);
+  assert.equal(laneForPr(view.pullRequests[5], lanes), null);
+  assert.equal(prMatchesScope({ changedFiles: ["services"], changedFilesTruncated: false }, ["services"]), true);
+  assert.equal(prMatchesScope({ changedFiles: ["servicesx/a.js"], changedFilesTruncated: false }, ["services"]), false);
+  const state = scopeLaneState(view.pullRequests, lanes);
+  assert.equal(state.hasScopeLanes, true);
+  assert.equal(state.filesReported, 5);
+  assert.equal(state.filesUnknown, 2);
+  assert.equal(state.filesTruncated, 1);
+  assert.deepEqual(state.byLane[0].prNumbers, [1, 3]);
+  assert.deepEqual(state.unscoped, [4, 5, 6, 7]);
 });

@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "A RunsOn Alternative With No Stack to Run",
+  title: "RunsOn Alternative — No License, No AWS Stack to Run",
   description: "RunsOn is a flat license plus AWS compute in your own account plus a CloudFormation stack to operate. SolveLang: no stack, no AWS account, no license tiers — prepaid per-second minutes.",
   alternates: { canonical: "https://www.solve-lang.com/runson-alternative/" },
 };
@@ -23,6 +23,16 @@ export default function Page() {
         <p className="mt-4 max-w-3xl leading-7 text-muted">SolveLang is the same job — your existing GitHub Actions workflows on a fresh runner — with none of the three bill lines: no license tiers, no AWS account, no CloudFormation stack to deploy or maintain. Standard minutes are $0.004/min metered per second (10-second minimum), bought as prepaid packs: 5,000 for $20, 25,000 for $100, 100,000 for $400. If running runners inside your own AWS account is a requirement, RunsOn is built for exactly that; if it is a means to a cheaper bill, price the managed route first.</p>
 
         <p className="mt-10 leading-7 text-muted">Price your own repository’s real runs under both meters: <a href="/ci-bill-check/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=runson-alternative" className="font-semibold text-accent">the free CI Bill Check</a>. Standard minutes are $0.004/min metered per second (10-second minimum): packs of 5,000 minutes for $20, 25,000 for $100 and 100,000 for $400. Connect GitHub and get 300 free Standard minutes, no card, valid 30 days.</p>
+        <nav aria-label="Related pages" className="mt-12 border-t border-line pt-6">
+          <h2 className="text-lg font-semibold">Keep comparing</h2>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 leading-7">
+            <li><a href="/pricing/" className="font-semibold text-accent">Runner minutes pricing</a></li>
+            <li><a href="/runner-pricing-compared/" className="font-semibold text-accent">Runner pricing compared</a></li>
+            <li><a href="/github-actions-alternatives/" className="font-semibold text-accent">GitHub Actions alternatives</a></li>
+            <li><a href="/learn/" className="font-semibold text-accent">Learn guides</a></li>
+            <li><a href="/depot-alternative/" className="font-semibold text-accent">Depot alternative</a></li>
+          </ul>
+        </nav>
       </section>
     </main>
   );

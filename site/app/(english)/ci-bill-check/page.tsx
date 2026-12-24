@@ -2,10 +2,31 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { CiBillCheckApp } from "../../ci-bill-check/CiBillCheckApp";
 
+// Tier-1 link preview for shared checks: static OG/Twitter title and
+// description. A static page cannot serve per-visitor previews from
+// query params, so the copied summary text carries the numbers and
+// this card stays generic - and nameless.
+const shareTitle = "CI Bill Check — price your real runs per-minute vs per-second";
+const shareDescription =
+  "Price the same CI work two ways: per-minute rounded up versus per-second metering. Share a link carrying your billed minutes, or a public repository check that re-runs on open.";
+
 export const metadata: Metadata = {
   title: "Free CI Bill Check",
   description: "A free check that reads a public GitHub repository's recent workflow runs and prices the real job seconds two ways: per-minute rounding versus SolveLang Standard's per-second metering. Sample totals only - no projections, no estimates.",
   alternates: { canonical: "https://www.solve-lang.com/ci-bill-check/" },
+  openGraph: {
+    title: shareTitle,
+    description: shareDescription,
+    url: "https://www.solve-lang.com/ci-bill-check/",
+    type: "website",
+    images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang CI Bill Check" }],
+  },
+  twitter: {
+    card: "summary_large_image",
+    title: shareTitle,
+    description: shareDescription,
+    images: ["/solvelang-social-preview.png"],
+  },
 };
 
 export default function CiBillCheckPage() {

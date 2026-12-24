@@ -91,6 +91,7 @@ import {
   githubRepoUrl,
   githubRunUrl,
 } from "@/app/account/live-center/LiveCenterPrRows";
+import { LiveCenterMobileBar } from "@/app/account/live-center/LiveCenterMobileBar";
 // The secondary tab views load on demand. Overview statistics ship
 // with the first paint because the approved Merge Governance console
 // puts the dashboard, statistics graphics, and one-click queue
@@ -776,7 +777,7 @@ export function LiveCenterBoard() {
 
   async function loadDecisions(repo: MgovSelectedRepo) {
     try {
-      const raw = await customerApi<unknown>(API_BASE, mgovDecisionsPath(repo.fullName), { method: "GET" });
+      const raw = await customerApi<unknown>(API_BASE, mgovDecisionsPath(repo.fullName, 100), { method: "GET" });
       if (selectedRef.current?.fullName === repo.fullName) setDecisions(normalizeDecisions(raw));
     } catch {
       if (selectedRef.current?.fullName === repo.fullName) setDecisions([]);
@@ -1188,6 +1189,7 @@ export function LiveCenterBoard() {
     : "Governor App: waiting for the first board read.";
   const invalidBatch = () =>
     setActionError({ message: "Batch size must be a whole number between 1 and 50.", details: [] });
+  const invalidSetting = (message: string) => setActionError({ message, details: [] });
   const goTab = (id: TabId) => {
     setTab(id);
   };
@@ -1249,7 +1251,7 @@ export function LiveCenterBoard() {
               </p>
             ) : null}
           </div>
-          <div className="flex flex-wrap gap-2">
+          <div className="flex flex-wrap gap-2 max-[767px]:hidden">
             <button
               type="button"
               onClick={() => setPaused((value) => !value)}
@@ -1430,9 +1432,12 @@ export function LiveCenterBoard() {
                   <div className="space-y-4">
                     <QueueDashboard
                       board={board}
+                      seats={seats}
+                      decisions={decisions}
                       busy={busy}
                       onWriteRules={(rules) => void writeRules(rules)}
                       onOpenSettings={() => goTab("config")}
+                      onOpenActivity={() => goTab("activity")}
                     />
                     <OverviewExtra
                       board={board}
@@ -1449,11 +1454,12 @@ export function LiveCenterBoard() {
                 {tab === "config" ? (
                   <div className="space-y-4">
                     <QueueSettings
-                      key={`${selected?.fullName ?? ""}-${board.rules?.batchSize ?? ""}`}
+                      key={`${selected?.fullName ?? ""}-${board.rules?.batchSize ?? ""}-${board.rules?.scheduling ? `${board.rules.scheduling.schedulingMode}-${board.rules.scheduling.parallelChecks}-${board.rules.scheduling.batchWait}-${board.rules.scheduling.speculative}` : "no-scheduling"}`}
                       board={board}
                       busy={busy}
                       onWriteRules={(rules) => void writeRules(rules)}
                       onInvalidBatch={invalidBatch}
+                      onInvalid={invalidSetting}
                     />
                     <QueueControls
                       key={`controls-${selected?.fullName ?? ""}-${board.rules?.batchSize ?? ""}`}
@@ -1466,8 +1472,22 @@ export function LiveCenterBoard() {
                     <LiveCenterConfig board={board} />
                   </div>
                 ) : null}
-                {tab === "priorities" ? <PrioritiesScopes board={board} /> : null}
-                {tab === "protections" ? <ProtectionsFreezes board={board} /> : null}
+                {tab === "priorities" ? (
+                  <PrioritiesScopes
+                    board={board}
+                    busy={busy}
+                    onWriteRules={(rules) => void writeRules(rules)}
+                    onInvalid={invalidSetting}
+                  />
+                ) : null}
+                {tab === "protections" ? (
+                  <ProtectionsFreezes
+                    board={board}
+                    busy={busy}
+                    onWriteRules={(rules) => void writeRules(rules)}
+                    onInvalid={invalidSetting}
+                  />
+                ) : null}
                 {tab === "activity" ? <ActivityLog decisions={decisions} /> : null}
                 {tab === "conflicts" ? <ConflictResolution board={board} /> : null}
                 {tab === "prs" ? (
@@ -1482,6 +1502,15 @@ export function LiveCenterBoard() {
         </div>
       </div>
       </div>
+      <div aria-hidden="true" className="h-20 min-[768px]:hidden" />
+      <LiveCenterMobileBar
+        pageFrozen={frozen}
+        refreshPaused={paused}
+        refreshing={refreshing}
+        onToggleFreezePage={() => setFrozen((value) => !value)}
+        onTogglePauseRefresh={() => setPaused((value) => !value)}
+        onRefresh={() => void refresh(true)}
+      />
     </main>
   );
 }

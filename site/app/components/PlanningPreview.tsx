@@ -5,7 +5,7 @@ import { analyzePreview, MAX_PREVIEW_INPUT, type PreviewMode } from "./workflow-
 
 const examples = {
   workflow: [
-    { label: "Support routing", text: "When a customer emails support, classify the request, create a task in Linear, assign the owner, draft a reply, and notify the Slack channel for urgent cases." },
+    { label: "Support routing", text: "When a customer emails support, classify the request, create a task in the task tracker, assign the owner, draft a reply, and notify the Slack channel for urgent cases." },
     { label: "Form intake", text: "When a form submission arrives, create a task in Jira and draft an email reply using Outlook." },
     { label: "Review boundary", text: "When a billing email arrives, review the invoice and requested refund. Hold financial changes for human approval." },
   ],

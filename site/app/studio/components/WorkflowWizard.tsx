@@ -8,7 +8,7 @@ import styles from "../studio.module.css";
 const questions = [
   ["trigger", "What starts the workflow?", "A customer submits an intake form"],
   ["people", "Who is involved?", "operations lead, account manager"],
-  ["systems", "Which tools or systems are involved?", "Gmail, HubSpot, Linear"],
+  ["systems", "Which tools or systems are involved?", "Gmail, HubSpot, task tracker"],
   ["decisions", "What decisions occur?", "Is the request complete?"],
   ["failure", "What can go wrong?", "Required information is missing"],
   ["approval", "Where is human approval required?", "High-risk requests"],

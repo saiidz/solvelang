@@ -127,6 +127,15 @@ export default function VsCodeRabbitPage() {
           </div>
         </section>
         <p className="mt-10 leading-7 text-muted">Verify your repository free: <a href="https://verify.solve-lang.com/install?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=vs-coderabbit" className="font-semibold text-accent">install SolveLang Verification</a> — free for public repositories, report-only by default. Or read the public proof first: <a href="/verification/proof/" className="font-semibold text-accent">the graded proof page</a>.</p>
+        <nav aria-label="Related pages" className="mt-12 border-t border-line pt-6">
+          <h2 className="text-lg font-semibold">Keep comparing</h2>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 leading-7">
+            <li><a href="/pricing/" className="font-semibold text-accent">Verification pricing</a></li>
+            <li><a href="/ai-code-verification/" className="font-semibold text-accent">What AI code verification means</a></li>
+            <li><a href="/vs/qodo/" className="font-semibold text-accent">Verification vs Qodo</a></li>
+            <li><a href="/learn/" className="font-semibold text-accent">Learn guides</a></li>
+          </ul>
+        </nav>
       </section>
     </main>
   );

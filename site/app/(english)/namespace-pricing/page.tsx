@@ -1,7 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Namespace Pricing, in Plain Minutes",
+  title: "Namespace Pricing Explained — Unit Minutes vs Plain Minutes",
   description: "Namespace’s unit-minute model explained from its own published pricing: what a unit is, what the GitHub-matching 2 vCPU/8 GB shape really costs prepaid and as overage, and the plain per-second alternative.",
   alternates: { canonical: "https://www.solve-lang.com/namespace-pricing/" },
 };
@@ -24,6 +24,16 @@ export default function Page() {
         <p className="mt-4 max-w-3xl leading-7 text-muted">SolveLang Standard sells the minute you were already thinking in: $0.004/min for a fresh runner, metered per second with a 10-second minimum, no unit conversion, no prepaid-versus-overage columns, and no plan required — packs are 5,000 minutes for $20, 25,000 for $100 and 100,000 for $400. At the GitHub-matching shape the prepaid rates are level at $0.004; the difference is the meter and the arithmetic you have to do to read your own bill.</p>
 
         <p className="mt-10 leading-7 text-muted">Price your own repository’s real runs under both meters: <a href="/ci-bill-check/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=namespace-pricing" className="font-semibold text-accent">the free CI Bill Check</a>. Standard minutes are $0.004/min metered per second (10-second minimum): packs of 5,000 minutes for $20, 25,000 for $100 and 100,000 for $400. Connect GitHub and get 300 free Standard minutes, no card, valid 30 days.</p>
+        <nav aria-label="Related pages" className="mt-12 border-t border-line pt-6">
+          <h2 className="text-lg font-semibold">Keep comparing</h2>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 leading-7">
+            <li><a href="/pricing/" className="font-semibold text-accent">Runner minutes pricing</a></li>
+            <li><a href="/runner-pricing-compared/" className="font-semibold text-accent">Runner pricing compared</a></li>
+            <li><a href="/github-actions-alternatives/" className="font-semibold text-accent">GitHub Actions alternatives</a></li>
+            <li><a href="/learn/" className="font-semibold text-accent">Learn guides</a></li>
+            <li><a href="/depot-alternative/" className="font-semibold text-accent">Depot alternative</a></li>
+          </ul>
+        </nav>
       </section>
     </main>
   );

@@ -56,7 +56,7 @@ export default function TechnicalEvidencePage() {
                 <td className={td}>Human approval count is zero by configured policy</td>
               </tr>
               <tr>
-                <td className={td}>MCP v0.3.0 publication</td>
+                <td className={td}>MCP v0.5.0 publication (current; v0.3.0 was the historical release audited 2026-09-22)</td>
                 <td className={td}>Confirmed npm registry and published GitHub Release</td>
                 <td className={td}>Does not prove marketplace installation</td>
               </tr>
@@ -141,7 +141,7 @@ export default function TechnicalEvidencePage() {
               <li><a className={ext} href="https://github.com/saiidz/solvelang/pull/941">Native qualification #941</a> and <a className={ext} href="https://github.com/saiidz/solvelang/actions/runs/35530427540">both-platform run</a>.</li>
               <li>Native workflow artifact IDs: Windows <code className={code}>10611202508</code>; macOS ARM64 <code className={code}>10610698792</code>. These expire after 14 days and are qualification evidence, not public releases.</li>
               <li><a className={ext} href="https://github.com/saiidz/solvelang/rules/18206723">Main ruleset</a></li>
-              <li><a className={ext} href="https://github.com/saiidz/solvelang/releases/tag/v0.3.0">MCP v0.3.0 release</a></li>
+              <li><a className={ext} href="https://github.com/saiidz/solvelang/releases/tag/v0.3.0">MCP v0.3.0 release (historical)</a></li>
               <li>npm read: <code className={code}>npm view @solvelang/mcp-server@0.3.0 version dist.integrity dist.tarball --json</code></li>
               <li>npm integrity: <code className={code}>sha512-aOH/Sg6OF17sePGlnoJ6hfFdEY4tL1Wj/ZW8A3ZmpZg9doFJpCC4IUTmhWnTZZY8iToc5y52+n9+Cu/Z68xUlA==</code></li>
               <li>Public API health: <code className={code}>https://3l3y008e94.execute-api.us-east-2.amazonaws.com/health</code>.</li>

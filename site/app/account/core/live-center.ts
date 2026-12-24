@@ -62,6 +62,43 @@ export type LiveCenterGate = {
   checks: string[];
 };
 
+// Governor proof evidence on a queue entry (backend Dec 22, 2026):
+// derived from live gate evidence at board read, source always
+// "live-gate-evidence" — generated, never quoted from a posted
+// comment. Older payloads omit it and normalize to null.
+export type LiveCenterProofComment = {
+  text: string;
+  gateState: string;
+  requiredChecks: string[] | null;
+  checks: { passed: number; total: number; failed: number; pending: number };
+  headSha: string | null;
+  stage: string | null;
+  generatedAt: string;
+  source: string;
+};
+
+// Per-file conflict strategy (governor Stack E4): derived from
+// changed-file overlap, never an automatic resolution —
+// autoResolution is always false and admissionBlocker stays true.
+// filesKnown false means either side's file list was unknown, so
+// perFile is empty and no per-file claim is made.
+export type LiveCenterConflictFile = {
+  path: string;
+  strategy: string;
+  why: string;
+};
+
+export type LiveCenterConflictStrategy = {
+  prNumber: number | null;
+  admissionBlocker: boolean;
+  strategy: string;
+  autoResolution: boolean;
+  filesKnown: boolean;
+  overlappingFiles: number | null;
+  perFile: LiveCenterConflictFile[];
+  reason: string;
+};
+
 export type LiveCenterPullRequest = {
   number: number | null;
   title: string;
@@ -86,6 +123,14 @@ export type LiveCenterPullRequest = {
   checkRuns: LiveCenterCheckRun[];
   review: LiveCenterReview;
   gate: LiveCenterGate;
+  proofComment: LiveCenterProofComment | null;
+  conflict: LiveCenterConflictStrategy | null;
+  ejectReason: string;
+  // Changed-file list as reported (governor Stack E3): null means
+  // unknown — never scope-matched. Truncated lists never match
+  // either; scope enforcement fails closed.
+  changedFiles: string[] | null;
+  changedFilesTruncated: boolean;
   stage: LiveCenterStage;
   needsOwner: boolean;
 };
@@ -131,6 +176,14 @@ export type LiveCenterBatchMember = {
   title: string;
 };
 
+export type LiveCenterBatchProposal = {
+  prNumbers: number[];
+  size: number;
+  stoppedReason: string;
+  blockedBy: number | null;
+  speculative: boolean;
+};
+
 export type LiveCenterBatch = {
   proposed: boolean;
   size: number;
@@ -139,6 +192,11 @@ export type LiveCenterBatch = {
   members: LiveCenterBatchMember[];
   blockedBy: LiveCenterBatchMember | null;
   stoppedReason: string;
+  // Scheduling in force for the planned batches, as the planner
+  // reported it on the batch payload; null when the payload
+  // carries no scheduling block (backend not deployed yet).
+  scheduling: LiveCenterScheduling | null;
+  proposals: LiveCenterBatchProposal[];
 };
 
 export type LiveCenterJob = {
@@ -275,6 +333,56 @@ export type LiveCenterFreezeWindow = {
 // rules block (an older pilot) normalizes to null and the
 // Configuration view says the rules were not reported — nothing
 // about them is guessed.
+// One-off scheduled freeze (rules.scheduledFreezes): scope "repo"
+// holds every merge; any other value is a base branch name.
+export type LiveCenterScheduledFreeze = {
+  id: string;
+  startsAt: string;
+  endsAt: string;
+  reason: string;
+  scope: string;
+};
+
+// Protection switches with per-switch source attribution. Sources:
+// "rules" (governor enforces), "branch-protection" (known required
+// checks win — the switch cannot weaken them), and
+// "github-branch-protection" (recorded/reported; GitHub enforces).
+export type LiveCenterProtections = {
+  requireGreenGate: boolean;
+  requireReviewApproval: boolean;
+  dismissStaleApprovals: boolean;
+  blockForcePush: boolean;
+  sources: Record<string, string>;
+};
+
+// Ordered priority lane: earlier lane plans first. Label
+// membership and scopePaths are planner-enforced (governor Stack
+// E3): a pull request scope-matches only when its full
+// changed-file list is known, untruncated, non-empty, and every
+// file sits under the lane's scope paths (prefix only, no glob).
+export type LiveCenterPriorityLane = {
+  name: string;
+  labels: string[];
+  scopePaths: string[];
+};
+
+// Scheduling fields (governor Stack E2): how many batches may be
+// tested at once and how long a partial batch waits to fill.
+// Feature-detected from rules.inForce: the deployed governor
+// always reports all four fields (defaults serial / 1 / 5 /
+// false); a payload without them — or with a malformed or partial
+// set — normalizes to null and the controls render disabled with
+// the reason, never guessed values presented as in force.
+export type LiveCenterSchedulingMode = "serial" | "parallel" | "isolated";
+
+export type LiveCenterScheduling = {
+  schedulingMode: LiveCenterSchedulingMode;
+  parallelChecks: number;
+  batchWait: number;
+  speculative: boolean;
+  effectiveParallelChecks: number;
+};
+
 export type LiveCenterRules = {
   batchSize: number;
   widenTo: number;
@@ -282,6 +390,11 @@ export type LiveCenterRules = {
   priorityLabels: string[];
   requiredChecks: string[] | null;
   freezeWindows: LiveCenterFreezeWindow[];
+  batchingPaused: boolean;
+  scheduledFreezes: LiveCenterScheduledFreeze[];
+  protections: LiveCenterProtections | null;
+  priorityLanes: LiveCenterPriorityLane[];
+  scheduling: LiveCenterScheduling | null;
   version: number;
 };
 
@@ -293,6 +406,26 @@ export type LiveCenterSummary = {
   frozen: boolean;
   frozenUntil: string;
   nextFreezeAt: string;
+};
+
+// Batch bisection live state (governor Stack E1), feature-
+// detected from whatever the board payload reports: a bisection
+// block, batch-record fields (parentBatchId / bisectDepth /
+// bisectChildren / verdict red_bisecting|red_bisected /
+// culpritPr), queue eject reasons
+// (gate_red_culprit:pr=N:checks=...), or history removal
+// reasons. reported=false means this payload carried none of
+// it — the dashboard says so instead of guessing a state.
+export type LiveCenterBisection = {
+  reported: boolean;
+  verdict: string;
+  parentBatchId: string;
+  bisectDepth: number | null;
+  bisectChildren: string[];
+  culpritPr: number | null;
+  failedChecks: string[];
+  dissolveReason: string;
+  culprits: { pr: number; checks: string[] }[];
 };
 
 export type LiveCenterBoardView = {
@@ -323,6 +456,7 @@ export type LiveCenterBoardView = {
   automation: LiveCenterAutomation;
   pagination: LiveCenterPagination;
   batch: LiveCenterBatch;
+  bisection: LiveCenterBisection;
   rules: LiveCenterRules | null;
   summary: LiveCenterSummary;
 };
@@ -971,6 +1105,299 @@ function normalizeFreezeWindow(value: unknown): LiveCenterFreezeWindow {
   };
 }
 
+function normalizeScheduledFreeze(value: unknown): LiveCenterScheduledFreeze | null {
+  const freeze = asRecord(value);
+  const id = asText(freeze.id);
+  const startsAt = asText(freeze.startsAt);
+  const endsAt = asText(freeze.endsAt);
+  if (!id || !startsAt || !endsAt) return null;
+  return {
+    id,
+    startsAt,
+    endsAt,
+    reason: asText(freeze.reason),
+    scope: asText(freeze.scope) || "repo",
+  };
+}
+
+function normalizeProtections(value: unknown): LiveCenterProtections | null {
+  if (typeof value !== "object" || value === null) return null;
+  const protections = asRecord(value);
+  const sources: Record<string, string> = {};
+  for (const [key, source] of Object.entries(asRecord(protections.sources))) {
+    if (typeof source === "string" && source) sources[key] = source;
+  }
+  return {
+    requireGreenGate: protections.requireGreenGate === true,
+    requireReviewApproval: protections.requireReviewApproval === true,
+    dismissStaleApprovals: protections.dismissStaleApprovals === true,
+    blockForcePush: protections.blockForcePush === true,
+    sources,
+  };
+}
+
+function normalizePriorityLane(value: unknown): LiveCenterPriorityLane | null {
+  const lane = asRecord(value);
+  const name = asText(lane.name);
+  if (!name) return null;
+  return {
+    name,
+    labels: asArray(lane.labels).map((label) => asText(label)).filter(Boolean),
+    scopePaths: asArray(lane.scopePaths).map((path) => asText(path)).filter(Boolean),
+  };
+}
+
+export function normalizeProofComment(value: unknown): LiveCenterProofComment | null {
+  if (typeof value !== "object" || value === null) return null;
+  const proof = asRecord(value);
+  const text = asText(proof.text);
+  if (!text) return null;
+  const checks = asRecord(proof.checks);
+  return {
+    text,
+    gateState: asText(proof.gateState) || "unknown",
+    requiredChecks: Array.isArray(proof.requiredChecks)
+      ? proof.requiredChecks.map((name) => asText(name)).filter(Boolean)
+      : null,
+    checks: {
+      passed: asCount(checks.passed),
+      total: asCount(checks.total),
+      failed: asCount(checks.failed),
+      pending: asCount(checks.pending),
+    },
+    headSha: asText(proof.headSha) || null,
+    stage: asText(proof.stage) || null,
+    generatedAt: asText(proof.generatedAt),
+    source: asText(proof.source),
+  };
+}
+
+export function normalizeSchedulingFields(value: unknown): LiveCenterScheduling | null {
+  const fields = asRecord(value);
+  const mode = fields.schedulingMode;
+  if (mode !== "serial" && mode !== "parallel" && mode !== "isolated") return null;
+  const parallelChecks = fields.parallelChecks;
+  const batchWait = fields.batchWait;
+  if (!Number.isInteger(parallelChecks) || (parallelChecks as number) < 1 || (parallelChecks as number) > 16) return null;
+  if (!Number.isInteger(batchWait) || (batchWait as number) < 0 || (batchWait as number) > 120) return null;
+  if (typeof fields.speculative !== "boolean") return null;
+  const reportedEffective = fields.effectiveParallelChecks;
+  return {
+    schedulingMode: mode,
+    parallelChecks: parallelChecks as number,
+    batchWait: batchWait as number,
+    speculative: fields.speculative,
+    effectiveParallelChecks:
+      Number.isInteger(reportedEffective) && (reportedEffective as number) >= 1
+        ? (reportedEffective as number)
+        : mode === "serial"
+          ? 1
+          : (parallelChecks as number),
+  };
+}
+
+export function normalizeConflictStrategy(value: unknown): LiveCenterConflictStrategy | null {
+  if (typeof value !== "object" || value === null) return null;
+  const conflict = asRecord(value);
+  if (typeof conflict.admissionBlocker !== "boolean" && typeof conflict.filesKnown !== "boolean") {
+    return null;
+  }
+  return {
+    prNumber: asNumber(conflict.prNumber),
+    admissionBlocker: conflict.admissionBlocker === true,
+    strategy: asText(conflict.strategy) || "manual",
+    autoResolution: conflict.autoResolution === true,
+    filesKnown: conflict.filesKnown === true,
+    overlappingFiles:
+      typeof conflict.overlappingFiles === "number" && Number.isFinite(conflict.overlappingFiles)
+        ? Math.floor(conflict.overlappingFiles)
+        : null,
+    perFile: asArray(conflict.perFile)
+      .map((item) => {
+        const file = asRecord(item);
+        return {
+          path: asText(file.path),
+          strategy: asText(file.strategy),
+          why: asText(file.why),
+        };
+      })
+      .filter((file) => file.path.length > 0),
+    reason: asText(conflict.reason),
+  };
+}
+
+function parseCulpritReason(reason: string): { pr: number; checks: string[] } | null {
+  const match = /gate_red_culprit:pr=(\d+)(?::checks=([^\s]*))?/.exec(reason);
+  if (!match) return null;
+  return {
+    pr: Number(match[1]),
+    checks: (match[2] || "").split(",").map((c) => c.trim()).filter(Boolean),
+  };
+}
+
+function normalizeBisection(
+  board: Record<string, unknown>,
+  batchRecord: Record<string, unknown>,
+  pullRequests: LiveCenterPullRequest[],
+  history: LiveCenterHistory,
+): LiveCenterBisection {
+  const candidates = [board.bisection, board.governorBatch, board.activeBatch, batchRecord]
+    .map((value) => asRecord(value))
+    .filter((record) => Object.keys(record).length > 0);
+  let verdict = "";
+  let parentBatchId = "";
+  let bisectDepth: number | null = null;
+  let bisectChildren: string[] = [];
+  let culpritPr: number | null = null;
+  let failedChecks: string[] = [];
+  let dissolveReason = "";
+  for (const record of candidates) {
+    const v = asText(record.verdict);
+    if (v === "red_bisecting" || v === "red_bisected") verdict = verdict || v;
+    parentBatchId = parentBatchId || asText(record.parentBatchId);
+    if (bisectDepth === null && Number.isInteger(record.bisectDepth)) {
+      bisectDepth = record.bisectDepth as number;
+    }
+    if (bisectChildren.length === 0) {
+      bisectChildren = asArray(record.bisectChildren).map((c) => asText(c)).filter(Boolean);
+    }
+    if (culpritPr === null) culpritPr = asNumber(record.culpritPr);
+    if (failedChecks.length === 0) {
+      failedChecks = asArray(record.failedChecks).map((c) => asText(c)).filter(Boolean);
+    }
+    const dissolve = asText(record.dissolveReason);
+    if (!dissolveReason && dissolve.includes("gate_red")) dissolveReason = dissolve;
+  }
+  const culprits = new Map<number, string[]>();
+  const noteReason = (reason: string) => {
+    const culprit = parseCulpritReason(reason);
+    if (culprit && !culprits.has(culprit.pr)) culprits.set(culprit.pr, culprit.checks);
+    if (!dissolveReason && reason.includes("gate_red_bisect")) dissolveReason = reason;
+  };
+  for (const pr of pullRequests) noteReason(pr.ejectReason);
+  for (const entry of history.removed) noteReason(entry.reason);
+  if (culpritPr !== null && !culprits.has(culpritPr)) culprits.set(culpritPr, failedChecks);
+  const reported =
+    verdict.length > 0 ||
+    parentBatchId.length > 0 ||
+    bisectChildren.length > 0 ||
+    culpritPr !== null ||
+    culprits.size > 0 ||
+    dissolveReason.length > 0;
+  return {
+    reported,
+    verdict,
+    parentBatchId,
+    bisectDepth,
+    bisectChildren,
+    culpritPr,
+    failedChecks,
+    dissolveReason,
+    culprits: [...culprits.entries()].map(([pr, checks]) => ({ pr, checks })),
+  };
+}
+
+// Scope matching mirrors the governor planner exactly: a file
+// sits under a scope path when the scope is a directory prefix
+// ("site/" or "site") containing it, or names the file exactly.
+export function fileUnderScope(file: string, scopePath: string): boolean {
+  if (typeof file !== "string" || typeof scopePath !== "string") return false;
+  const scope = scopePath.trim().replace(/^\.\//, "");
+  if (scope.length === 0) return false;
+  if (scope.endsWith("/")) return file.startsWith(scope);
+  return file === scope || file.startsWith(`${scope}/`);
+}
+
+export function prMatchesScope(
+  pr: Pick<LiveCenterPullRequest, "changedFiles" | "changedFilesTruncated">,
+  scopePaths: string[],
+): boolean {
+  const scopes = (Array.isArray(scopePaths) ? scopePaths : []).filter(
+    (scope) => typeof scope === "string" && scope.trim().length > 0,
+  );
+  if (scopes.length === 0) return false;
+  if (!Array.isArray(pr.changedFiles) || pr.changedFiles.length === 0) return false;
+  if (pr.changedFilesTruncated) return false;
+  return pr.changedFiles.every((file) => scopes.some((scope) => fileUnderScope(file, scope)));
+}
+
+export type LiveCenterLaneAssignment = {
+  lane: LiveCenterPriorityLane;
+  index: number;
+  via: "label" | "scope";
+};
+
+// The lane a pull request belongs to: first usable lane whose
+// labels it carries or whose scope paths contain all its changed
+// files — the planner's own rule, so the display cannot disagree
+// with planning.
+export function laneForPr(
+  pr: Pick<LiveCenterPullRequest, "labels" | "changedFiles" | "changedFilesTruncated">,
+  priorityLanes: LiveCenterPriorityLane[],
+): LiveCenterLaneAssignment | null {
+  const lanes = (Array.isArray(priorityLanes) ? priorityLanes : []).filter(
+    (lane) => lane && (lane.labels.length > 0 || lane.scopePaths.length > 0),
+  );
+  for (let index = 0; index < lanes.length; index += 1) {
+    const lane = lanes[index];
+    if (lane.labels.some((label) => pr.labels.includes(label))) {
+      return { lane, index, via: "label" };
+    }
+    if (prMatchesScope(pr, lane.scopePaths)) return { lane, index, via: "scope" };
+  }
+  return null;
+}
+
+export type LiveCenterScopeState = {
+  hasScopeLanes: boolean;
+  filesReported: number;
+  filesUnknown: number;
+  filesTruncated: number;
+  byLane: { lane: LiveCenterPriorityLane; prNumbers: (number | null)[]; viaScope: number }[];
+  unscoped: (number | null)[];
+};
+
+export function scopeLaneState(
+  pullRequests: LiveCenterPullRequest[],
+  priorityLanes: LiveCenterPriorityLane[],
+): LiveCenterScopeState {
+  const lanes = Array.isArray(priorityLanes) ? priorityLanes : [];
+  const byLane = lanes.map((lane) => ({
+    lane,
+    prNumbers: [] as (number | null)[],
+    viaScope: 0,
+  }));
+  const unscoped: (number | null)[] = [];
+  let filesReported = 0;
+  let filesUnknown = 0;
+  let filesTruncated = 0;
+  for (const pr of pullRequests) {
+    if (Array.isArray(pr.changedFiles)) filesReported += 1;
+    else filesUnknown += 1;
+    if (pr.changedFilesTruncated) filesTruncated += 1;
+    const match = laneForPr(pr, lanes);
+    if (!match) {
+      unscoped.push(pr.number);
+      continue;
+    }
+    const bucket = byLane.find((entry) => entry.lane.name === match.lane.name);
+    if (bucket) {
+      bucket.prNumbers.push(pr.number);
+      if (match.via === "scope") bucket.viaScope += 1;
+    } else {
+      unscoped.push(pr.number);
+    }
+  }
+  return {
+    hasScopeLanes: lanes.some((lane) => lane.scopePaths.length > 0),
+    filesReported,
+    filesUnknown,
+    filesTruncated,
+    byLane,
+    unscoped,
+  };
+}
+
 function normalizeRules(raw: unknown): LiveCenterRules | null {
   if (typeof raw !== "object" || raw === null) return null;
   const root = asRecord(raw);
@@ -989,6 +1416,15 @@ function normalizeRules(raw: unknown): LiveCenterRules | null {
       ? inForce.requiredChecks.map((name) => asText(name)).filter(Boolean)
       : null,
     freezeWindows: asArray(inForce.freezeWindows).map(normalizeFreezeWindow),
+    batchingPaused: inForce.batchingPaused === true,
+    scheduledFreezes: asArray(inForce.scheduledFreezes)
+      .map(normalizeScheduledFreeze)
+      .filter((freeze): freeze is LiveCenterScheduledFreeze => freeze !== null),
+    protections: normalizeProtections(inForce.protections),
+    priorityLanes: asArray(inForce.priorityLanes)
+      .map(normalizePriorityLane)
+      .filter((lane): lane is LiveCenterPriorityLane => lane !== null),
+    scheduling: normalizeSchedulingFields(inForce),
     version: asCount(root.version),
   };
 }
@@ -1124,6 +1560,13 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
       checkRuns: asArray(detail.runs).map(normalizeCheckRun),
       review: normalizeReview(entry.review, requestedReviewers),
       gate: normalizeGate(entry.gate),
+      proofComment: normalizeProofComment(entry.proofComment),
+      conflict: normalizeConflictStrategy(entry.conflict),
+      ejectReason: firstText(entry, ["mqEjectReason", "ejectReason"]),
+      changedFiles: Array.isArray(entry.changedFiles)
+        ? entry.changedFiles.map((f) => asText(f)).filter(Boolean)
+        : null,
+      changedFilesTruncated: entry.changedFilesTruncated === true,
       stage: resolveStage(entry, { draft, total, ...summary }),
       needsOwner: number !== null && ownerPrNumbers.has(number),
     };
@@ -1160,6 +1603,13 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
         checkRuns: [],
         review: normalizeReview(pr.review, []),
         gate: normalizeGate(pr.gate),
+        proofComment: normalizeProofComment(pr.proofComment),
+        conflict: normalizeConflictStrategy(pr.conflict),
+        ejectReason: firstText(pr, ["mqEjectReason", "ejectReason"]),
+        changedFiles: Array.isArray(pr.changedFiles)
+          ? pr.changedFiles.map((f) => asText(f)).filter(Boolean)
+          : null,
+        changedFilesTruncated: pr.changedFilesTruncated === true,
         stage: resolveStage(pr, { draft: pr.draft === true, total, ...summary }),
         needsOwner: number !== null && ownerPrNumbers.has(number),
       });
@@ -1315,6 +1765,20 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
         ? { number: blockedByNumber, title: titleByNumber.get(blockedByNumber) ?? "" }
         : null,
     stoppedReason: asText(batchRecord.stoppedReason ?? batchRecord.stopped_reason),
+    scheduling: normalizeSchedulingFields(batchRecord.scheduling),
+    proposals: asArray(batchRecord.proposals).map((item) => {
+      const proposal = asRecord(item);
+      const numbers = asArray(proposal.prNumbers)
+        .map((value) => asNumber(value))
+        .filter((value): value is number => value !== null);
+      return {
+        prNumbers: numbers,
+        size: asCount(proposal.size) || numbers.length,
+        stoppedReason: asText(proposal.stoppedReason),
+        blockedBy: asNumber(proposal.blockedBy),
+        speculative: proposal.speculative === true,
+      };
+    }),
   };
 
   const stats: LiveCenterStats = {
@@ -1350,6 +1814,7 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
     pages: asCount(rawPagination.pages) || 1,
   };
 
+  const history = normalizeHistory(board.history);
   return {
     repoLabel: firstText(board, ["repo", "repository", "repoFullName"]),
     generatedAt: asText(board.generatedAt),
@@ -1367,7 +1832,8 @@ export function normalizeLiveCenterBoard(raw: unknown): LiveCenterBoardView {
     ownerActionGroups,
     inboxGroups,
     inboxItems,
-    history: normalizeHistory(board.history),
+    history,
+    bisection: normalizeBisection(board, batchRecord, pullRequests, history),
     automation: normalizeAutomation(board.automation),
     pagination,
     batch,
@@ -1397,6 +1863,10 @@ export type LiveCenterMinutesBalance = {
   minutesLeft: number | null;
   packMinutes: number | null;
   rateText: string;
+  // Numeric rate when the service sends one; null otherwise (the
+  // projection may still read a "$x per minute" rateText, and says
+  // so — it never invents a price).
+  rateDollarsPerMinute: number | null;
   lowBalance: boolean;
   note: string;
 };
@@ -1411,10 +1881,17 @@ export type LiveCenterMinutesSection = {
   cache: { gbStored: number | null; monthCostText: string; note: string } | null;
   lanes: {
     windowLabel: string;
+    // Length of the usage window in days when the service sends
+    // it; null otherwise (a "Last N days/hours" label is parsed
+    // as the fallback basis, anything else projects nothing).
+    windowDays: number | null;
     spotMinutes: number | null;
     onDemandMinutes: number | null;
     creditsDrawn: number | null;
   } | null;
+  // Real per-day usage when the service sends it; empty otherwise
+  // and the daily bars simply do not render.
+  dailyUsage: { day: string; minutes: number | null }[];
   byRepository: { repo: string; minutes: number | null; jobs: number | null }[];
   recentJobs: {
     name: string;
@@ -1459,6 +1936,7 @@ function normalizeMinutesSection(root: Record<string, unknown>): LiveCenterMinut
         minutesLeft: nullable(balance.minutesLeft),
         packMinutes: nullable(balance.packMinutes),
         rateText: asText(balance.rateText),
+        rateDollarsPerMinute: nullable(balance.rateDollarsPerMinute),
         lowBalance: balance.lowBalance === true,
         note: asText(balance.note),
       };
@@ -1475,11 +1953,16 @@ function normalizeMinutesSection(root: Record<string, unknown>): LiveCenterMinut
       Object.keys(lanesRaw).length > 0
         ? {
             windowLabel: asText(lanesRaw.windowLabel),
+            windowDays: nullable(lanesRaw.windowDays),
             spotMinutes: nullable(lanesRaw.spotMinutes),
             onDemandMinutes: nullable(lanesRaw.onDemandMinutes),
             creditsDrawn: nullable(lanesRaw.creditsDrawn),
           }
         : null,
+    dailyUsage: asArray(root.dailyUsage).map((item) => {
+      const row = asRecord(item);
+      return { day: asText(row.day), minutes: nullable(row.minutes) };
+    }),
     byRepository: asArray(root.byRepository).map((item) => {
       const row = asRecord(item);
       return {
@@ -1513,6 +1996,7 @@ function emptyMinutesSection(): LiveCenterMinutesSection {
     balances: [],
     cache: null,
     lanes: null,
+    dailyUsage: [],
     byRepository: [],
     recentJobs: [],
     recommendation: null,
@@ -1540,6 +2024,114 @@ export function normalizeLiveCenterMinutes(raw: unknown): LiveCenterMinutesView 
   };
 }
 
+
+// --- Minutes allotment + projection (stack D2) --------------------
+// Pure derivations over the real minutes payload. A field the
+// service does not report stays null here and the tab says what is
+// missing instead of projecting from air.
+
+export type LiveCenterMinutesAllotment = {
+  usedMinutes: number;
+  packMinutes: number;
+  minutesLeft: number;
+  usedPercent: number;
+};
+
+export function minutesAllotment(
+  balance: LiveCenterMinutesBalance,
+): LiveCenterMinutesAllotment | null {
+  if (
+    balance.packMinutes === null ||
+    balance.minutesLeft === null ||
+    balance.packMinutes <= 0
+  ) {
+    return null;
+  }
+  const minutesLeft = Math.max(0, Math.min(balance.minutesLeft, balance.packMinutes));
+  const usedMinutes = balance.packMinutes - minutesLeft;
+  return {
+    usedMinutes,
+    packMinutes: balance.packMinutes,
+    minutesLeft,
+    usedPercent: Math.round((usedMinutes / balance.packMinutes) * 1000) / 10,
+  };
+}
+
+// The window length the projection divides by: the numeric field
+// when sent, else an explicit "Last N days / N hours" label.
+export function minutesWindowDays(section: LiveCenterMinutesSection): number | null {
+  const lanes = section.lanes;
+  if (!lanes) return null;
+  if (lanes.windowDays !== null && lanes.windowDays > 0) return lanes.windowDays;
+  const days = /last\s+(\d+(?:\.\d+)?)\s+days?/i.exec(lanes.windowLabel);
+  if (days) return Number(days[1]);
+  const hours = /last\s+(\d+(?:\.\d+)?)\s+hours?/i.exec(lanes.windowLabel);
+  if (hours) return Number(hours[1]) / 24;
+  return null;
+}
+
+function balanceRateDollars(balance: LiveCenterMinutesBalance): number | null {
+  if (balance.rateDollarsPerMinute !== null && balance.rateDollarsPerMinute >= 0) {
+    return balance.rateDollarsPerMinute;
+  }
+  const match = /\$\s*(\d+(?:\.\d+)?)\s*(?:per\s+minute|\/\s*min)/i.exec(balance.rateText);
+  return match ? Number(match[1]) : null;
+}
+
+export type LiveCenterMinutesProjection = {
+  windowLabel: string;
+  windowDays: number;
+  windowMinutes: number;
+  dailyMinutes: number;
+  projected30DayMinutes: number;
+  // Null when no single priced balance can price the usage (rate
+  // not reported, or several balances with different rates and no
+  // per-balance usage split) — the minutes projection still shows.
+  projected30DayCostDollars: number | null;
+  rateDollarsPerMinute: number | null;
+  // Days the current total balance covers at this pace; null when
+  // a balance figure is missing or usage is zero.
+  balanceDaysLeft: number | null;
+};
+
+export function minutesProjection(
+  section: LiveCenterMinutesSection,
+): LiveCenterMinutesProjection | null {
+  const lanes = section.lanes;
+  const windowDays = minutesWindowDays(section);
+  if (!lanes || windowDays === null || windowDays <= 0) return null;
+  if (lanes.spotMinutes === null && lanes.onDemandMinutes === null) return null;
+  const windowMinutes = (lanes.spotMinutes ?? 0) + (lanes.onDemandMinutes ?? 0);
+  const dailyMinutes = windowMinutes / windowDays;
+  const projected30DayMinutes = dailyMinutes * 30;
+  const priced = section.balances
+    .map((balance) => balanceRateDollars(balance))
+    .filter((rate): rate is number => rate !== null);
+  const rate =
+    priced.length > 0 && priced.every((value) => value === priced[0])
+      ? priced[0]
+      : null;
+  const balancesKnown =
+    section.balances.length > 0 &&
+    section.balances.every((balance) => balance.minutesLeft !== null);
+  const totalLeft = balancesKnown
+    ? section.balances.reduce((sum, balance) => sum + (balance.minutesLeft ?? 0), 0)
+    : null;
+  return {
+    windowLabel: lanes.windowLabel,
+    windowDays,
+    windowMinutes,
+    dailyMinutes,
+    projected30DayMinutes,
+    projected30DayCostDollars:
+      rate === null
+        ? null
+        : Math.round(projected30DayMinutes * rate * 100) / 100,
+    rateDollarsPerMinute: rate,
+    balanceDaysLeft:
+      totalLeft !== null && dailyMinutes > 0 ? totalLeft / dailyMinutes : null,
+  };
+}
 
 // --- Approved sidebar console (owner order Dec 22, 2026) ----------
 // Pure derivations for the Queue dashboard / Statistics graphics.

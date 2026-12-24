@@ -323,6 +323,9 @@ export const learnGuides: readonly LearnEntry[] = [
       { href: "/merge-queue-alternatives/", label: "Merge queue alternatives — the full comparison" },
       { href: "/vs/mergify/", label: "SolveLang vs Mergify, in depth" },
       { href: "/learn/set-up-merge-governance/", label: "Set up Merge Governance" },
+      { href: "/pricing/", label: "Merge Governance pricing" },
+      { href: "/account/live-center/", label: "Open the Live Center" },
+      { href: "/learn/", label: "All learn guides" },
     ],
   },
   {
@@ -504,6 +507,9 @@ export const learnGuides: readonly LearnEntry[] = [
       { href: "/vs/mergify/", label: "SolveLang vs Mergify, side by side" },
       { href: "/merge-queue-alternatives/", label: "Merge queue alternatives — the full comparison" },
       { href: "/learn/merge-governance-troubleshooting/", label: "Troubleshooting" },
+      { href: "/pricing/", label: "Merge Governance pricing" },
+      { href: "/account/live-center/", label: "Open the Live Center" },
+      { href: "/learn/", label: "All learn guides" },
     ],
   },
   {

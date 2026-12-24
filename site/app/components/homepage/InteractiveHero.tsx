@@ -8,7 +8,6 @@ const experiences = [
   { id: "runners", label: "Run CI in seconds", eyebrow: "Runner Minutes · per-second metering", href: "/services/", action: "Claim 300 free minutes", description: "Illustrative view of per-second runner-minute metering on a sample workflow run. Open the services page for the live packs and the free trial." },
   { id: "verification", label: "Verify a PR", eyebrow: "AI PR Verification · proof on the PR", href: "/verification/backtest/", action: "Backtest your repo free", description: "Illustrative verification report for a sample pull request, with verified and unverified findings labeled. Open the free backtest to run it on a real repository." },
   { id: "governance", label: "Govern the merge queue", eyebrow: "Merge Governance · Process Solution", href: "/process-solution/", action: "See merge governance", description: "Illustrative merge queue governed by binding rules, with one pull request held by a rule. Open Process Solution for the live product." },
-  { id: "studio", label: "Model a workflow", eyebrow: "Workflow Intelligence Studio", href: "/studio/", action: "Open Studio", description: "Illustrative Studio workflow model. The actual workspace saves locally first and performs no external action by default." },
 ] as const;
 
 function RunnerSurface() {
@@ -40,7 +39,7 @@ function VerificationSurface() {
           <div className={styles.panelRow}><span>Retry loop has no backoff cap</span><span className={styles.panelRight}>src/api/client.ts:141</span><span className={styles.chipOk}>Verified</span></div>
           <div className={styles.panelRow}><span>Cache invalidation order unclear</span><span className={styles.panelRight}>src/cache/store.ts:57</span><span className={styles.chipMute}>Unverified</span></div>
         </div>
-        <div className={styles.surfaceFooter}><span className={styles.statusDot} /> 13 PRs graded <span className={styles.footerDivider}>/</span> 117 findings <span className={styles.footerDivider}>/</span> 19.7% unverified, published <span className={styles.footerDivider}>/</span> 0 false “verified” labels</div>
+        <div className={styles.surfaceFooter}><span className={styles.statusDot} /> Public proof, Nov 2026: 13 PRs graded <span className={styles.footerDivider}>/</span> 117 findings <span className={styles.footerDivider}>/</span> 19.7% unverified, published <span className={styles.footerDivider}>/</span> 0 false “verified” labels <span className={styles.footerDivider}>/</span> <Link href="/verification/proof/">see the graded proof →</Link></div>
       </div>
     </div>
   );
@@ -63,28 +62,6 @@ function GovernanceSurface() {
   );
 }
 
-function StudioSurface() {
-  return (
-    <div className={styles.heroSurface} aria-hidden="true">
-      <div className={styles.surfaceTop}><span className={styles.surfaceMark}>S</span><span>Support triage workspace</span><span className={styles.surfaceState}>Saved locally</span></div>
-      <div className={styles.surfaceBody}>
-        <div className={styles.surfaceRail}><span className={styles.railActive}>01&nbsp; Projects</span><span>02&nbsp; Workflow Canvas</span><span>03&nbsp; Rule Inspector</span><span>04&nbsp; Scenario Lab</span><span>05&nbsp; Run Trace</span></div>
-        <div className={styles.surfaceCanvas}>
-          <div className={styles.surfaceCanvasHeader}><span>WORKFLOW CANVAS</span><span>Local-first model</span></div>
-          <div className={styles.heroFlow}>
-            <div className={styles.flowNode}><small>TRIGGER</small><strong>Incoming ticket</strong><span>Support request received</span></div>
-            <div className={styles.flowConnector} aria-hidden="true" />
-            <div className={styles.flowNode}><small>DECISION</small><strong>Urgency check</strong><span>Route by explicit rule</span></div>
-            <div className={styles.flowConnector} aria-hidden="true" />
-            <div className={`${styles.flowNode} ${styles.flowNodeAccent}`}><small>REVIEW</small><strong>Human approval</strong><span>Hold financial changes</span></div>
-          </div>
-          <div className={styles.surfaceFooter}><span className={styles.statusDot} /> Model only <span className={styles.footerDivider}>/</span> Nothing sent or executed</div>
-        </div>
-      </div>
-    </div>
-  );
-}
-
 export function InteractiveHero() {
   const [active, setActive] = useState(0);
   const experience = experiences[active];
@@ -98,20 +75,20 @@ export function InteractiveHero() {
           <h1 id="homepage-title" className="mt-5 text-balance text-[clamp(2.65rem,5.6vw,6.5rem)] font-semibold leading-[0.99] tracking-[-0.07em] text-ink sm:mt-7" data-hero-line="" style={{ "--i": 1 } as React.CSSProperties}>CI minutes billed by the second. <span className={styles.heroAccent}>PRs verified against the real tree.</span></h1>
           <p className="mt-6 max-w-xl text-lg leading-8 text-[#b9c8db] sm:mt-8 sm:text-xl" data-hero-line="" style={{ "--i": 2 } as React.CSSProperties}>GitHub rounds every job up to the full minute — that round-up tax is in every CI bill. SolveLang meters runner minutes per second, and verifies AI-written PRs against the combined tree they land as, with the proof posted on the PR.</p>
           <div className="mt-6 flex flex-wrap items-center gap-4 sm:mt-9" data-hero-line="" style={{ "--i": 3 } as React.CSSProperties}>
-            <Link href="/services/" className={styles.primaryButton}>Claim 300 Free Runner Minutes <span aria-hidden="true">↗</span></Link>
-            <Link href="/verification/backtest/" className={styles.textLink}>Backtest Your Repo Free <span aria-hidden="true">↗</span></Link>
+            <Link href="/ci-bill-check/" className={styles.primaryButton}>Check Your CI Bill Free <span aria-hidden="true">↗</span></Link>
+            <Link href="/services/" className={styles.textLink}>Claim 300 Free Runner Minutes <span aria-hidden="true">↗</span></Link>
           </div>
-          <div className={styles.heroBoundary} data-hero-line="" style={{ "--i": 4 } as React.CSSProperties}><span className={styles.statusDot} /> 13 real PRs graded · 117 findings · 19.7% unverified, published · 0 false “verified” labels</div>
+          <div className={styles.heroBoundary} data-hero-line="" style={{ "--i": 4 } as React.CSSProperties}><span className={styles.statusDot} /> Public proof, Nov 2026: 13 real PRs graded · 117 findings · 19.7% unverified, published · 0 false “verified” labels · <Link href="/verification/proof/">see the graded proof →</Link></div>
         </div>
         <div className={styles.heroInteractive} data-hero-panel="">
-          <div className={styles.experienceHeader}><span>CHOOSE AN EXPERIENCE</span><span>0{active + 1} / 04</span></div>
+          <div className={styles.experienceHeader}><span>CHOOSE AN EXPERIENCE</span><span>0{active + 1} / 03</span></div>
           <div className={styles.experienceTabs} aria-label="Choose a live Solve experience">
             {experiences.map((item, index) => <button key={item.id} type="button" className={index === active ? styles.experienceTabActive : styles.experienceTab} aria-pressed={index === active} onClick={() => setActive(index)}>{item.label}</button>)}
           </div>
           <div className={styles.experiencePanel} aria-live="polite" data-home-experience={experience.id}>
             <div className={styles.experienceCaption}><span>{experience.eyebrow}</span><span>PRODUCT SURFACE PREVIEW</span></div>
             <p className="sr-only">{experience.description}</p>
-            {active === 0 ? <RunnerSurface /> : active === 1 ? <VerificationSurface /> : active === 2 ? <GovernanceSurface /> : <StudioSurface />}
+            {active === 0 ? <RunnerSurface /> : active === 1 ? <VerificationSurface /> : <GovernanceSurface />}
             <Link href={experience.href} className={styles.experienceCta}>{experience.action} <span aria-hidden="true">↗</span></Link>
           </div>
           <p className={styles.heroPanelNote}>The previews above describe real public tools. Open one to interact with the actual product.</p>

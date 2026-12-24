@@ -25,7 +25,15 @@
 //        identity is derived server-side from the session email
 
 import type { GitHubBindingsRepository, GitHubBindingsView } from "./github-auto-run";
-import type { LiveCenterBoardView, LiveCenterFreezeWindow } from "./live-center";
+import type {
+  LiveCenterBoardView,
+  LiveCenterFreezeWindow,
+  LiveCenterPriorityLane,
+  LiveCenterProtections,
+  LiveCenterScheduledFreeze,
+  LiveCenterScheduling,
+  LiveCenterSchedulingMode,
+} from "./live-center";
 import { describeFreezeWindow } from "./live-center";
 
 const SEGMENT = /^[A-Za-z0-9][A-Za-z0-9_.-]*$/;
@@ -89,6 +97,145 @@ export function resumeRules(): { freezeWindows: LiveCenterFreezeWindow[] } {
 export function batchSizeRules(value: number): { batchSize: number } | null {
   if (!Number.isSafeInteger(value) || value < 1 || value > MGOV_MAX_BATCH_SIZE) return null;
   return { batchSize: value };
+}
+
+// Pause batching (backend Dec 22, 2026): while paused the planner
+// caps batches at one — the head still merges singly, multi-PR
+// batches stop. Distinct from Freeze queue (holds all merges).
+export function batchingPausedRules(paused: boolean): { batchingPaused: boolean } {
+  return { batchingPaused: paused === true };
+}
+
+export const MGOV_MAX_SCHEDULED_FREEZES = 50;
+export const MGOV_MAX_PRIORITY_LANES = 10;
+
+// One-off scheduled freezes replace wholesale on write (create =
+// list with the new entry, cancel = list without it), so builders
+// always send the full list the board reported, changed by one.
+export function scheduledFreezeRules(
+  freezes: LiveCenterScheduledFreeze[],
+): { scheduledFreezes: LiveCenterScheduledFreeze[] } | null {
+  if (!Array.isArray(freezes) || freezes.length > MGOV_MAX_SCHEDULED_FREEZES) return null;
+  const ids = new Set<string>();
+  for (const freeze of freezes) {
+    if (!freeze.id.trim() || freeze.id.length > 80 || ids.has(freeze.id)) return null;
+    ids.add(freeze.id);
+    const start = Date.parse(freeze.startsAt);
+    const end = Date.parse(freeze.endsAt);
+    if (!Number.isFinite(start) || !Number.isFinite(end) || end <= start) return null;
+    if (!freeze.reason.trim() || freeze.reason.length > 300) return null;
+    if (!freeze.scope.trim() || freeze.scope.length > 200) return null;
+  }
+  return { scheduledFreezes: freezes };
+}
+
+export function newScheduledFreeze(input: {
+  startsAt: string;
+  endsAt: string;
+  reason: string;
+  scope: string;
+}): LiveCenterScheduledFreeze | null {
+  const candidate: LiveCenterScheduledFreeze = {
+    id: `freeze-${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 8)}`,
+    startsAt: input.startsAt,
+    endsAt: input.endsAt,
+    reason: input.reason.trim(),
+    scope: input.scope.trim() || "repo",
+  };
+  return scheduledFreezeRules([candidate]) ? candidate : null;
+}
+
+// Protection switches replace wholesale server-side (top-level rules
+// fields merge, the protections object does not), so a toggle always
+// sends all four switches with one flipped.
+export type MgovProtectionField =
+  | "requireGreenGate"
+  | "requireReviewApproval"
+  | "dismissStaleApprovals"
+  | "blockForcePush";
+
+export function protectionsRules(
+  current: LiveCenterProtections,
+  field: MgovProtectionField,
+  value: boolean,
+): { protections: Record<MgovProtectionField, boolean> } {
+  return {
+    protections: {
+      requireGreenGate: current.requireGreenGate,
+      requireReviewApproval: current.requireReviewApproval,
+      dismissStaleApprovals: current.dismissStaleApprovals,
+      blockForcePush: current.blockForcePush,
+      [field]: value === true,
+    },
+  };
+}
+
+// Priority lanes replace wholesale on write, ordered — earlier lane
+// plans first. A lane needs a name and at least one label or scope
+// path (the governor's write gate rejects empty lanes).
+export function priorityLanesRules(
+  lanes: LiveCenterPriorityLane[],
+): { priorityLanes: LiveCenterPriorityLane[] } | null {
+  if (!Array.isArray(lanes) || lanes.length > MGOV_MAX_PRIORITY_LANES) return null;
+  const names = new Set<string>();
+  for (const lane of lanes) {
+    const name = lane.name.trim();
+    if (!name || name.length > 60 || names.has(name)) return null;
+    names.add(name);
+    if (lane.labels.length > 20 || lane.scopePaths.length > 50) return null;
+    if (lane.labels.length + lane.scopePaths.length === 0) return null;
+    if ([...lane.labels, ...lane.scopePaths].some((item) => !item.trim())) return null;
+  }
+  return { priorityLanes: lanes };
+}
+
+export function parseLaneList(raw: string): string[] {
+  return [...new Set(raw.split(",").map((item) => item.trim()).filter(Boolean))];
+}
+
+// Scheduling (governor Stack E2): strict write gate mirrored —
+// mode serial|parallel|isolated, parallelChecks 1..16, batchWait
+// whole minutes 0..120, speculative boolean. Serial mode forces
+// the effective parallel cap to one server-side whatever is
+// stored; without speculation the planner plans one batch and
+// reports the unused cap. Only sent when the board reported the
+// scheduling fields (feature-detect in normalizeRules).
+export const MGOV_MAX_PARALLEL_CHECKS = 16;
+export const MGOV_MAX_BATCH_WAIT_MINUTES = 120;
+export const MGOV_SCHEDULING_MODES: LiveCenterSchedulingMode[] = [
+  "serial",
+  "parallel",
+  "isolated",
+];
+
+export function schedulingRules(input: {
+  schedulingMode: LiveCenterSchedulingMode;
+  parallelChecks: number;
+  batchWait: number;
+  speculative: boolean;
+}): Pick<LiveCenterScheduling, "schedulingMode" | "parallelChecks" | "batchWait" | "speculative"> | null {
+  if (!MGOV_SCHEDULING_MODES.includes(input.schedulingMode)) return null;
+  if (
+    !Number.isInteger(input.parallelChecks) ||
+    input.parallelChecks < 1 ||
+    input.parallelChecks > MGOV_MAX_PARALLEL_CHECKS
+  ) {
+    return null;
+  }
+  if (
+    !Number.isInteger(input.batchWait) ||
+    input.batchWait < 0 ||
+    input.batchWait > MGOV_MAX_BATCH_WAIT_MINUTES
+  ) {
+    return null;
+  }
+  if (typeof input.speculative !== "boolean") return null;
+  return {
+    schedulingMode: input.schedulingMode,
+    parallelChecks: input.parallelChecks,
+    batchWait: input.batchWait,
+    speculative: input.speculative,
+  };
 }
 
 export type MgovQueueSections = {
@@ -267,12 +414,25 @@ export function mgovDecisionsPath(fullName: string, limit = 25): string {
   return `/customer/merge-governance/decisions?repo=${encodeURIComponent(fullName)}&limit=${limit}`;
 }
 
+export type MgovSettingsDiffEntry = {
+  field: string;
+  before: unknown;
+  after: unknown;
+};
+
 export type MgovDecisionRow = {
   ts?: string;
   action?: string;
   repo?: string;
   reason?: string;
   pr?: number;
+  // Who made the change, when the governor recorded it (settings
+  // writes). Absent on older entries — the log says so, never guesses.
+  actor?: string;
+  // Field-level before/after for a settings write. Absent/null on
+  // entries recorded before diffs were stored, and on every
+  // non-settings decision.
+  settingsDiff?: MgovSettingsDiffEntry[] | null;
 };
 
 // Defensive read of the decisions list: typed rows only, anything
@@ -285,13 +445,119 @@ export function normalizeDecisions(raw: unknown): MgovDecisionRow[] {
   for (const entry of list) {
     if (!entry || typeof entry !== "object") continue;
     const record = entry as Record<string, unknown>;
+    const diffRaw = record.settingsDiff;
     rows.push({
       ts: typeof record.ts === "string" ? record.ts : undefined,
       action: typeof record.action === "string" ? record.action : undefined,
       repo: typeof record.repo === "string" ? record.repo : undefined,
       reason: typeof record.reason === "string" ? record.reason : undefined,
       pr: typeof record.pr === "number" ? record.pr : undefined,
+      actor:
+        typeof record.actor === "string" && record.actor.trim()
+          ? record.actor.trim()
+          : undefined,
+      settingsDiff: Array.isArray(diffRaw)
+        ? diffRaw
+            .filter(
+              (entry): entry is Record<string, unknown> =>
+                Boolean(entry) &&
+                typeof entry === "object" &&
+                typeof (entry as Record<string, unknown>).field === "string",
+            )
+            .map((entry) => ({
+              field: entry.field as string,
+              before: entry.before ?? null,
+              after: entry.after ?? null,
+            }))
+        : null,
     });
   }
   return rows;
+}
+
+// --- Activity log filters + settings-diff display -------------------
+// Pure derivations over the decisions feed: category chips, text
+// search, and before/after formatting. The component owns state;
+// these stay pinned by the studio suite.
+
+export type MgovDecisionCategory =
+  | "all"
+  | "settings"
+  | "merges"
+  | "dequeues"
+  | "freezes";
+
+export const MGOV_DECISION_CATEGORIES: { id: MgovDecisionCategory; label: string }[] = [
+  { id: "all", label: "All events" },
+  { id: "settings", label: "Settings" },
+  { id: "merges", label: "Merges" },
+  { id: "dequeues", label: "Dequeues" },
+  { id: "freezes", label: "Freezes" },
+];
+
+export function decisionCategory(
+  action: string | undefined,
+): Exclude<MgovDecisionCategory, "all"> | "other" {
+  const name = (action ?? "").toLowerCase();
+  if (name === "rules_updated" || name === "rules_fallback") return "settings";
+  if (/freeze|frozen/.test(name)) return "freezes";
+  if (/merge|landed|landing/.test(name)) return "merges";
+  if (/dequeue|eject|dissolv|removed|blocked|held/.test(name)) return "dequeues";
+  return "other";
+}
+
+export function filterDecisions(
+  decisions: MgovDecisionRow[],
+  category: MgovDecisionCategory,
+  query: string,
+): MgovDecisionRow[] {
+  const needle = query.trim().toLowerCase().replace(/^#/, "");
+  return decisions.filter((decision) => {
+    if (category !== "all" && decisionCategory(decision.action) !== category) {
+      return false;
+    }
+    if (!needle) return true;
+    const haystack = [
+      decision.action ?? "",
+      decision.reason ?? "",
+      decision.actor ?? "",
+      decision.repo ?? "",
+      decision.pr !== undefined ? String(decision.pr) : "",
+      ...(decision.settingsDiff ?? []).map((entry) => entry.field),
+    ]
+      .join(" ")
+      .toLowerCase();
+    return haystack.includes(needle);
+  });
+}
+
+const SETTINGS_FIELD_LABELS: Record<string, string> = {
+  batchSize: "Batch size",
+  widenTo: "Widen batches to",
+  widenBelowFailureRate: "Widen below failure rate",
+  priorityLabels: "Priority labels",
+  requiredChecks: "Required checks",
+  freezeWindows: "Freeze windows",
+  batchingPaused: "Pause batching",
+  scheduledFreezes: "Scheduled freezes",
+  protections: "Protections",
+  priorityLanes: "Priority lanes",
+};
+
+export function settingsFieldLabel(field: string): string {
+  return SETTINGS_FIELD_LABELS[field] ?? field;
+}
+
+// One settings value as the log shows it. Booleans read as on/off,
+// empty lists as "none", structured values as compact JSON — the
+// exact stored value, never a paraphrase that could drift.
+export function formatSettingsValue(value: unknown): string {
+  if (value === null || value === undefined) return "not set";
+  if (typeof value === "boolean") return value ? "on" : "off";
+  if (typeof value === "number" || typeof value === "string") return String(value);
+  if (Array.isArray(value)) {
+    if (value.length === 0) return "none";
+    if (value.every((item) => typeof item === "string")) return value.join(", ");
+  }
+  return JSON.stringify(value);
 }

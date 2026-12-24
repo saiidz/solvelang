@@ -69,7 +69,7 @@ const templateContent = {
   "customer-intake": {
     titles: ["Client intake received", "Check intake completeness", "Create client task", "Review incomplete intake", "Request missing details", "Intake routing failure", "Task created", "Details requested", "Manual intake recovery"],
     owners: ["client ops", "client ops", "project manager", "client ops lead", "client ops", "client ops lead", "project manager", "client ops", "client ops lead"],
-    systems: ["intake form", "workspace", "Linear", "workspace", "Gmail", "workspace", "Linear", "Gmail", "workspace"],
+    systems: ["intake form", "workspace", "task tracker", "workspace", "Gmail", "workspace", "task tracker", "Gmail", "workspace"],
     outputs: ["task_created", "details_requested"], policy: "Client intake handling", scope: "client operations",
   },
   "invoice-approval": {

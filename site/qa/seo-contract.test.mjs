@@ -304,6 +304,16 @@ test("ci-bill-check page carries the question heading and the dated GitHub rate 
   assert.doesNotMatch(page, /\$0\.008|\$0\.016/);
 });
 
+test("ci-bill-check page carries the Tier-1 static share preview (shareable report, Dec 24, 2026)", () => {
+  const page = read("app/(english)/ci-bill-check/page.tsx");
+  assert.match(page, /CI Bill Check — price your real runs per-minute vs per-second/);
+  assert.match(page, /per-minute rounded up versus per-second metering/);
+  assert.match(page, /openGraph: \{/);
+  assert.match(page, /card: "summary_large_image"/);
+  const shareBlock = page.slice(page.indexOf("const shareTitle"), page.indexOf("export const metadata"));
+  assert.doesNotMatch(shareBlock, /github/i);
+});
+
 test("runner-pricing-compared page carries the dated honest rate table (GEO/AEO edit 4)", () => {
   const routes = read("app/i18n/routes.ts");
   assert.match(routes, /segment: "runner-pricing-compared", classification: "english-only-technical", sitemap: true/);
@@ -556,6 +566,19 @@ test("vs/qodo page carries the dated analysis-vs-execution comparison (commercia
   assert.doesNotMatch(page, /44%|25%/);
 });
 
+test("competitor names stay out of the Live Center and account surfaces (owner rule Dec 23, 2026, corrected scope)", () => {
+  const competitor = /mergify|coderabbit|qodo|aviator|kodiak|blacksmith|warpbuild|ubicloud|runson/i;
+  const walk = (dir) => fs.readdirSync(dir, { withFileTypes: true }).flatMap((entry) => {
+    const full = path.join(dir, entry.name);
+    return entry.isDirectory() ? walk(full) : [full];
+  });
+  for (const dir of ["app/account", "app/(english)/account"]) {
+    for (const file of walk(path.join(root, dir))) {
+      assert.doesNotMatch(fs.readFileSync(file, "utf8"), competitor, `${path.relative(root, file)} names no competitor`);
+    }
+  }
+});
+
 test("verify-claude-code-changes page carries the agent-PR verification story (commercial batch)", () => {
   const page = read("app/(english)/verify-claude-code-changes/page.tsx");
   assert.match(page, /canonical: "https:\/\/www\.solve-lang\.com\/verify-claude-code-changes\/"/);
@@ -656,4 +679,35 @@ test("runner-cost-calculator page carries the published method and the Jan 2026 
   const app = read("app/runner-cost-calculator/RunnerCostCalculatorApp.tsx");
   assert.match(app, /No signup, nothing sent anywhere/);
   assert.match(app, /buildCalculatorUrl/);
+});
+
+test("comparison SEO pages link pricing, learn hub and llms (owner improvement Dec 23, 2026)", () => {
+  const pages = [
+    "app/(english)/vs/mergify/page.tsx",
+    "app/(english)/merge-queue-alternatives/page.tsx",
+    "app/(english)/vs/coderabbit/page.tsx",
+    "app/(english)/vs/qodo/page.tsx",
+    "app/(english)/depot-alternative/page.tsx",
+    "app/(english)/namespace-pricing/page.tsx",
+    "app/(english)/runson-alternative/page.tsx",
+    "app/(english)/runner-pricing-compared/page.tsx",
+    "app/(english)/github-actions-alternatives/page.tsx",
+  ];
+  for (const page of pages) {
+    const src = read(page);
+    assert.match(src, /href="\/pricing\//, `${page} links pricing`);
+    assert.match(src, /href="\/learn\/"/, `${page} links the learn hub`);
+    assert.match(src, /aria-label="Related pages"/, `${page} carries related-links nav`);
+  }
+  const pricing = read("app/(english)/pricing/page.tsx");
+  for (const href of ["/merge-queue-alternatives/", "/vs/mergify/", "/vs/coderabbit/", "/vs/qodo/", "/runner-pricing-compared/", "/github-actions-alternatives/", "/depot-alternative/", "/namespace-pricing/", "/runson-alternative/"]) {
+    assert.ok(pricing.includes(`href="${href}"`), `pricing links ${href}`);
+  }
+  for (const url of ["https://www.solve-lang.com/vs/mergify/", "https://www.solve-lang.com/merge-queue-alternatives/", "https://www.solve-lang.com/runner-pricing-compared/", "https://www.solve-lang.com/github-actions-alternatives/", "https://www.solve-lang.com/depot-alternative/", "https://www.solve-lang.com/namespace-pricing/", "https://www.solve-lang.com/runson-alternative/", "https://www.solve-lang.com/learn/github-merge-queue-vs-mergify-vs-solvelang/", "https://www.solve-lang.com/learn/migrate-from-mergify/", "https://www.solve-lang.com/learn/"]) {
+    assert.ok(llms.includes(url), `llms lists ${url}`);
+  }
+  const routes = read("app/i18n/routes.ts");
+  for (const seg of ["vs/mergify", "vs/coderabbit", "vs/qodo", "merge-queue-alternatives", "depot-alternative", "namespace-pricing", "runson-alternative", "runner-pricing-compared", "github-actions-alternatives", "learn/github-merge-queue-vs-mergify-vs-solvelang", "learn/migrate-from-mergify"]) {
+    assert.match(routes, new RegExp(`segment: "${seg.replaceAll("/", "\\/")}", classification: "english-only-technical", sitemap: true`), `${seg} in sitemap routes`);
+  }
 });

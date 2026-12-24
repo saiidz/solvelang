@@ -1,8 +1,8 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
-  title: "Runner Pricing Compared",
-  description: "Published per-minute rates for hosted GitHub Actions runners, compared like for like (2 vCPU Linux), each dated and sourced — including where SolveLang Standard is not the cheapest, and the one axis where it differs: per-second metering.",
+  title: "GitHub Actions Runner Pricing Compared — Published Rates",
+  description: "Sengi, Ubicloud, Latchkey, Namespace, Blacksmith, WarpBuild, Depot, GitHub and SolveLang runner rates compared like for like (2 vCPU Linux), each dated and sourced — including where SolveLang Standard is not the cheapest, and the one axis where it differs: per-second metering.",
   alternates: { canonical: "https://www.solve-lang.com/runner-pricing-compared/" },
 };
 
@@ -69,6 +69,17 @@ export default function RunnerPricingComparedPage() {
         <p className="mt-4 max-w-3xl leading-7 text-muted">Runner pricing compared — SolveLang, rates read December 18, 2026, from each provider’s own published pricing page: https://www.solve-lang.com/runner-pricing-compared/ — re-read monthly; the read date on the page is the date of the latest check.</p>
         <p className="mt-10 leading-7 text-muted">Price your own repository’s real runs under both meters: <a href="/ci-bill-check/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=pricing-compared" className="font-semibold text-accent">the free CI Bill Check</a>.</p>
         <p className="mt-4 max-w-3xl leading-7 text-muted">The fleet whose rates are compared above is the same fleet that executes SolveLang Verification checks on combined trees — see <a href="/ai-code-verification/?utm_source=solve-lang.com&utm_medium=seo&utm_campaign=pricing-compared" className="font-semibold text-accent">AI code verification</a>.</p>
+        <nav aria-label="Related pages" className="mt-12 border-t border-line pt-6">
+          <h2 className="text-lg font-semibold">Keep comparing</h2>
+          <ul className="mt-3 flex flex-wrap gap-x-6 gap-y-2 leading-7">
+            <li><a href="/pricing/" className="font-semibold text-accent">Runner minutes pricing</a></li>
+            <li><a href="/github-actions-alternatives/" className="font-semibold text-accent">GitHub Actions alternatives</a></li>
+            <li><a href="/depot-alternative/" className="font-semibold text-accent">Depot alternative</a></li>
+            <li><a href="/namespace-pricing/" className="font-semibold text-accent">Namespace pricing, explained</a></li>
+            <li><a href="/runson-alternative/" className="font-semibold text-accent">RunsOn alternative</a></li>
+            <li><a href="/learn/" className="font-semibold text-accent">Learn guides</a></li>
+          </ul>
+        </nav>
       </section>
     </main>
   );

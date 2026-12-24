@@ -43,6 +43,16 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [Verify Cursor-generated code](https://www.solve-lang.com/verify-cursor-generated-code/): Verification for Cursor-generated pull requests
 - [SolveLang Verification vs CodeRabbit](https://www.solve-lang.com/vs/coderabbit/): Review vs verification, side by side from each product's own pages
 - [SolveLang Verification vs Qodo](https://www.solve-lang.com/vs/qodo/): Analysis vs execution, side by side from each product's own pages
+- [SolveLang vs Mergify](https://www.solve-lang.com/vs/mergify/): Hosted merge queue vs the queue that runs on your own runners, side by side from each product's own pages
+- [Merge queue alternatives compared](https://www.solve-lang.com/merge-queue-alternatives/): Mergify, Aviator, Graphite and Trunk compared honestly with Merge Governance on your own runners
+- [Runner pricing compared](https://www.solve-lang.com/runner-pricing-compared/): Published 2 vCPU Linux runner rates dated and sourced, including where SolveLang is not the cheapest
+- [GitHub Actions alternatives](https://www.solve-lang.com/github-actions-alternatives/): Cheaper CI in adoption order — swap runners first with dated rates, migrate platforms second
+- [Depot alternative](https://www.solve-lang.com/depot-alternative/): Depot plan fee plus headline rate vs per-second minutes with no plan fee, worked example shown
+- [Namespace pricing explained](https://www.solve-lang.com/namespace-pricing/): The unit-minute model from Namespace's own pricing, and what the GitHub-matching shape really costs
+- [RunsOn alternative](https://www.solve-lang.com/runson-alternative/): Flat license plus AWS stack vs prepaid per-second minutes with no stack to run
+- [GitHub merge queue vs Mergify vs SolveLang](https://www.solve-lang.com/learn/github-merge-queue-vs-mergify-vs-solvelang/): Availability, price, configuration and audit trail side by side, sources dated
+- [Migrate from Mergify](https://www.solve-lang.com/learn/migrate-from-mergify/): Each Mergify concept mapped to its SolveLang equivalent, including features with no equivalent today
+- [Learn guides](https://www.solve-lang.com/learn/): Guides organised by the question you would type — merge queues, CI costs, self-hosting, verification
 - [Verification proof](https://www.solve-lang.com/verification/proof/): The public proof for SolveLang Verification — 13 real pull requests graded, with catches, false blocks, and the unverified share published
 - [Verification backtest](https://www.solve-lang.com/verification/backtest/): Replay SolveLang Verification over a public repository's 10 most recent merged pull requests — what the check would have caught, the false-block candidates, and the unverified share; read-only, no account, nothing posted
 - [Repo Fix Audit](https://www.solve-lang.com/repo-fix-audit/): $399 once — a graded report of every recipe finding in one JavaScript/TypeScript repository, plus one fix PR applying the four deterministic autofix classes; security, dependency, and code-review findings are reported, never auto-fixed
@@ -101,7 +111,7 @@ Deployment evidence is not a live health feed or a general-availability claim. C
 
 - Runner jobs run on fresh, single-job Linux machines, destroyed when the job ends; balances and usage are always visible in the account.
 - Merge Governance writes every decision to an audit log with its reason, lands batches only on a fully green combined tree, and can be halted by kill switch.
-- Verification findings are graded verified, failed, or unverified; unverified is published as unverified, never upgraded (published proof: 13 real PRs graded, 117 findings, 0 false "verified" labels).
+- Verification findings are graded verified, failed, or unverified; unverified is published as unverified, never upgraded (public proof, Nov 2026: 13 real PRs graded, 117 findings, 19.7% unverified, 0 false "verified" labels — https://www.solve-lang.com/verification/proof/).
 - The MCP server is read-only by design and never executes repository code; the hosted anonymous tier exposes only the 10 read-only tools, and an invalid presented credential is refused, never downgraded.
 - The admin console requires a password plus a TOTP second factor. Vulnerability reports: hello@solve-lang.com (see SECURITY.md on GitHub).
 
@@ -133,3 +143,5 @@ Every runner minute includes SolveLang Job Protection: you are billed only for j
 - [X (@solve_lang)](https://x.com/solve_lang): SolveLang on X — product updates and release notes
 
 Contact: hello@solve-lang.com
+
+- [Capabilities (JSON)](https://www.solve-lang.com/capabilities.json): Machine-readable products, prices, and MCP version mirroring this file
