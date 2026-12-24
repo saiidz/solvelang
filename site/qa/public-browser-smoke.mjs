@@ -92,7 +92,8 @@ try {
         writeFileSync(join(output, `homepage-${width}.png`), Buffer.from(homepageScreenshot.data, "base64"));
         await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[1].click()`);
         await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'verification'`), "Verification experience did not open");
-        assert.equal(await evaluate(`document.querySelector('[data-home-experience] a')?.getAttribute('href')`), "/verification/backtest/");
+        assert.ok(await evaluate(`Array.from(document.querySelectorAll('[data-home-experience] a')).some(a => a.getAttribute('href') === '/verification/backtest/')`), "verification experience links backtest");
+        assert.ok(await evaluate(`Array.from(document.querySelectorAll('[data-home-experience] a')).some(a => a.getAttribute('href') === '/verification/proof/') && document.body.textContent.includes('Public proof, Nov 2026')`), "117 proof strip dated + linked");
         await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[2].click()`);
         await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'governance'`), "Governance experience did not open");
         assert.equal(await evaluate(`document.querySelector('[data-home-experience] a')?.getAttribute('href')`), "/process-solution/");
