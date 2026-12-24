@@ -11,10 +11,10 @@
 applications:
   - appRoot: site
     customHeaders:
-    # Specific patterns first, '**' last: Amplify applies the first
-    # matching pattern, so '**' first shadowed /account/* private
-    # no-store (verified served Dec 24, 2026 after #1994).
-      - pattern: '/embed/*'
+    # Deep patterns use /** not /*: /* matches one segment only, so
+    # /account/* missed /account/live-center/ and the '**' public
+    # cache won (verified served Dec 24, 2026 after #1994/#1995).
+      - pattern: '/embed/**'
         headers:
           - key: 'Strict-Transport-Security'
             value: 'max-age=63072000; includeSubDomains'
@@ -26,7 +26,7 @@ applications:
             value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
           - key: 'Content-Security-Policy-Report-Only'
             value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors *"
-      - pattern: '/account/*'
+      - pattern: '/account/**'
         headers:
           - key: 'Strict-Transport-Security'
             value: 'max-age=63072000; includeSubDomains'
@@ -74,7 +74,7 @@ applications:
             value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
           - key: 'Cache-Control'
             value: 'private, no-store'
-      - pattern: '/admin/*'
+      - pattern: '/admin/**'
         headers:
           - key: 'Strict-Transport-Security'
             value: 'max-age=63072000; includeSubDomains'
@@ -90,7 +90,7 @@ applications:
             value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://us.posthog.com https://eu.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://us.posthog.com https://eu.posthog.com https://www.googletagmanager.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://hooks.stripe.com https://challenges.cloudflare.com; worker-src 'self' blob:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
           - key: 'Cache-Control'
             value: 'private, no-store'
-      - pattern: '/_next/static/*'
+      - pattern: '/_next/static/**'
         headers:
           - key: 'Strict-Transport-Security'
             value: 'max-age=63072000; includeSubDomains'
