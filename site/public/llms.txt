@@ -143,3 +143,5 @@ Every runner minute includes SolveLang Job Protection: you are billed only for j
 - [X (@solve_lang)](https://x.com/solve_lang): SolveLang on X — product updates and release notes
 
 Contact: hello@solve-lang.com
+
+- [Capabilities (JSON)](https://www.solve-lang.com/capabilities.json): Machine-readable products, prices, and MCP version mirroring this file
