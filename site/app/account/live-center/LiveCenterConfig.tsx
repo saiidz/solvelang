@@ -24,7 +24,7 @@ export function LiveCenterConfig({ board }: { board: LiveCenterBoardView }) {
   return (
     <section aria-label="Configuration" className="space-y-4">
       {summary.paused ? (
-        <p className="rounded-xl border border-amber-300/25 bg-amber-400/[0.07] px-3 py-2 text-sm text-amber-100">
+        <p className="rounded-xl border border-sky-300/25 bg-sky-400/[0.07] px-3 py-2 text-sm text-sky-100">
           This repository&rsquo;s queue is paused. Nothing merges until it is resumed —
           a pause is stronger than any schedule below.
         </p>
