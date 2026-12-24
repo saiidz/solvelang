@@ -62,6 +62,7 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [Repo Fix Audit](https://www.solve-lang.com/repo-fix-audit/): $399 once — a graded report of every recipe finding in one JavaScript/TypeScript repository, plus one fix PR applying the four deterministic autofix classes; security, dependency, and code-review findings are reported, never auto-fixed
 
 - [CI Bill Check](https://www.solve-lang.com/ci-bill-check/): Free tool — price a public repository's real GitHub Actions runs under per-minute vs per-second billing; no signup
+- [Rounding Tax Index](https://www.solve-lang.com/rounding-tax-index/): Measured GitHub Actions whole-minute rounding waste across the 75 most-starred recently-pushed public repositories (3,403 estimated jobs, 21.5% pooled waste, median repo 34.0% n=43; methodology and caveats on page)
 
 - [Queue Waste Report](https://www.solve-lang.com/ci-bill-check/): Free — offered on every CI Bill Check result; the runs burned per merged PR and dequeues by cause, computed from the repository's public record; no signup
 
