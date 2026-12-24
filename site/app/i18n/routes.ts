@@ -12,6 +12,7 @@ export const publicRoutes = [
   { segment: "cookie-policy", classification: "english-only-technical", sitemap: false },
   { segment: "data-processing", classification: "english-only-technical", sitemap: true },
   { segment: "subprocessors", classification: "english-only-technical", sitemap: true },
+  { segment: "security", classification: "english-only-technical", sitemap: true },
   { segment: "acceptable-use", classification: "english-only-technical", sitemap: true },
   { segment: "preflight-privacy", classification: "localizable-public", sitemap: true },
   { segment: "withdraw", classification: "localizable-public", sitemap: false },

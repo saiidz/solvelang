@@ -29,6 +29,7 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [Services](https://www.solve-lang.com/services/): Runner minutes, API access plans, and Process Solution merge governance — live, priced per developer (Indie $19/mo, Regular $20/mo, Plus $50/mo); self-serve Enable in the Live Center, assisted onboarding available
 - [SolveLang MCP/plugin reference](https://www.solve-lang.com/mcp/): MCP and plugin integration reference
 - [Public support](https://www.solve-lang.com/support/): How to get help with SolveLang
+- [Security](https://www.solve-lang.com/security/): How SolveLang protects your code — fresh single-job runner machines destroyed after every job, merge governance that never checks out your code, least-privilege GitHub App access, embedded Stripe checkout, website security headers (CSP report-only, stated plainly), subprocessors, and the vulnerability reporting route; no SOC 2 or ISO 27001 claim
 - [Solutions library](https://www.solve-lang.com/solutions/): Step-by-step fixes for common SolveLang problems
 - [Documentation hub](https://www.solve-lang.com/docs/): Problem-first developer guides — MCP setup, the remote endpoint, context packs, repository audit, runner minutes
 - [Set up the MCP server locally](https://www.solve-lang.com/docs/mcp-server-local-setup/): Install SolveLang and run the published read-only MCP server with npx
@@ -114,6 +115,7 @@ Deployment evidence is not a live health feed or a general-availability claim. C
 - Verification findings are graded verified, failed, or unverified; unverified is published as unverified, never upgraded (public proof, Nov 2026: 13 real PRs graded, 117 findings, 19.7% unverified, 0 false "verified" labels — https://www.solve-lang.com/verification/proof/).
 - The MCP server is read-only by design and never executes repository code; the hosted anonymous tier exposes only the 10 read-only tools, and an invalid presented credential is refused, never downgraded.
 - The admin console requires a password plus a TOTP second factor. Vulnerability reports: hello@solve-lang.com (see SECURITY.md on GitHub).
+- The full security page — isolation, no-checkout governance, embedded payments, headers, subprocessors, and honest boundaries — is [Security](https://www.solve-lang.com/security/).
 
 ## Pricing facts
 
