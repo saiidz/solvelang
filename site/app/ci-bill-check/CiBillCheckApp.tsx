@@ -13,45 +13,119 @@ import {
 } from "./core/bill-check";
 import {
   buildEmbedSnippet,
+  buildEstimateSummary,
+  buildEstimateUrl,
+  buildRepoCheckSummary,
   buildResultUrl,
   CI_BILL_CHECK_URL,
+  cleanEstimateMinutes,
+  ESTIMATE_MINUTES_MAX,
+  parseEstimateParams,
   parseRepoParam,
   parseRepoSlug,
+  sanitizeEstimateMinutes,
+  type EstimateMinutes,
 } from "./core/share-link";
 
 const API_URL = "https://api.solve-lang.com/public/ci-bill-check";
 
 function TypedMinutesEstimator() {
-  const [linux, setLinux] = useState("40000");
-  const [windows, setWindows] = useState("4000");
-  const [macos, setMacos] = useState("3000");
+  // A shared estimate link carries ?l=&w=&m=: the params are read
+  // through useSyncExternalStore (server snapshot empty, matching
+  // the prerender; client snapshot carries the link's figures), and
+  // each field derives its untouched value from them. Invalid
+  // params fall back to the defaults inside parseEstimateParams.
+  const sharedSearch = useSyncExternalStore(
+    () => () => {},
+    () => window.location.search,
+    () => "",
+  );
+  const shared = useMemo(() => parseEstimateParams(sharedSearch), [sharedSearch]);
+  const [touched, setTouched] = useState<Partial<Record<keyof EstimateMinutes, string>>>({});
+  const value = (key: keyof EstimateMinutes): string => touched[key] ?? String(shared[key]);
+  const setValue = (key: keyof EstimateMinutes) => (next: string) =>
+    setTouched((prev) => ({ ...prev, [key]: next }));
+
+  // Typed figures price and share as whole minutes inside the
+  // validated range, so the estimate on screen is always the
+  // estimate the copied link reproduces.
+  const minutes = sanitizeEstimateMinutes({
+    linux: Number(value("linux")),
+    windows: Number(value("windows")),
+    macos: Number(value("macos")),
+  });
   const estimate = useMemo(
     () =>
       priceTypedMinutes({
-        linuxMinutes: Number(linux),
-        windowsMinutes: Number(windows),
-        macosMinutes: Number(macos),
+        linuxMinutes: minutes.linux,
+        windowsMinutes: minutes.windows,
+        macosMinutes: minutes.macos,
       }),
-    [linux, windows, macos],
+    [minutes.linux, minutes.windows, minutes.macos],
   );
+
+  // Once the visitor changes a field, the address bar carries the
+  // current estimate (replaceState, debounced, unknown params such
+  // as UTMs preserved), so copying the URL shares the result.
+  useEffect(() => {
+    if (Object.keys(touched).length === 0) return;
+    const timer = window.setTimeout(() => {
+      const url = new URL(buildEstimateUrl(minutes, window.location.search));
+      window.history.replaceState(null, "", `${url.pathname}${url.search}${window.location.hash}`);
+    }, 300);
+    return () => window.clearTimeout(timer);
+    // minutes is rebuilt per render; its three fields are the inputs.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [touched, minutes.linux, minutes.windows, minutes.macos]);
+
+  const [copied, setCopied] = useState<"link" | "summary" | null>(null);
+  const [fallback, setFallback] = useState<{ label: string; text: string } | null>(null);
+  const copiedTimer = useRef<number | undefined>(undefined);
+  async function copyShare(kind: "link" | "summary") {
+    const url = buildEstimateUrl(minutes, window.location.search);
+    const text = kind === "link" ? url : buildEstimateSummary(minutes, url);
+    try {
+      await navigator.clipboard.writeText(text);
+      setFallback(null);
+      setCopied(kind);
+      window.clearTimeout(copiedTimer.current);
+      copiedTimer.current = window.setTimeout(() => setCopied(null), 2000);
+    } catch {
+      // Clipboard denied: show the text in a readonly field to copy
+      // by hand instead of failing silently.
+      setCopied(null);
+      setFallback({ label: kind === "link" ? "Copy this link" : "Copy this summary", text });
+    }
+  }
   const field = "mt-2 w-full rounded-2xl border border-line bg-canvas p-4 font-mono text-sm text-ink";
   return (
     <div className="mb-8 rounded-3xl border border-line bg-panel p-6">
       <h2 className="text-xl font-semibold text-ink">Estimate from your bill&apos;s minutes</h2>
       <p className="mt-2 text-sm leading-6 text-muted">Type the minutes from your own GitHub bill - the whole minutes GitHub billed you for, by operating system. The GitHub figure prices those minutes on GitHub&apos;s <a href="/minutes-cost/" className="font-semibold text-accent">January 2026 rate card</a> (Linux $0.006/min, Windows $0.010/min, macOS $0.062/min). The SolveLang figure prices your Linux minutes only, at SolveLang Standard&apos;s $0.004/min metered per second - SolveLang runners are Linux-only today, so Windows and macOS minutes are priced at GitHub&apos;s rates with no SolveLang comparison. This is an estimate from your invoice numbers, computed here in your browser - nothing is sent anywhere. Typed minutes are already whole billed minutes, so this mode measures no rounding: for your measured rounding number, run the real-runs check below, which prices your repository&apos;s actual job seconds.</p>
       <div className="mt-4 grid gap-4 sm:grid-cols-3">
-        <div>
-          <label className="block text-sm font-medium text-ink" htmlFor="typed-linux">Linux minutes</label>
-          <input id="typed-linux" type="number" min="0" className={field} value={linux} onChange={(event) => setLinux(event.target.value)} />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-ink" htmlFor="typed-windows">Windows minutes</label>
-          <input id="typed-windows" type="number" min="0" className={field} value={windows} onChange={(event) => setWindows(event.target.value)} />
-        </div>
-        <div>
-          <label className="block text-sm font-medium text-ink" htmlFor="typed-macos">macOS minutes</label>
-          <input id="typed-macos" type="number" min="0" className={field} value={macos} onChange={(event) => setMacos(event.target.value)} />
-        </div>
+        {(
+          [
+            ["linux", "Linux minutes"],
+            ["windows", "Windows minutes"],
+            ["macos", "macOS minutes"],
+          ] as [keyof EstimateMinutes, string][]
+        ).map(([key, label]) => (
+          <div key={key}>
+            <label className="block text-sm font-medium text-ink" htmlFor={`typed-${key}`}>{label}</label>
+            <input
+              id={`typed-${key}`}
+              type="number"
+              min="0"
+              max={ESTIMATE_MINUTES_MAX}
+              step="1"
+              inputMode="numeric"
+              className={field}
+              value={value(key)}
+              onChange={(event) => setValue(key)(event.target.value)}
+              onBlur={() => setValue(key)(String(cleanEstimateMinutes(Number(value(key)))))}
+            />
+          </div>
+        ))}
       </div>
       <div className="mt-4 space-y-2 text-sm leading-6 text-ink">
         <p>GitHub&apos;s bill for these minutes: Linux {formatUsd(estimate.github.linuxUsd)} + Windows {formatUsd(estimate.github.windowsUsd)} + macOS {formatUsd(estimate.github.macosUsd)} = {formatUsd(estimate.github.totalUsd)}.</p>
@@ -59,6 +133,21 @@ function TypedMinutesEstimator() {
         <p>Difference on the Linux minutes: {formatUsd(estimate.differenceUsd)} - before any rounding is counted. Your rounding number is measured, not typed: the real-runs check below reads it from your actual jobs.</p>
         <p>Know your average job length instead of your billed minutes? The <a href="/runner-cost-calculator/" className="font-semibold text-accent">runner cost calculator</a> prices a month from job lengths, short jobs included.</p>
       </div>
+      <div className="mt-4 flex flex-wrap gap-3">
+        <button type="button" onClick={() => void copyShare("link")} className="min-h-11 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white">{copied === "link" ? "Link copied" : "Copy link to this check"}</button>
+        <button type="button" onClick={() => void copyShare("summary")} className="min-h-11 rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">{copied === "summary" ? "Summary copied" : "Copy summary"}</button>
+      </div>
+      {fallback ? (
+        <div className="mt-3">
+          <label className="block text-sm font-medium text-ink" htmlFor="typed-share-fallback">{fallback.label}</label>
+          {fallback.text.includes("\n") ? (
+            <textarea id="typed-share-fallback" readOnly rows={6} className={field} value={fallback.text} onFocus={(event) => event.target.select()} />
+          ) : (
+            <input id="typed-share-fallback" readOnly className={`${field} min-h-11`} value={fallback.text} onFocus={(event) => event.target.select()} />
+          )}
+        </div>
+      ) : null}
+      <p className="mt-3 text-sm leading-6 text-muted">The copied link carries these minutes in its address - nothing is stored on a server, and whoever opens it sees the same figures.</p>
       <p className="mt-3 text-sm leading-6 text-muted">Rates: {TYPED_RATES_PROVENANCE}</p>
     </div>
   );
@@ -69,7 +158,9 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
   const [check, setCheck] = useState<CiBillCheck | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
-  const [linkCopied, setLinkCopied] = useState(false);
+  const [repoCopied, setRepoCopied] = useState<"link" | "summary" | null>(null);
+  const [repoFallback, setRepoFallback] = useState<{ label: string; text: string } | null>(null);
+  const repoCopiedTimer = useRef<number | undefined>(undefined);
   const [embedCopied, setEmbedCopied] = useState(false);
 
   const summary = useMemo(() => (check ? buildBillSummary(check) : []), [check]);
@@ -105,12 +196,16 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
       }
       const result = parseBillCheckResponse(payload?.check);
       setCheck(result);
-      setLinkCopied(false);
+      setRepoCopied(null);
+      setRepoFallback(null);
       // The result lives at a shareable URL: ?repo=owner/repo re-runs
-      // this exact check on load. The embed leaves the host page's
-      // URL alone.
+      // this check on load (the sample refreshes on open). Unknown
+      // params such as UTMs ride along; the write is relative so it
+      // is safe on any origin serving the page. The embed leaves the
+      // host page's URL alone.
       if (!embed) {
-        window.history.replaceState(null, "", buildResultUrl(result.repo));
+        const url = new URL(buildResultUrl(result.repo, window.location.search));
+        window.history.replaceState(null, "", `${url.pathname}${url.search}${window.location.hash}`);
       }
     } catch {
       setError("The check could not be reached or its answer could not be read. No figures were produced.");
@@ -143,12 +238,27 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [shared]);
 
-  async function copyText(text: string, done: (ok: boolean) => void) {
+  async function copyText(text: string): Promise<boolean> {
     try {
       await navigator.clipboard.writeText(text);
-      done(true);
+      return true;
     } catch {
-      done(false);
+      return false;
+    }
+  }
+
+  async function copyRepoShare(kind: "link" | "summary") {
+    if (!check) return;
+    const url = buildResultUrl(check.repo, window.location.search);
+    const text = kind === "link" ? url : buildRepoCheckSummary(check, url);
+    if (await copyText(text)) {
+      setRepoFallback(null);
+      setRepoCopied(kind);
+      window.clearTimeout(repoCopiedTimer.current);
+      repoCopiedTimer.current = window.setTimeout(() => setRepoCopied(null), 2000);
+    } else {
+      setRepoCopied(null);
+      setRepoFallback({ label: kind === "link" ? "Copy this link" : "Copy this summary", text });
     }
   }
 
@@ -176,6 +286,7 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
         <div className="rounded-3xl border border-line bg-panel p-6">
           <h2 className="text-xl font-semibold text-ink">Check a public repository</h2>
           <p className="mt-2 text-sm leading-6 text-muted">Free, no signup. Name any public GitHub repository. The check reads its 10 most recent completed workflow runs from the GitHub API - real job seconds, per operating system - and prices that exact work two ways: GitHub&apos;s billing model, which rounds every job up to a whole minute, and SolveLang Standard, which meters per second with a 10-second minimum. The figures are totals over that sample only. Nothing is projected or estimated, and if the API returns nothing usable, the page says data unavailable and produces no figures. Checks are cached for 30 minutes.</p>
+          <p className="mt-2 text-sm leading-6 text-muted">Sharing a repository link re-runs this check when it is opened - the sample refreshes on open (the 10 most recent completed runs at that time), so the figures can change between opens. {embed ? "" : " For frozen numbers, share the estimate link above."}</p>
           <form onSubmit={(event) => { event.preventDefault(); void runCheck(); }}>
           <label className="mt-4 block text-sm font-medium text-ink" htmlFor="bill-slug">Repository</label>
           <input
@@ -190,12 +301,25 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
           />
           {error ? <p id="bill-error" role="alert" className="mt-3 text-sm font-medium text-danger">{error}</p> : null}
           <div className="mt-4 flex flex-wrap gap-3">
-            <button type="submit" disabled={busy} className="rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Checking..." : "Run the free check"}</button>
-            {check ? <button type="button" onClick={download} className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">Download report (.md)</button> : null}
+            <button type="submit" disabled={busy} className="min-h-11 rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white disabled:opacity-60">{busy ? "Checking..." : "Run the free check"}</button>
+            {check ? <button type="button" onClick={download} className="min-h-11 rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">Download report (.md)</button> : null}
             {check && !embed ? (
-              <button type="button" onClick={() => void copyText(buildResultUrl(check.repo), setLinkCopied)} className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">{linkCopied ? "Result link copied" : "Copy result link"}</button>
+              <button type="button" onClick={() => void copyRepoShare("link")} className="min-h-11 rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">{repoCopied === "link" ? "Result link copied" : "Copy result link"}</button>
+            ) : null}
+            {check && !embed ? (
+              <button type="button" onClick={() => void copyRepoShare("summary")} className="min-h-11 rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">{repoCopied === "summary" ? "Summary copied" : "Copy summary"}</button>
             ) : null}
           </div>
+          {repoFallback ? (
+            <div className="mt-3">
+              <label className="block text-sm font-medium text-ink" htmlFor="repo-share-fallback">{repoFallback.label}</label>
+              {repoFallback.text.includes("\n") ? (
+                <textarea id="repo-share-fallback" readOnly rows={6} className="mt-2 w-full rounded-2xl border border-line bg-canvas p-4 font-mono text-sm text-ink" value={repoFallback.text} onFocus={(event) => event.target.select()} />
+              ) : (
+                <input id="repo-share-fallback" readOnly className="mt-2 min-h-11 w-full rounded-2xl border border-line bg-canvas p-4 font-mono text-sm text-ink" value={repoFallback.text} onFocus={(event) => event.target.select()} />
+              )}
+            </div>
+          ) : null}
           </form>
         </div>
         <div className="rounded-3xl border border-line bg-panel p-6" aria-live="polite">
@@ -215,7 +339,7 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
                 <p className="mt-2">This check priced the rounding. The other lever is how many runs your merge queue burns for each pull request that actually lands. On our own production repository: 4 PRs entered the queue, 1 merged, 3 were thrown out on failed checks - about 5 CI runs for every 1 merge.</p>
                 <p className="mt-2">Send us this repository&apos;s name and you get the free Queue Waste Report: your runs per merged PR, your dequeues by cause, your wait-versus-runtime split - computed from your public record, the same report we published on ourselves. It gives you back the two things the queue is eating: your CI hours, and a clear read on where they go.</p>
                 <p className="mt-2">Free. No signup, no access, no call required. Reports are prepared by hand, in a small batch each week - this week&apos;s batch closes Friday.</p>
-                <p className="mt-4"><a href={`mailto:hello@solve-lang.com?subject=${encodeURIComponent(`Free Queue Waste Report - ${check.repo}`)}&body=${encodeURIComponent(`Please prepare the free Queue Waste Report for ${check.repo}.`)}`} className="inline-block rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white">Request the free report</a></p>
+                <p className="mt-4"><a href={`mailto:hello@solve-lang.com?subject=${encodeURIComponent(`Free Queue Waste Report - ${check.repo}`)}&body=${encodeURIComponent(`Please prepare the free Queue Waste Report for ${check.repo}.`)}`} className="inline-flex min-h-11 items-center rounded-full bg-accent px-5 py-2.5 text-sm font-semibold text-white">Request the free report</a></p>
               </div>
             </>
           ) : (
@@ -229,7 +353,7 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
           <p className="mt-2 text-sm leading-6 text-muted">Writing about CI costs? Paste this snippet into your page and your readers can run the check without leaving it{check ? " - it is pre-filled with the repository you just checked" : ""}. The widget is free and carries no tracking.</p>
           <pre className="mt-4 overflow-auto whitespace-pre-wrap rounded-2xl border border-line bg-canvas p-4 text-xs leading-5 text-ink">{embedSnippet}</pre>
           <div className="mt-4">
-            <button type="button" onClick={() => void copyText(embedSnippet, setEmbedCopied)} className="rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">{embedCopied ? "Embed code copied" : "Copy embed code"}</button>
+            <button type="button" onClick={() => void copyText(embedSnippet).then(setEmbedCopied)} className="min-h-11 rounded-full border border-line px-5 py-2.5 text-sm font-semibold text-ink">{embedCopied ? "Embed code copied" : "Copy embed code"}</button>
           </div>
         </div>
       ) : (
