@@ -89,7 +89,7 @@ const headers = [
   ["X-Frame-Options", "DENY — the site cannot be framed by another site."],
   ["Referrer-Policy", "strict-origin-when-cross-origin."],
   ["Permissions-Policy", "Camera, microphone, geolocation, USB, and display capture are disabled."],
-  ["Content-Security-Policy", "Currently deployed in report-only mode: violations are reported while the policy is tuned, not yet blocked. We say so plainly rather than claim enforcement we have not switched on."],
+  ["Content-Security-Policy", "Enforced: the browser blocks scripts, frames, and connections outside the allowlist (default-src 'self', object-src 'none', frame-ancestors 'none')."],
 ] as const;
 
 const faq = [
