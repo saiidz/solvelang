@@ -1,6 +1,6 @@
 # SolveLang — Pricing
 
-All prices as published on solve-lang.com. Last verified against the live site: December 20, 2026.
+All prices as published on solve-lang.com. Last verified against the live site: December 24, 2026.
 
 ## CI runner minutes
 
@@ -34,6 +34,8 @@ Billing is metered per second, with a 10-second minimum per job. No per-minute r
 Packs from 5,000 minutes ($2,500) to 100,000 minutes ($50,000), priced linearly at $0.50 per minute.
 
 Work that starts on guaranteed On-demand capacity consumes minutes at 2×.
+
+Optional Speed Lane Cache: $2 per month.
 
 Source: https://www.solve-lang.com/pricing/ and https://www.solve-lang.com/services/
 
@@ -72,6 +74,12 @@ Monthly weighted-credit plans for the SolveLang API.
 - Business: $699 per month.
 
 Source: https://www.solve-lang.com/services/
+
+## Fixed-scope services
+
+- Repo Fix Audit: $399 one-time.
+
+Source: https://www.solve-lang.com/repo-fix-audit/
 
 ## Free tools
 
