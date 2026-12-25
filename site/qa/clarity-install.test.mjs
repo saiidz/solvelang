@@ -35,7 +35,7 @@ test("romanian root layout deliberately carries no Clarity", () => {
 
 
 test("clarity never loads on account routes and account shell is masked", () => {
-  assert.ok(english.includes("/^\\/account(\\/|$)/"), "clarity loader must refuse /account paths");
+  assert.ok(english.includes("/^\\\\/account(\\\\/|$)/"), "clarity loader must refuse /account paths");
   const account = read("app/(english)/account/layout.tsx");
   assert.ok(account.includes('data-account-shell="signed-in" data-clarity-mask="true"'), "signed-in account shell must be clarity-masked");
 });
