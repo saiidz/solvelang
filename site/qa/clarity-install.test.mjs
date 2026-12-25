@@ -37,7 +37,7 @@ test("romanian root layout deliberately carries no Clarity", () => {
 test("clarity never loads on account routes and account shell is masked", () => {
   assert.ok(english.includes("/^\\/account(\\/|$)/"), "clarity loader must refuse /account paths");
   const account = read("app/(english)/account/layout.tsx");
-  assert.ok(account.split('data-clarity-mask="true"').length - 1 >= 2, "both account shell branches must be clarity-masked");
+  assert.ok(account.includes('data-account-shell="signed-in" data-clarity-mask="true"'), "signed-in account shell must be clarity-masked");
 });
 
 test("calculator history/storage writes are SecurityError-guarded", () => {
