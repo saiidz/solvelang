@@ -97,7 +97,13 @@ try {
         await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[2].click()`);
         await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'governance'`), "Governance experience did not open");
         assert.equal(await evaluate(`document.querySelector('[data-home-experience] a')?.getAttribute('href')`), "/process-solution/");
-        assert.equal(await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button').length`), 3, "hero shows the three hero products only");
+        // Hero-3 (Positioning Option A): the CI Bill Check experience is
+        // the deliberate fourth hero panel — bill-check estimate first,
+        // then the 300-free-minutes checkout step below the hero.
+        await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[3].click()`);
+        await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'billcheck'`), "Bill Check experience did not open");
+        assert.ok(await evaluate(`document.querySelector('[data-home-experience] input#bill-jobs') !== null`), "bill check inputs render");
+        assert.equal(await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button').length`), 4, "hero shows three products plus the bill check");
         if (width !== 320) {
           for (const section of ["studio", "solve-context", "evidence", "quickstart"]) {
             await evaluate(`document.getElementById(${JSON.stringify(section)}).scrollIntoView({ behavior: 'instant' })`);

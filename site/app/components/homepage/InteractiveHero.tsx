@@ -3,11 +3,13 @@
 import { useState } from "react";
 import Link from "next/link";
 import styles from "./landing.module.css";
+import { BillCheckPanel } from "./BillCheckPanel";
 
 const experiences = [
   { id: "runners", label: "Run CI in seconds", eyebrow: "Runner Minutes · per-second metering", href: "/services/", action: "Claim 300 free minutes", description: "Illustrative view of per-second runner-minute metering on a sample workflow run. Open the services page for the live packs and the free trial." },
   { id: "verification", label: "Verify a PR", eyebrow: "AI PR Verification · proof on the PR", href: "/verification/backtest/", action: "Backtest your repo free", description: "Illustrative verification report for a sample pull request, with verified and unverified findings labeled. Open the free backtest to run it on a real repository." },
   { id: "governance", label: "Govern the merge queue", eyebrow: "Merge Governance · Process Solution", href: "/process-solution/", action: "See merge governance", description: "Illustrative merge queue governed by binding rules, with one pull request held by a rule. Open Process Solution for the live product." },
+  { id: "billcheck", label: "Check your CI bill", eyebrow: "CI Bill Check · rounded-up vs per-second", href: "/ci-bill-check/", action: "Run the exact bill check", description: "Estimate your GitHub Actions round-up tax from two numbers, then run the free read-only check against your real repository." },
 ] as const;
 
 function RunnerSurface() {
@@ -81,14 +83,14 @@ export function InteractiveHero() {
           <div className={styles.heroBoundary} data-hero-line="" style={{ "--i": 4 } as React.CSSProperties}><span className={styles.statusDot} /> Public proof, Nov 2026: 13 real PRs graded · 117 findings · 19.7% unverified, published · 0 false “verified” labels · <Link href="/verification/proof/">see the graded proof →</Link></div>
         </div>
         <div className={styles.heroInteractive} data-hero-panel="">
-          <div className={styles.experienceHeader}><span>CHOOSE AN EXPERIENCE</span><span>0{active + 1} / 03</span></div>
+          <div className={styles.experienceHeader}><span>CHOOSE AN EXPERIENCE</span><span>0{active + 1} / 04</span></div>
           <div className={styles.experienceTabs} aria-label="Choose a live Solve experience">
             {experiences.map((item, index) => <button key={item.id} type="button" className={index === active ? styles.experienceTabActive : styles.experienceTab} aria-pressed={index === active} onClick={() => setActive(index)}>{item.label}</button>)}
           </div>
           <div className={styles.experiencePanel} aria-live="polite" data-home-experience={experience.id}>
             <div className={styles.experienceCaption}><span>{experience.eyebrow}</span><span>PRODUCT SURFACE PREVIEW</span></div>
             <p className="sr-only">{experience.description}</p>
-            {active === 0 ? <RunnerSurface /> : active === 1 ? <VerificationSurface /> : <GovernanceSurface />}
+            {active === 0 ? <RunnerSurface /> : active === 1 ? <VerificationSurface /> : active === 2 ? <GovernanceSurface /> : <BillCheckPanel />}
             <Link href={experience.href} className={styles.experienceCta}>{experience.action} <span aria-hidden="true">↗</span></Link>
           </div>
           <p className={styles.heroPanelNote}>The previews above describe real public tools. Open one to interact with the actual product.</p>
