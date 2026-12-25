@@ -33,3 +33,19 @@ test("romanian root layout deliberately carries no Clarity", () => {
   assert.ok(!romanian.toLowerCase().includes("clarity"), "ro layout must not reference Clarity at all");
 });
 
+
+test("clarity never loads on account routes and account shell is masked", () => {
+  assert.ok(english.includes("/^\\\\/account(\\\\/|$)/"), "clarity loader must refuse /account paths");
+  const account = read("app/(english)/account/layout.tsx");
+  assert.ok(account.includes('data-account-shell="signed-in" data-clarity-mask="true"'), "signed-in account shell must be clarity-masked");
+});
+
+test("calculator history/storage writes are SecurityError-guarded", () => {
+  const bill = read("app/ci-bill-check/CiBillCheckApp.tsx");
+  assert.ok(bill.includes("function safeReplaceState"), "ci-bill-check must guard replaceState");
+  assert.equal(bill.split("window.history.replaceState").length - 1, 1, "only the guarded helper may call replaceState");
+  const runner = read("app/runner-cost-calculator/RunnerCostCalculatorApp.tsx");
+  assert.ok(runner.includes("try { window.history.replaceState"), "runner calculator must guard replaceState");
+  const lang = read("app/components/LanguageSuggestion.tsx");
+  assert.ok(!/(^|[^\w.])localStorage\./.test(lang) && !/(^|[^\w.])sessionStorage\./.test(lang), "LanguageSuggestion must not touch storage unguarded");
+});

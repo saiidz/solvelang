@@ -68,8 +68,11 @@ export default function AccountLayout({ children }: Readonly<{ children: ReactNo
     return <>{children}</>;
   }
 
+  // data-clarity-mask: issued keys/tokens render inside this shell;
+  // keep them out of Clarity recordings even after SPA navigation
+  // from a public page where Clarity already loaded.
   return (
-    <div data-account-shell="signed-in" className="bg-slate-950 text-white">
+    <div data-account-shell="signed-in" data-clarity-mask="true" className="bg-slate-950 text-white">
       <div className="flex w-full flex-col sm:flex-row sm:items-stretch">
         <AccountSidebar className="order-1" />
         <div className="order-2 min-w-0 flex-1">{children}</div>

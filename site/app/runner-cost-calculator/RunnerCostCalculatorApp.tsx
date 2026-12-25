@@ -68,7 +68,7 @@ export function RunnerCostCalculatorApp() {
     if (!touchedOnce.current) {
       touchedOnce.current = true;
     }
-    window.history.replaceState(null, "", buildCalculatorUrl(current));
+    try { window.history.replaceState(null, "", buildCalculatorUrl(current)); } catch { /* sandboxed/rate-limited: keep old URL */ }
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [touched]);
 

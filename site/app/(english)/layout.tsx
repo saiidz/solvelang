@@ -27,7 +27,12 @@ const gtmDataLayerScript = `window.dataLayer = window.dataLayer || [];
 function gtag(){dataLayer.push(arguments);}
 gtag('js', new Date());`;
 const clarityProjectId = "zm2iqwj9hv";
-const clarityScript = `(function(c,l,a,r,i,t,y){c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window, document, "clarity", "script", "${clarityProjectId}");`;
+// Clarity session replay must never run on /account/* : those pages
+// render issued API keys, MCP tokens, TOTP secrets and backup codes,
+// and no masking attribute was present to keep them out of recordings.
+// The loader itself refuses account paths (direct load); the account
+// shell also carries data-clarity-mask for SPA navigation into it.
+const clarityScript = `(function(c,l,a,r,i,t,y){if(/^\\/account(\\/|$)/.test(l.location.pathname))return;c[a]=c[a]||function(){(c[a].q=c[a].q||[]).push(arguments)};t=l.createElement(r);t.async=1;t.src="https://www.clarity.ms/tag/"+i;y=l.getElementsByTagName(r)[0];y.parentNode.insertBefore(t,y);})(window, document, "clarity", "script", "${clarityProjectId}");`;
 const organizationId = `${brandFacts.canonicalDomain}/#organization`;
 const websiteId = `${brandFacts.canonicalDomain}/#website`;
 const softwareId = `${brandFacts.canonicalDomain}/#software`;
