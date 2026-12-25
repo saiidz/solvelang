@@ -3,6 +3,7 @@ import Link from "next/link";
 import { billingAvailability } from "../../product-capabilities";
 import { InteractiveHero } from "./InteractiveHero";
 import { LandingAnimation } from "./LandingAnimation";
+import { EmbeddedRunnerMinutesCheckout } from "@/app/account/runner-minutes-checkout/EmbeddedRunnerMinutesCheckout";
 import { StatusSummary } from "@/app/(english)/status/StatusHealth";
 import styles from "./landing.module.css";
 import anim from "./animation.module.css";
@@ -35,6 +36,17 @@ export default function LandingPage() {
               <article className="rounded-3xl border border-line bg-white p-8" data-reveal style={{ "--i": 0 } as React.CSSProperties}><p className={styles.capabilityKicker}>Runner Minutes</p><h3 className="mt-2 text-2xl font-semibold tracking-[-0.03em]">CI billed by the second</h3><p className="mt-3 leading-7 text-body">Prepaid GitHub Actions minutes at $0.004/min, metered per second — 5,000 for $20, 300 free to start.</p><Link href="/ci-bill-check/" className={styles.darkInlineLink}>Check your CI bill free <span aria-hidden="true">↗</span></Link></article>
               <article className="rounded-3xl border border-line bg-white p-8" data-reveal style={{ "--i": 1 } as React.CSSProperties}><p className={styles.capabilityKicker}>Verification</p><h3 className="mt-2 text-2xl font-semibold tracking-[-0.03em]">Proof on every PR</h3><p className="mt-3 leading-7 text-body">Findings graded verified, failed, or unverified against the combined tree. Free for public repositories.</p><Link href="/ai-code-verification/" className={styles.darkInlineLink}>See verification <span aria-hidden="true">↗</span></Link></article>
               <article className="rounded-3xl border border-line bg-white p-8" data-reveal style={{ "--i": 2 } as React.CSSProperties}><p className={styles.capabilityKicker}>Merge Governance</p><h3 className="mt-2 text-2xl font-semibold tracking-[-0.03em]">The landed tree is the tested tree</h3><p className="mt-3 leading-7 text-body">A merge queue on your own runners, from $19 per developer/mo, with a written reason for every decision.</p><Link href="/process-solution/" className={styles.darkInlineLink}>See merge governance <span aria-hidden="true">↗</span></Link></article>
+            </div>
+          </div>
+        </section>
+
+        <section id="hero3-checkout" className="light-island scroll-mt-24 bg-[#f5f6f4] py-16 sm:py-20" aria-labelledby="hero3-checkout-title">
+          <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
+            <SectionEyebrow revealIndex={0}>300 FREE MINUTES</SectionEyebrow>
+            <h2 id="hero3-checkout-title" className="mt-5 max-w-4xl text-balance text-4xl font-semibold tracking-[-0.055em] sm:text-5xl" data-reveal style={{ "--i": 1 } as React.CSSProperties}>Check the bill. Claim the minutes. Buy more only when you run out.</h2>
+            <p className="mt-5 max-w-3xl leading-8 text-body" data-reveal style={{ "--i": 2 } as React.CSSProperties}>Every account starts with 300 free Runner Minutes, metered per second. Prepaid packs start at 5,000 minutes for $20 — billed per second, never rounded up to the next minute. Secure embedded checkout below; you will be asked to sign in first, then brought straight back.</p>
+            <div className="mt-8" data-reveal style={{ "--i": 3 } as React.CSSProperties}>
+              <EmbeddedRunnerMinutesCheckout />
             </div>
           </div>
         </section>
