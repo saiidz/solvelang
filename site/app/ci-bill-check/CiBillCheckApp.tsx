@@ -27,6 +27,13 @@ import {
   type EstimateMinutes,
 } from "./core/share-link";
 
+// history.replaceState throws SecurityError in some sandboxed /
+// opaque-origin embed contexts and under Safari's rate limit; the
+// shareable URL is a nicety, never worth breaking the calculator.
+function safeReplaceState(url: string) {
+  try { window.history.replaceState(null, "", url); } catch { /* address bar keeps the old URL */ }
+}
+
 const API_URL = "https://api.solve-lang.com/public/ci-bill-check";
 
 function TypedMinutesEstimator() {
@@ -71,7 +78,7 @@ function TypedMinutesEstimator() {
     if (Object.keys(touched).length === 0) return;
     const timer = window.setTimeout(() => {
       const url = new URL(buildEstimateUrl(minutes, window.location.search));
-      window.history.replaceState(null, "", `${url.pathname}${url.search}${window.location.hash}`);
+      safeReplaceState(`${url.pathname}${url.search}${window.location.hash}`);
     }, 300);
     return () => window.clearTimeout(timer);
     // minutes is rebuilt per render; its three fields are the inputs.
@@ -205,7 +212,7 @@ export function CiBillCheckApp({ embed = false }: { embed?: boolean } = {}) {
       // host page's URL alone.
       if (!embed) {
         const url = new URL(buildResultUrl(result.repo, window.location.search));
-        window.history.replaceState(null, "", `${url.pathname}${url.search}${window.location.hash}`);
+        safeReplaceState(`${url.pathname}${url.search}${window.location.hash}`);
       }
     } catch {
       setError("The check could not be reached or its answer could not be read. No figures were produced.");

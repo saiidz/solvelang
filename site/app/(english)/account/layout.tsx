@@ -65,11 +65,13 @@ export default function AccountLayout({ children }: Readonly<{ children: ReactNo
   }, [refresh]);
 
   if (sessionState !== "signed-in") {
-    return <>{children}</>;
+    // data-clarity-mask: defense in depth if Clarity was already
+    // loaded on a public page before SPA navigation into /account.
+    return <div data-clarity-mask="true" style={{ display: "contents" }}>{children}</div>;
   }
 
   return (
-    <div data-account-shell="signed-in" className="bg-slate-950 text-white">
+    <div data-account-shell="signed-in" data-clarity-mask="true" className="bg-slate-950 text-white">
       <div className="flex w-full flex-col sm:flex-row sm:items-stretch">
         <AccountSidebar className="order-1" />
         <div className="order-2 min-w-0 flex-1">{children}</div>
