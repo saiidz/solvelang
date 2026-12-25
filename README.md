@@ -132,9 +132,9 @@ Governed merge automation for busy repositories: it builds the exact tree that w
 
 Three checks that run on any public repository today, each grading its findings verified / failed / unverified: [Repo Security Scan](https://www.solve-lang.com/security-scan/), [CI Bill Check](https://www.solve-lang.com/ci-bill-check/) (per-minute vs per-second pricing of a repo's real Actions runs), and [Change Impact Receipts](https://www.solve-lang.com/change-impact-receipt/). Every CI Bill Check result also offers a free **Queue Waste Report** — the runs burned per merged PR and the dequeues by cause, computed from the repository's public record.
 
-### SolveLang Verification — proven on our own repositories
+### SolveLang Verification — live and priced
 
-An installable GitHub check that posts a graded Change Impact Receipt — verified / failed / unverified — as a check run with a receipt comment, and writes every run to an audit log. Proven end-to-end on our own repositories on 2026-11-26: a deliberately defective pull request was caught in enforce mode, and clean pull requests passed. Opening to outside repositories next. There is no public price and no self-serve signup yet.
+An installable GitHub check that posts a graded Change Impact Receipt — verified / failed / unverified — as a check run with a receipt comment, and writes every run to an audit log. Proven end-to-end on our own repositories on 2026-11-26: a deliberately defective pull request was caught in enforce mode, and clean pull requests passed. It is live and priced today: free for public repositories; private repositories start with a $900 one-time Pilot covering up to 200 PR checks, then Starter $100/mo, Team $200/mo, or Scale $400/mo — see [Pricing](https://www.solve-lang.com/pricing/).
 
 ### Repo Fix Audit — live
 

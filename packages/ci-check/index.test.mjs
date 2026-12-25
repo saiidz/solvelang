@@ -1,8 +1,13 @@
 import { test } from "node:test";
 import assert from "node:assert/strict";
+import { execFileSync } from "node:child_process";
+import { mkdtempSync, symlinkSync } from "node:fs";
+import { tmpdir } from "node:os";
+import { join } from "node:path";
+import { fileURLToPath } from "node:url";
 import {
   billedMinutes, solvelangCost, classifyJob, jobSeconds,
-  summarize, formatReport, parseArgs,
+  summarize, formatReport, parseArgs, isMainModule,
 } from "./index.mjs";
 
 test("GitHub rounds every job up to a whole minute", () => {
@@ -87,4 +92,17 @@ test("parseArgs: positional repo, flags, defaults", () => {
   const o = parseArgs(["--repo", "acme/app", "--days", "7", "--markdown"]);
   assert.equal(o.repo, "acme/app"); assert.equal(o.days, 7); assert.equal(o.markdown, true);
   assert.throws(() => parseArgs(["--nope"]));
+});
+
+test("entry guard: runs when invoked through a symlink (npx bin shim)", () => {
+  const entry = fileURLToPath(new URL("./index.mjs", import.meta.url));
+  const dir = mkdtempSync(join(tmpdir(), "ci-check-bin-"));
+  const link = join(dir, "ci-check");
+  symlinkSync(entry, link);
+  assert.equal(isMainModule(link, new URL("./index.mjs", import.meta.url).href), true);
+  assert.equal(isMainModule(entry, new URL("./index.mjs", import.meta.url).href), true);
+  assert.equal(isMainModule(join(dir, "nope.mjs"), new URL("./index.mjs", import.meta.url).href), false);
+  assert.equal(isMainModule(undefined), false);
+  const out = execFileSync(process.execPath, [link, "--help"], { encoding: "utf8" });
+  assert.match(out, /Usage:/);
 });

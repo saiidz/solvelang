@@ -5,6 +5,7 @@
 // api.github.com. Nothing is sent to SolveLang servers. Your token (if any)
 // is read from GITHUB_TOKEN / GH_TOKEN or `gh auth token` and is never printed.
 import { execFileSync } from "node:child_process";
+import { realpathSync } from "node:fs";
 import { pathToFileURL } from "node:url";
 
 // GitHub-hosted standard runner rates, USD per billed minute (2026 rates,
@@ -342,6 +343,19 @@ export async function main(argv = process.argv.slice(2)) {
   }
 }
 
-if (process.argv[1] && import.meta.url === pathToFileURL(process.argv[1]).href) {
+// Entry guard: npx / npm bin shims invoke this file through a symlink, so
+// process.argv[1] is the symlink path while import.meta.url is the real
+// file. Comparing them directly silently exits 0 with no output. Resolve
+// the symlink before comparing.
+export function isMainModule(argv1 = process.argv[1], moduleUrl = import.meta.url) {
+  if (!argv1) return false;
+  try {
+    return moduleUrl === pathToFileURL(realpathSync(argv1)).href;
+  } catch {
+    return moduleUrl === pathToFileURL(argv1).href;
+  }
+}
+
+if (isMainModule()) {
   process.exitCode = await main();
 }
