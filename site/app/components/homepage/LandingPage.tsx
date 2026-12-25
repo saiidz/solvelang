@@ -3,7 +3,6 @@ import Link from "next/link";
 import { billingAvailability } from "../../product-capabilities";
 import { InteractiveHero } from "./InteractiveHero";
 import { LandingAnimation } from "./LandingAnimation";
-import { EmbeddedRunnerMinutesCheckout } from "@/app/account/runner-minutes-checkout/EmbeddedRunnerMinutesCheckout";
 import { StatusSummary } from "@/app/(english)/status/StatusHealth";
 import styles from "./landing.module.css";
 import anim from "./animation.module.css";
@@ -44,9 +43,10 @@ export default function LandingPage() {
           <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
             <SectionEyebrow revealIndex={0}>300 FREE MINUTES</SectionEyebrow>
             <h2 id="hero3-checkout-title" className="mt-5 max-w-4xl text-balance text-4xl font-semibold tracking-[-0.055em] sm:text-5xl" data-reveal style={{ "--i": 1 } as React.CSSProperties}>Check the bill. Claim the minutes. Buy more only when you run out.</h2>
-            <p className="mt-5 max-w-3xl leading-8 text-body" data-reveal style={{ "--i": 2 } as React.CSSProperties}>Every account starts with 300 free Runner Minutes, metered per second. Prepaid packs start at 5,000 minutes for $20 — billed per second, never rounded up to the next minute. Secure embedded checkout below; you will be asked to sign in first, then brought straight back.</p>
-            <div className="mt-8" data-reveal style={{ "--i": 3 } as React.CSSProperties}>
-              <EmbeddedRunnerMinutesCheckout />
+            <p className="mt-5 max-w-3xl leading-8 text-body" data-reveal style={{ "--i": 2 } as React.CSSProperties}>Every account starts with 300 free Runner Minutes, metered per second. Prepaid packs start at 5,000 minutes for $20 — billed per second, never rounded up to the next minute. Secure embedded checkout on the next step; you will be asked to sign in first, then brought straight back.</p>
+            <div className="mt-8 flex flex-wrap items-center gap-4" data-reveal style={{ "--i": 3 } as React.CSSProperties}>
+              <Link href="/account/runner-minutes-checkout/" className="inline-flex rounded-xl bg-accent-solid px-5 py-3 font-semibold text-ink hover:bg-panel-alt">Buy runner minutes</Link>
+              <Link href="/services/" className={styles.darkInlineLink}>See the full runner-minutes shelf</Link>
             </div>
           </div>
         </section>
