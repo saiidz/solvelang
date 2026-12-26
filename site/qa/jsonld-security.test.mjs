@@ -21,3 +21,30 @@ test("JSON-LD serialization remains valid for ordinary structured data", () => {
   assert.deepEqual(JSON.parse(serializeJsonLd(data)), data);
   assert.equal(serializeJsonLd(undefined), "null");
 });
+
+test("every application/ld+json script in site/app goes through JsonLd / serializeJsonLd", async () => {
+  const { readdirSync, readFileSync } = await import("node:fs");
+  const { dirname, join } = await import("node:path");
+  const { fileURLToPath } = await import("node:url");
+
+  const appRoot = join(dirname(fileURLToPath(import.meta.url)), "..", "app");
+  const walk = (dir) => {
+    const out = [];
+    for (const ent of readdirSync(dir, { withFileTypes: true })) {
+      const full = join(dir, ent.name);
+      if (ent.isDirectory()) out.push(...walk(full));
+      else if (/\.(tsx?|mjs|jsx?)$/.test(ent.name)) out.push(full);
+    }
+    return out;
+  };
+
+  for (const file of walk(appRoot)) {
+    if (file.endsWith("JsonLd.tsx")) continue;
+    const src = readFileSync(file, "utf8");
+    assert.doesNotMatch(
+      src,
+      /application\/ld\+json[\s\S]{0,160}JSON\.stringify/,
+      `Raw JSON.stringify inside application/ld+json found in ${file}`,
+    );
+  }
+});

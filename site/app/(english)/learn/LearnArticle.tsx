@@ -1,5 +1,6 @@
 import Link from "next/link";
 import type { ReactNode } from "react";
+import { JsonLd } from "../../components/JsonLd";
 import type { LearnEntry } from "./learn-data";
 
 const codeClass = "rounded bg-panel-alt/70 px-1.5 py-0.5 font-mono text-[0.9em] text-ink";
@@ -47,7 +48,7 @@ export function LearnArticle({ entry }: { entry: LearnEntry }) {
   ];
   return (
     <main className="min-h-screen bg-panel text-ink">
-      <script type="application/ld+json" dangerouslySetInnerHTML={{ __html: JSON.stringify(jsonLd) }} />
+      <JsonLd id={`learn-${entry.slug}-json-ld`} data={jsonLd} />
       <section className="mx-auto max-w-4xl px-6 py-20">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">Learn</p>
         <h1 className="mt-4 text-4xl font-semibold">{entry.title}</h1>

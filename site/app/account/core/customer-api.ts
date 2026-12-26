@@ -63,7 +63,20 @@ export type CustomerDashboard = {
 
 export const customerSessionChangedEvent = "solvelang:customer-session-changed";
 
+const ACCOUNT_DEDUP_TTL_MS = 2_500;
+const inFlightAccountGets = new Map<string, Promise<unknown>>();
+const recentAccountResults = new Map<
+  string,
+  { expiresAt: number; value?: unknown; error?: CustomerApiError }
+>();
+
+export function clearCustomerAccountDedupeCache(): void {
+  inFlightAccountGets.clear();
+  recentAccountResults.clear();
+}
+
 export function notifyCustomerSessionChanged(): void {
+  clearCustomerAccountDedupeCache();
   if (typeof window !== "undefined") window.dispatchEvent(new Event(customerSessionChangedEvent));
 }
 
@@ -121,23 +134,62 @@ export async function customerApi<T>(
   options: RequestInit & { csrfToken?: string } = {},
 ): Promise<T> {
   if (!baseUrl) throw new CustomerApiError(503, "Customer API access is not configured yet.", "customer_api_unconfigured");
-  const headers = new Headers(options.headers);
-  headers.set("accept", "application/json");
-  if (options.body) headers.set("content-type", "application/json");
-  if (options.csrfToken) headers.set("x-solvelang-csrf", options.csrfToken);
+  const method = (options.method ?? "GET").toUpperCase();
+  const isAccountGet = method === "GET" && path === "/customer/account";
+  const cacheKey = `${baseUrl}${path}`;
 
-  const response = await fetch(`${baseUrl}${path}`, {
-    ...options,
-    headers,
-    credentials: "include",
-    cache: "no-store",
-  });
-  const payload = await response.json().catch(() => ({})) as { error?: string; code?: string; details?: unknown };
-  if (!response.ok) {
-    const details = Array.isArray(payload.details)
-      ? payload.details.filter((entry): entry is string => typeof entry === "string")
-      : undefined;
-    throw new CustomerApiError(response.status, payload.error ?? "Request failed.", payload.code, details);
+  if (!isAccountGet && method !== "GET" && path.startsWith("/customer/")) {
+    clearCustomerAccountDedupeCache();
   }
-  return payload as T;
+
+  if (isAccountGet) {
+    const recent = recentAccountResults.get(cacheKey);
+    if (recent && recent.expiresAt > Date.now()) {
+      if (recent.error) throw recent.error;
+      return recent.value as T;
+    }
+    const existingInFlight = inFlightAccountGets.get(cacheKey);
+    if (existingInFlight) {
+      return existingInFlight as Promise<T>;
+    }
+  }
+
+  const execute = async (): Promise<T> => {
+    const headers = new Headers(options.headers);
+    headers.set("accept", "application/json");
+    if (options.body) headers.set("content-type", "application/json");
+    if (options.csrfToken) headers.set("x-solvelang-csrf", options.csrfToken);
+
+    const response = await fetch(`${baseUrl}${path}`, {
+      ...options,
+      headers,
+      credentials: "include",
+      cache: "no-store",
+    });
+    const payload = await response.json().catch(() => ({})) as { error?: string; code?: string; details?: unknown };
+    if (!response.ok) {
+      const details = Array.isArray(payload.details)
+        ? payload.details.filter((entry): entry is string => typeof entry === "string")
+        : undefined;
+      const err = new CustomerApiError(response.status, payload.error ?? "Request failed.", payload.code, details);
+      if (isAccountGet && response.status === 401) {
+        recentAccountResults.set(cacheKey, { expiresAt: Date.now() + ACCOUNT_DEDUP_TTL_MS, error: err });
+      }
+      throw err;
+    }
+    if (isAccountGet) {
+      recentAccountResults.set(cacheKey, { expiresAt: Date.now() + ACCOUNT_DEDUP_TTL_MS, value: payload });
+    }
+    return payload as T;
+  };
+
+  if (!isAccountGet) {
+    return execute();
+  }
+
+  const promise = execute().finally(() => {
+    inFlightAccountGets.delete(cacheKey);
+  });
+  inFlightAccountGets.set(cacheKey, promise);
+  return promise;
 }
