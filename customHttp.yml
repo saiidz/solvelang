@@ -189,3 +189,87 @@ applications:
             value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
           - key: 'Cache-Control'
             value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
+      # /games/ noindex Dec 26, 2026 (Board A, Saiid proceed):
+      # GSC impressions were ~92% /games/ URLs, but /games/ serves
+      # 404 and sitemap carries zero game URLs. X-Robots-Tag:
+      # noindex drops them from the index while keeping them
+      # crawlable so Google can see the directive -- deliberately
+      # NO robots.txt disallow for /games (a disallow would block
+      # crawling and prevent the noindex from ever being read).
+      # Patterns after '**' per last-match-wins-per-header above;
+      # '/games/*' is one segment only, '/games/**' covers deeper
+      # paths, bare '/games' and '/games/' cover the root itself.
+      # Full '**' header set repeated per house convention so no
+      # security/cache header depends on merge semantics.
+      - pattern: '/games'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
+          - key: 'X-Robots-Tag'
+            value: 'noindex'
+      - pattern: '/games/'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
+          - key: 'X-Robots-Tag'
+            value: 'noindex'
+      - pattern: '/games/*'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
+          - key: 'X-Robots-Tag'
+            value: 'noindex'
+      - pattern: '/games/**'
+        headers:
+          - key: 'Strict-Transport-Security'
+            value: 'max-age=63072000; includeSubDomains'
+          - key: 'X-Content-Type-Options'
+            value: 'nosniff'
+          - key: 'Referrer-Policy'
+            value: 'strict-origin-when-cross-origin'
+          - key: 'Permissions-Policy'
+            value: 'camera=(), microphone=(), geolocation=(), payment=(self), usb=(), display-capture=()'
+          - key: 'X-Frame-Options'
+            value: 'DENY'
+          - key: 'Content-Security-Policy'
+            value: "default-src 'self'; script-src 'self' 'unsafe-inline' 'wasm-unsafe-eval' https://js.stripe.com https://*.js.stripe.com https://challenges.cloudflare.com https://www.googletagmanager.com https://www.clarity.ms https://scripts.clarity.ms https://*.posthog.com; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob: https:; font-src 'self' data:; connect-src 'self' https://api.solve-lang.com https://3l3y008e94.execute-api.us-east-2.amazonaws.com https://api.stripe.com https://merchant-ui-api.stripe.com https://m.stripe.network https://r.stripe.com https://api.github.com https://verify.solve-lang.com https://runners.solve-lang.com https://mcp.solve-lang.com https://*.posthog.com https://www.googletagmanager.com https://www.google-analytics.com https://*.google-analytics.com https://analytics.google.com https://*.analytics.google.com https://www.clarity.ms https://*.clarity.ms; frame-src https://js.stripe.com https://*.js.stripe.com https://hooks.stripe.com https://m.stripe.network https://challenges.cloudflare.com https://www.googletagmanager.com; worker-src 'self' blob: data:; manifest-src 'self'; object-src 'none'; base-uri 'self'; form-action 'self' https://github.com; frame-ancestors 'none'"
+          - key: 'Cache-Control'
+            value: 'public, max-age=0, s-maxage=300, stale-while-revalidate=86400, stale-if-error=86400'
+          - key: 'X-Robots-Tag'
+            value: 'noindex'

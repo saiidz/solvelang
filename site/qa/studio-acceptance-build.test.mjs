@@ -121,3 +121,28 @@ test("security headers live in customHttp.yml, not the ignored amplify.yml block
   // Amplify ignores customHeaders in the build spec; keep them out of it.
   assert.ok(!spec.includes("customHeaders:"), "amplify.yml must not carry the ignored customHeaders block");
 });
+
+test("/games/ is noindexed via customHttp.yml and stays crawlable", () => {
+  const headers = readFileSync(new URL("../../customHttp.yml", import.meta.url), "utf8");
+  const robots = readFileSync(new URL("../app/robots.ts", import.meta.url), "utf8");
+  // Catch-all first (last match wins per header): the games patterns
+  // must come after '**' or the catch-all would win conflicts.
+  const catchAll = headers.indexOf("pattern: '**'");
+  assert.ok(catchAll > -1, "customHttp.yml must keep the '**' catch-all");
+  for (const pattern of ["/games", "/games/", "/games/*", "/games/**"]) {
+    const idx = headers.indexOf(`pattern: '${pattern}'`);
+    assert.ok(idx > catchAll, `${pattern} pattern must follow the '**' catch-all`);
+    const block = headers.slice(idx, headers.indexOf("- pattern:", idx + 1) === -1 ? undefined : headers.indexOf("- pattern:", idx + 1));
+    assert.match(block, /- key: 'X-Robots-Tag'\n\s+value: 'noindex'/, `${pattern} must serve X-Robots-Tag: noindex`);
+    // Security headers must not be dropped on the noindexed paths.
+    for (const key of ["Strict-Transport-Security", "Content-Security-Policy", "Cache-Control"]) {
+      assert.ok(block.includes(key), `${pattern} block must keep ${key}`);
+    }
+  }
+  // Homepage/pricing ride the '**' catch-all: it must NOT noindex.
+  const catchAllBlock = headers.slice(catchAll, headers.indexOf("- pattern:", catchAll + 1));
+  assert.ok(!catchAllBlock.includes("X-Robots-Tag"), "'**' catch-all must not noindex the whole site");
+  // Crawlable on purpose: a robots.txt disallow would stop Google
+  // crawling /games/ and it would never read the noindex header.
+  assert.ok(!robots.includes('"/games"'), "robots.ts must not disallow /games");
+});
