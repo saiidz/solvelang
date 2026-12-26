@@ -8,6 +8,7 @@ import { fileURLToPath } from "node:url";
 import {
   billedMinutes, solvelangCost, classifyJob, jobSeconds,
   summarize, formatReport, parseArgs, isMainModule,
+  isValidRepoSlug, ghGet, main, CLI_VERSION,
 } from "./index.mjs";
 
 test("GitHub rounds every job up to a whole minute", () => {
@@ -31,6 +32,9 @@ test("OS classification from labels, exclusions named", () => {
   assert.deepEqual(classifyJob(["macos-14"]), { os: "macos" });
   assert.equal(classifyJob(["self-hosted", "linux"]).excluded, "self-hosted");
   assert.match(classifyJob(["ubuntu-latest-4-cores"]).excluded, /larger/);
+  assert.match(classifyJob(["windows-latest-8-core"]).excluded, /larger/);
+  assert.match(classifyJob(["ubuntu-24.04-large"]).excluded, /larger/);
+  assert.match(classifyJob(["ubuntu-slim"]).excluded, /larger/);
   assert.match(classifyJob(["ubuntu-24.04-arm"]).excluded, /larger/);
   assert.equal(classifyJob(["custom-label"]).excluded, "unknown-runner");
   assert.deepEqual(classifyJob([], "macos-runner-1"), { os: "macos" });
@@ -56,6 +60,8 @@ test("summarize: Linux priced on SolveLang; Windows/macOS stay GitHub-only", () 
   assert.equal(s.jobs, 3);
   assert.equal(s.billedMinutes, 4);
   assert.ok(Math.abs(s.githubCost - (0.006 + 0.02 + 0.062)) < 1e-12);
+  assert.ok(Math.abs(s.linuxGithubCost - 0.006) < 1e-12);
+  assert.ok(Math.abs((s.linuxGithubCost - s.solvelangCost) - s.savings) < 1e-12);
   assert.equal(s.linux.jobs, 1);
   assert.equal(s.linux.billedMinutes, 1);
   assert.ok(Math.abs(s.linux.githubCost - 0.006) < 1e-12);
@@ -86,12 +92,36 @@ test("markdown and plain output separate non-Linux jobs and use canonical URL", 
   assert.match(plain, /Non-Linux GitHub jobs/);
 });
 
-test("parseArgs: positional repo, flags, defaults", () => {
+test("parseArgs, --version, repo traversal rejection, and --days bounds", async () => {
   assert.deepEqual(parseArgs(["acme/app"]),
-    { repo: "acme/app", days: 30, markdown: false, json: false, help: false });
+    { repo: "acme/app", days: 30, markdown: false, json: false, help: false, version: false });
   const o = parseArgs(["--repo", "acme/app", "--days", "7", "--markdown"]);
   assert.equal(o.repo, "acme/app"); assert.equal(o.days, 7); assert.equal(o.markdown, true);
+  assert.equal(parseArgs(["--version"]).version, true);
   assert.throws(() => parseArgs(["--nope"]));
+
+  assert.equal(isValidRepoSlug("acme/app"), true);
+  assert.equal(isValidRepoSlug("../secret"), false);
+  assert.equal(isValidRepoSlug("acme/.."), false);
+  assert.equal(isValidRepoSlug("./app"), false);
+
+  assert.equal(await main(["--version"]), 0);
+  assert.equal(await main(["../secret"]), 2);
+  assert.equal(await main(["acme/app", "--days", "1e9"]), 2);
+});
+
+test("ghGet reports secondary rate-limit 403 Retry-After distinctly from missing access", async () => {
+  const fakeFetch = async (_url, init) => {
+    assert.ok(init.signal, "fetch must carry an AbortSignal timeout");
+    return new Response("{}", {
+      status: 403,
+      headers: { "retry-after": "60", "x-ratelimit-remaining": "42" },
+    });
+  };
+  await assert.rejects(
+    () => ghGet("/repos/acme/app/actions/runs", null, 1, fakeFetch),
+    /secondary rate limit reached\. Retry after 60s/,
+  );
 });
 
 test("entry guard: runs when invoked through a symlink (npx bin shim)", () => {
@@ -105,4 +135,6 @@ test("entry guard: runs when invoked through a symlink (npx bin shim)", () => {
   assert.equal(isMainModule(undefined), false);
   const out = execFileSync(process.execPath, [link, "--help"], { encoding: "utf8" });
   assert.match(out, /Usage:/);
+  const ver = execFileSync(process.execPath, [link, "--version"], { encoding: "utf8" }).trim();
+  assert.equal(ver, CLI_VERSION);
 });

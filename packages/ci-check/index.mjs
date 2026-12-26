@@ -16,6 +16,8 @@ export const GITHUB_RATES_USD_PER_MIN = { linux: 0.006, windows: 0.01, macos: 0.
 export const SOLVELANG_USD_PER_MIN = 0.004;
 export const SOLVELANG_MIN_SECONDS = 10;
 export const MAX_RUNS = 1000;
+export const MAX_DAYS = 3650;
+export const CLI_VERSION = "0.1.0";
 const API = "https://api.github.com";
 
 // ---------- pure math (exported for tests) ----------
@@ -26,8 +28,8 @@ export function classifyJob(labels = [], runnerName = "") {
   const ls = labels.map((l) => String(l).toLowerCase());
   const name = String(runnerName || "").toLowerCase();
   if (ls.includes("self-hosted")) return { excluded: "self-hosted" };
-  // Larger / ARM / GPU runners bill at different rates — don't guess.
-  if (ls.some((l) => /-\d+-cores|xlarge|-arm|gpu/.test(l)))
+  // Larger / slim / ARM / GPU runners bill at different rates — don't guess.
+  if (ls.some((l) => /-\d+-cores?|-large|xlarge|ubuntu-slim|-arm|gpu/.test(l)))
     return { excluded: "larger-or-arm-runner (rate not estimated)" };
   const hay = [...ls, name].join(" ");
   if (/macos|mac-/.test(hay)) return { os: "macos" };
@@ -111,6 +113,7 @@ export function summarize(entries) {
     billedMinutes: totalBilledMinutes,
     roundingWastePct,
     githubCost,
+    linuxGithubCost: linux.githubCost,
     solvelangCost: linux.solvelangCost,
     savings: linux.savings,
     savingsPct: linux.savingsPct,
@@ -194,9 +197,10 @@ function findToken() {
   } catch { return null; }
 }
 
-async function ghGet(path, token, attempts = 3) {
+export async function ghGet(path, token, attempts = 3, fetchImpl = fetch) {
   for (let attempt = 1; attempt <= attempts; attempt++) {
-    const res = await fetch(`${API}${path}`, {
+    const res = await fetchImpl(`${API}${path}`, {
+      signal: AbortSignal.timeout(15_000),
       headers: {
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
@@ -209,6 +213,10 @@ async function ghGet(path, token, attempts = 3) {
     if (res.status === 403 || res.status === 429) {
       const remaining = res.headers.get("x-ratelimit-remaining");
       const reset = res.headers.get("x-ratelimit-reset");
+      const retryAfter = res.headers.get("retry-after");
+      if (retryAfter) {
+        throw new Error(`GitHub API secondary rate limit reached. Retry after ${retryAfter}s.`);
+      }
       if (remaining === "0" || res.status === 429) {
         const when = reset ? new Date(Number(reset) * 1000).toLocaleString() : "unknown";
         throw new Error(`GitHub API rate limit reached. Resets at ${when}. Set GITHUB_TOKEN (or run \`gh auth login\`) for a higher limit.`);
@@ -261,11 +269,18 @@ async function mapLimit(items, limit, fn) {
 
 // ---------- CLI ----------
 
+export function isValidRepoSlug(repo) {
+  if (typeof repo !== "string" || !/^[\w.-]+\/[\w.-]+$/.test(repo)) return false;
+  const [owner, name] = repo.split("/");
+  return owner !== "." && owner !== ".." && name !== "." && name !== "..";
+}
+
 export function parseArgs(argv) {
-  const opts = { repo: null, days: 30, markdown: false, json: false, help: false };
+  const opts = { repo: null, days: 30, markdown: false, json: false, help: false, version: false };
   for (let i = 0; i < argv.length; i++) {
     const a = argv[i];
     if (a === "--help" || a === "-h") opts.help = true;
+    else if (a === "--version" || a === "-v") opts.version = true;
     else if (a === "--markdown") opts.markdown = true;
     else if (a === "--json") opts.json = true;
     else if (a === "--repo") opts.repo = argv[++i];
@@ -289,9 +304,10 @@ Runs locally; only calls api.github.com.
 
 Options:
   --repo <owner/repo>  Repository (or pass it as the first argument)
-  --days <n>           Look back this many days (default 30)
+  --days <n>           Look back this many days (default 30, max ${MAX_DAYS})
   --markdown           Print a Markdown table (paste into a PR or README)
   --json               Print JSON
+  --version            Print CLI version
   --help               This help
 
 Auth: uses GITHUB_TOKEN / GH_TOKEN, else \`gh auth token\`. Public repos
@@ -303,12 +319,13 @@ and nothing is sent to SolveLang servers.
 export async function main(argv = process.argv.slice(2)) {
   let opts;
   try { opts = parseArgs(argv); } catch (e) { console.error(e.message); return 2; }
+  if (opts.version) { console.log(CLI_VERSION); return 0; }
   if (opts.help || !opts.repo) { console.log(HELP); return opts.help ? 0 : 2; }
-  if (!/^[\w.-]+\/[\w.-]+$/.test(opts.repo)) {
+  if (!isValidRepoSlug(opts.repo)) {
     console.error(`Expected owner/repo, got: ${opts.repo}`); return 2;
   }
-  if (!Number.isFinite(opts.days) || opts.days <= 0) {
-    console.error("--days must be a positive number"); return 2;
+  if (!Number.isFinite(opts.days) || opts.days <= 0 || opts.days > MAX_DAYS) {
+    console.error(`--days must be between 1 and ${MAX_DAYS}`); return 2;
   }
   const token = findToken();
   if (!token)
