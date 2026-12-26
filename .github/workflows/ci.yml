@@ -49,6 +49,9 @@ jobs:
       - name: Run SEO and production-operations contract tests
         run: npm run test:seo
 
+      - name: Run ci-check CLI and Rounding Tax Index contract tests
+        run: node --test ../packages/ci-check/index.test.mjs qa/rounding-tax-index.test.mjs
+
       - name: Verify static browser runtime package
         run: node --test qa/wasm-preview-package.test.mjs
 
