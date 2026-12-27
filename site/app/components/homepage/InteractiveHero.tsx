@@ -5,11 +5,14 @@ import Link from "next/link";
 import styles from "./landing.module.css";
 import { BillCheckPanel } from "./BillCheckPanel";
 
+// Wedge order (Dec 27, 2026): the CI Bill Check leads and is the
+// default panel — the visitor's own two numbers, priced both ways.
+// The three product surfaces follow as supporting previews.
 const experiences = [
+  { id: "billcheck", label: "Check your CI bill", eyebrow: "CI Bill Check · rounded-up vs per-second", href: "/ci-bill-check/", action: "Run the exact bill check", description: "Estimate your GitHub Actions round-up tax from two numbers, then run the free read-only check against your real repository." },
   { id: "runners", label: "Run CI in seconds", eyebrow: "Runner Minutes · per-second metering", href: "/services/", action: "Claim 300 free minutes", description: "Illustrative view of per-second runner-minute metering on a sample workflow run. Open the services page for the live packs and the free trial." },
   { id: "verification", label: "Verify a PR", eyebrow: "AI PR Verification · proof on the PR", href: "/verification/backtest/", action: "Backtest your repo free", description: "Illustrative verification report for a sample pull request, with verified and unverified findings labeled. Open the free backtest to run it on a real repository." },
   { id: "governance", label: "Govern the merge queue", eyebrow: "Merge Governance · Process Solution", href: "/process-solution/", action: "See merge governance", description: "Illustrative merge queue governed by binding rules, with one pull request held by a rule. Open Process Solution for the live product." },
-  { id: "billcheck", label: "Check your CI bill", eyebrow: "CI Bill Check · rounded-up vs per-second", href: "/ci-bill-check/", action: "Run the exact bill check", description: "Estimate your GitHub Actions round-up tax from two numbers, then run the free read-only check against your real repository." },
 ] as const;
 
 function RunnerSurface() {
@@ -73,9 +76,9 @@ export function InteractiveHero() {
       <div className={styles.heroGlow} aria-hidden="true" />
       <div className="relative mx-auto grid max-w-[1440px] gap-6 px-5 pb-20 pt-12 sm:gap-12 sm:px-8 sm:pt-24 lg:min-h-[770px] lg:grid-cols-[0.95fr_1.05fr] lg:items-center lg:gap-10 lg:px-10 lg:pb-28 lg:pt-28">
         <div className="max-w-[670px]">
-          <p className={styles.eyebrow} data-hero-line="" style={{ "--i": 0 } as React.CSSProperties}><span className={styles.eyebrowLine} /> RUNNERS · VERIFICATION · MERGE GOVERNANCE</p>
-          <h1 id="homepage-title" className="mt-5 text-balance text-[clamp(2.65rem,5.6vw,6.5rem)] font-semibold leading-[0.99] tracking-[-0.07em] text-ink sm:mt-7" data-hero-line="" style={{ "--i": 1 } as React.CSSProperties}>CI minutes billed by the second. <span className={styles.heroAccent}>PRs verified against the real tree.</span></h1>
-          <p className="mt-6 max-w-xl text-lg leading-8 text-[#b9c8db] sm:mt-8 sm:text-xl" data-hero-line="" style={{ "--i": 2 } as React.CSSProperties}>GitHub rounds every job up to the full minute — that round-up tax is in every CI bill. SolveLang meters runner minutes per second, and verifies AI-written PRs against the combined tree they land as, with the proof posted on the PR.</p>
+          <p className={styles.eyebrow} data-hero-line="" style={{ "--i": 0 } as React.CSSProperties}><span className={styles.eyebrowLine} /> CI BILL CHECK · PER-SECOND RUNNER MINUTES</p>
+          <h1 id="homepage-title" className="mt-5 text-balance text-[clamp(2.65rem,5.6vw,6.5rem)] font-semibold leading-[0.99] tracking-[-0.07em] text-ink sm:mt-7" data-hero-line="" style={{ "--i": 1 } as React.CSSProperties}>CI minutes billed by the second. <span className={styles.heroAccent}>Check your bill free.</span></h1>
+          <p className="mt-6 max-w-xl text-lg leading-8 text-[#b9c8db] sm:mt-8 sm:text-xl" data-hero-line="" style={{ "--i": 2 } as React.CSSProperties}>GitHub rounds every job up to the full minute — that round-up tax is in every CI bill. SolveLang meters runner minutes per second: a 40-second job bills 40 seconds. Enter your two numbers, see your round-up tax, then run the exact read-only check on your repo.</p>
           <div className="mt-6 flex flex-wrap items-center gap-4 sm:mt-9" data-hero-line="" style={{ "--i": 3 } as React.CSSProperties}>
             <Link href="/ci-bill-check/" className={styles.primaryButton}>Check Your CI Bill Free <span aria-hidden="true">↗</span></Link>
             <Link href="/services/" className={styles.textLink}>Claim 300 Free Runner Minutes <span aria-hidden="true">↗</span></Link>
@@ -90,7 +93,7 @@ export function InteractiveHero() {
           <div className={styles.experiencePanel} aria-live="polite" data-home-experience={experience.id}>
             <div className={styles.experienceCaption}><span>{experience.eyebrow}</span><span>PRODUCT SURFACE PREVIEW</span></div>
             <p className="sr-only">{experience.description}</p>
-            {active === 0 ? <RunnerSurface /> : active === 1 ? <VerificationSurface /> : active === 2 ? <GovernanceSurface /> : <BillCheckPanel />}
+            {active === 0 ? <BillCheckPanel /> : active === 1 ? <RunnerSurface /> : active === 2 ? <VerificationSurface /> : <GovernanceSurface />}
             <Link href={experience.href} className={styles.experienceCta}>{experience.action} <span aria-hidden="true">↗</span></Link>
           </div>
           <p className={styles.heroPanelNote}>The previews above describe real public tools. Open one to interact with the actual product.</p>
