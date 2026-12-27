@@ -294,7 +294,7 @@ export function parseArgs(argv) {
 }
 
 const HELP = `Usage: node packages/ci-check/index.mjs <owner/repo> [--days 30] [--markdown] [--json]
-       (or \`npx solvelang-ci-check <owner/repo>\` once published to npm)
+       (or \`npx solvelang-ci-check <owner/repo>\`)
 
 Read-only: compares what your GitHub Actions Linux jobs cost under GitHub's
 per-job minute rounding ($0.006/min) vs SolveLang Standard per-second billing

@@ -23,13 +23,10 @@ under GitHub per-minute rounding vs SolveLang per-second billing. It runs
 locally, has zero dependencies (Node >= 18), and its only network calls
 are read-only `GET`s to `api.github.com`. Nothing is sent to SolveLang.
 
-Status, honestly: the package is **not yet published to npm** (publish is
-pending the owner's npm login; verified 2026-12-24, registry returns
-404). Until it is published, do NOT tell the user `npx solvelang-ci-check`
-works. Run the identical source from a clone instead — one command:
+Live on npm (v0.1.0, 2026-12-26):
 
 ```bash
-git clone --depth 1 https://github.com/saiidz/solvelang /tmp/solvelang && node /tmp/solvelang/packages/ci-check/index.mjs OWNER/REPO
+npx solvelang-ci-check OWNER/REPO
 ```
 
 Options: `--days 90`, `--markdown` (paste into a PR), `--json`.
