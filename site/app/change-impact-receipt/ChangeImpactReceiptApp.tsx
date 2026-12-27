@@ -25,7 +25,9 @@ export function ChangeImpactReceiptApp() {
   const [text, setText] = useState(() => JSON.stringify(sampleReceiptInput, null, 2));
   const [error, setError] = useState<string | null>(null);
   const [submitted, setSubmitted] = useState<ChangeImpactReceiptInput>(sampleReceiptInput);
-  const [prRef, setPrRef] = useState("");
+  const [prRef, setPrRef] = useState(() =>
+    typeof window === "undefined" ? "" : new URLSearchParams(window.location.search).get("pr") ?? "",
+  );
   const [fetching, setFetching] = useState(false);
 
   const markdown = useMemo(() => {
@@ -77,11 +79,11 @@ export function ChangeImpactReceiptApp() {
   useEffect(() => {
     const fromQuery = new URLSearchParams(window.location.search).get("pr");
     if (fromQuery) {
-      setPrRef(fromQuery);
+      // One-shot deep-link read on mount; state updates here are the
+      // intended mount sync, not an effect subscription.
+      // eslint-disable-next-line react-hooks/set-state-in-effect
       void runLiveRead(fromQuery);
     }
-    // Run once on mount only.
-    // eslint-disable-next-line react-hooks/exhaustive-deps
   }, []);
 
   function download() {
