@@ -94,7 +94,7 @@
 
 ## 2. Smithery (`smithery.ai`)
 
-- **Current Smithery status:** `NOT LISTED` as of 2026-12-27 — the canonical slug URL `https://www.smithery.ai/server/@saiidz/solvelang` returns HTTP 404 and site search/directory indexes return no Smithery listing for SolveLang. Authenticated dashboard state remains `NOT CHECKED` (no owner session used). Submission remains approval-gated below.
+- **Current Smithery status:** `CLOSED — submission impossible` (verified 2026-12-27). Smithery ended self-serve submissions on 2026-10-31: accounts, API keys, and the CLI shut down, and the directory continues curated under Arcade with no published submission process. Primary evidence: `https://smithery.ai/new` returns HTTP 404 (2026-12-27), corroborated by multiple third-party directory guides. The slug URL also 404s (never listed). The listing fields below are retained for the record only; **do not attempt submission**. The Official MCP Registry listing (above) is the live route. (Owner approved on 2026-12-27; closure verified the same day.)
 - **Listing fields (copy-paste ready):**
   - **Display name:** `SolveLang`
   - **Qualified slug target:** `@saiidz/solvelang` (or `solvelang`)

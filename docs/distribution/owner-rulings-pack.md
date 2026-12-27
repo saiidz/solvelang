@@ -1,9 +1,34 @@
 # Owner Rulings Pack — December 27, 2026 (BUILD ALL)
 
-> **STATUS: DECISION PACK ONLY — nothing below has been executed.**
-> Each item states the verified facts, the exact action an approval would
-> trigger, and a recommendation. One-line rulings from the owner are enough
-> to execute; silence keeps every gate closed.
+> **STATUS: RULED AND EXECUTED 2026-12-27** (owner reply: "Approve submissions,
+> keep Premium quiet, keep password (recommended)"). Outcomes are recorded in
+> the section immediately below; the original decision text follows as the
+> record of what was ruled on. The only item not completed is the npm publish
+> in §4, which needs an authenticated npm session this PC does not hold.
+
+## Outcomes (2026-12-27)
+
+- **Batch A — APPROVED, executed.** Five upstream PRs opened with pack copy:
+  `neysofu/awesome-github-actions-runners#73` (after Cirrus Runners + TOC line),
+  `ligurio/awesome-ci#215` (alphabetical under S, after Sider),
+  `sdras/awesome-actions#1181` (end of External Services — that section is not
+  alphabetically ordered upstream, so the entry was appended rather than sorted),
+  `punkpeye/awesome-mcp-servers#25170` (end of Developer Tools — likewise not
+  alphabetical upstream; fork synced first),
+  `punkpeye/awesome-remote-mcp-servers#10475` (alphabetical, after Software
+  Sausage; fork synced first). Merge decisions rest with each list maintainer.
+- **Batch B — SUPERSEDED, submission impossible.** Smithery ended self-serve
+  submissions on 2026-10-31 (accounts, API keys, and CLI shut down; the directory
+  continues curated under Arcade with no submission process). Verified 2026-12-27:
+  `https://smithery.ai/new` returns HTTP 404. No submission was attempted.
+  SolveLang remains listed via the Official MCP Registry route instead.
+- **Batch C — NOT executed (no identity provisioned).** Still needs the token
+  decision in §1 Batch C below; nothing was fabricated meanwhile.
+- **Premium — RULED: keep quiet** (option a). No surfacing change made; Premium
+  stays on pricing/llms/capabilities/checkout only.
+- **Password — RULED: keep co-equal lane** (option a). No auth change made.
+- **npm publish — PENDING owner auth** (§4): `npm whoami` returns 401 on this PC;
+  registry still serves 0.1.0.
 
 ## 1. Sales proof batches — approval
 

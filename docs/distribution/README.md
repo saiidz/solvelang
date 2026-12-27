@@ -11,9 +11,9 @@ This directory holds ready-to-review submission packs for developer directories 
 
 | Pack | Targets | Current status (checked 2026-12-24) |
 | --- | --- | --- |
-| [`awesome-lists-pack.md`](awesome-lists-pack.md) | `neysofu/awesome-github-actions-runners`, `ligurio/awesome-ci`, `sdras/awesome-actions`, `punkpeye/awesome-mcp-servers`, `punkpeye/awesome-remote-mcp-servers` | All 5 verified **NOT LISTED** upstream (`VERIFIED`). Forks exist for 3 of 5 (`ahead_by: 0`). |
-| [`mcp-registries-pack.md`](mcp-registries-pack.md) | Official MCP Registry, Smithery, Glama | Official Registry: **LISTED** `io.github.saiidz/solvelang` v0.5.0 active (verified live 2026-12-27). Glama connector HTTP 200 (re-verified 2026-12-27). Smithery: NOT LISTED (slug 404, verified 2026-12-27); submission approval-gated. |
-| [`owner-rulings-pack.md`](owner-rulings-pack.md) | Sales proof batches, Premium pool, password sign-in, npm publish | Decision pack written 2026-12-27 — awaiting owner rulings; nothing executed. |
+| [`awesome-lists-pack.md`](awesome-lists-pack.md) | `neysofu/awesome-github-actions-runners`, `ligurio/awesome-ci`, `sdras/awesome-actions`, `punkpeye/awesome-mcp-servers`, `punkpeye/awesome-remote-mcp-servers` | All 5 verified NOT LISTED (2026-12-27), then **PRs opened 2026-12-27** after owner approval (`neysofu#73`, `ligurio#215`, `sdras#1181`, `punkpeye/mcp-servers#25170`, `punkpeye/remote#10475`). Awaiting maintainer review. |
+| [`mcp-registries-pack.md`](mcp-registries-pack.md) | Official MCP Registry, Smithery, Glama | Official Registry: **LISTED** `io.github.saiidz/solvelang` v0.5.0 active (verified live 2026-12-27). Glama connector HTTP 200 (re-verified 2026-12-27). Smithery: CLOSED to submissions since 2026-10-31 (`/new` 404, verified 2026-12-27) — no submission possible or attempted. |
+| [`owner-rulings-pack.md`](owner-rulings-pack.md) | Sales proof batches, Premium pool, password sign-in, npm publish | **Ruled + executed 2026-12-27:** submissions approved/opened, Premium kept quiet, password kept. npm publish pending owner auth; proof-run token still unprovisioned. See Outcomes section in the pack. |
 
 ## Standing rules for all submissions
 

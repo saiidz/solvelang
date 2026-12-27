@@ -1,7 +1,7 @@
 # Awesome-List Submission Packs (Approval-Gated)
 
 > **APPROVAL REQUIRED — DO NOT SUBMIT EXTERNALLY.**
-> All 5 targets below were re-verified **NOT LISTED** (`0` matches for `solvelang`) in their upstream repositories on **2026-12-27** (GitHub code search `repo:<target> solvelang` -> `total_count: 0` for all five; same result as the 2026-12-24 README sweep). Zero upstream PRs have been opened. Fork sync state below is as of 2026-12-24 and was not re-checked on Dec 27.
+> All 5 targets were re-verified **NOT LISTED** on **2026-12-27** (GitHub code search -> `total_count: 0` for all five). **Owner approved submissions the same day and all five PRs were opened:** `neysofu/awesome-github-actions-runners#73`, `ligurio/awesome-ci#215`, `sdras/awesome-actions#1181`, `punkpeye/awesome-mcp-servers#25170`, `punkpeye/awesome-remote-mcp-servers#10475`. Placement notes: awesome-ci and awesome-remote-mcp-servers entries are alphabetical as packed; sdras External Services and punkpeye Developer Tools are not alphabetically ordered upstream, so those entries were appended at the section end (stated in each PR body). Forks were synced to upstream before branching. Merge decisions rest with the list maintainers.
 
 ---
 
