@@ -8,9 +8,11 @@ lint job and a 59-second test job both cost a full minute. This CLI reads
 your recent workflow runs and shows the real numbers, next to what the same
 jobs would cost with per-second billing.
 
-Run from a local checkout (Node ≥ 18, zero dependencies; `npx solvelang-ci-check` activates once published to npm):
+Run it (Node ≥ 18, zero dependencies):
 
 ```bash
+npx solvelang-ci-check your-org/your-repo
+# or from a local checkout:
 node packages/ci-check/index.mjs your-org/your-repo
 node packages/ci-check/index.mjs your-org/your-repo --days 90
 node packages/ci-check/index.mjs your-org/your-repo --markdown   # paste into a PR
