@@ -37,6 +37,10 @@ export default function Page() {
             <li><a href="/github-actions-alternatives/" className="font-semibold text-accent">GitHub Actions alternatives</a></li>
             <li><a href="/learn/" className="font-semibold text-accent">Learn guides</a></li>
             <li><a href="/namespace-pricing/" className="font-semibold text-accent">Namespace pricing, explained</a></li>
+            <li><a href="/blacksmith-alternative/" className="font-semibold text-accent">Blacksmith alternative</a></li>
+            <li><a href="/beam-alternative/" className="font-semibold text-accent">Beam alternative</a></li>
+            <li><a href="/starsling-alternative/" className="font-semibold text-accent">StarSling alternative</a></li>
+            <li><a href="/warpbuild-alternative/" className="font-semibold text-accent">WarpBuild alternative</a></li>
           </ul>
         </nav>
       </section>
