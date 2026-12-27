@@ -23,7 +23,7 @@ under GitHub per-minute rounding vs SolveLang per-second billing. It runs
 locally, has zero dependencies (Node >= 18), and its only network calls
 are read-only `GET`s to `api.github.com`. Nothing is sent to SolveLang.
 
-Live on npm (v0.1.0, 2026-12-26):
+Live on npm (v0.1.1, 2026-12-27):
 
 ```bash
 npx solvelang-ci-check OWNER/REPO

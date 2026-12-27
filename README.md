@@ -34,8 +34,8 @@ CI cost check — saiidz/solvelang (last 7 days)
   SolveLang includes 300 free Standard minutes on first GitHub connect: https://www.solve-lang.com/pricing/
 ```
 
-> **Live on npm:** `npx solvelang-ci-check OWNER/REPO` (v0.1.0, published
-> 2026-12-26). Zero dependencies, Node ≥ 18.
+> **Live on npm:** `npx solvelang-ci-check OWNER/REPO` (v0.1.1, published
+> 2026-12-27). Zero dependencies, Node ≥ 18.
 >
 > Or use the free no-signup web version for public repos: [CI Bill Check](https://www.solve-lang.com/ci-bill-check/).
 > Estimates use standard 2-core Linux list prices ($0.006/min GitHub vs
