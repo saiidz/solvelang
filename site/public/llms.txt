@@ -49,6 +49,10 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [Runner pricing compared](https://www.solve-lang.com/runner-pricing-compared/): Published 2 vCPU Linux runner rates dated and sourced, including where SolveLang is not the cheapest
 - [GitHub Actions alternatives](https://www.solve-lang.com/github-actions-alternatives/): Cheaper CI in adoption order — swap runners first with dated rates, migrate platforms second
 - [Depot alternative](https://www.solve-lang.com/depot-alternative/): Depot plan fee plus headline rate vs per-second minutes with no plan fee, worked example shown
+- [Blacksmith alternative](https://www.solve-lang.com/blacksmith-alternative/): Blacksmith $0.004/min per minute with 3,000 free minutes monthly vs per-second prepaid packs, short-job month worked both ways
+- [Beam alternative](https://www.solve-lang.com/beam-alternative/): Beam's $0.003/min per-second headline is lower than SolveLang's $0.004 — stated plainly, with prepaid packs and Job Protection as the counterweight
+- [StarSling alternative](https://www.solve-lang.com/starsling-alternative/): StarSling $0.004/min by the second matches SolveLang's rate and meter exactly; usage billing vs prepaid packs
+- [WarpBuild alternative](https://www.solve-lang.com/warpbuild-alternative/): WarpBuild $0.004/min billed per minute vs per-second prepaid packs, whole-minute and short-job months both worked
 - [Migrate from BuildJet](https://www.solve-lang.com/migrate-from-buildjet/): BuildJet stopped running jobs March 31, 2026; same $0.004/min headline rate on SolveLang Standard, metered per second instead of rounded up, label and cache cutover shown
 - [Migrate from Cirrus CI](https://www.solve-lang.com/migrate-from-cirrus-ci/): Cirrus CI shut down June 1, 2026; .cirrus.yml Linux tasks translated to GitHub Actions on per-second minutes, macOS/Windows/FreeBSD limits stated
 - [CodeRabbit noise alternative](https://www.solve-lang.com/coderabbit-noise-alternative/): Tune CodeRabbit quiet profile first; if the comment thread itself is the noise, one graded verification receipt instead

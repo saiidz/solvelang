@@ -418,6 +418,37 @@ test("depot-alternative page carries Depot own dated figures (SEO Phase 1 #7a)",
   assert.doesNotMatch(page, /44%|25% faster/);
 });
 
+test("blacksmith/beam/starsling/warpbuild alternative pages carry dated own-pricing figures (compare SEO Dec 27, 2026)", () => {
+  const routes = read("app/i18n/routes.ts");
+  for (const seg of ["blacksmith-alternative", "beam-alternative", "starsling-alternative", "warpbuild-alternative"]) {
+    assert.match(routes, new RegExp(`segment: "${seg}", classification: "english-only-technical", sitemap: true`), `${seg} in sitemap routes`);
+  }
+  const blacksmith = read("app/(english)/blacksmith-alternative/page.tsx");
+  assert.match(blacksmith, /read December 27, 2026/);
+  assert.match(blacksmith, /\$0\.004\/min/);
+  assert.match(blacksmith, /3,000 free min\/mo/);
+  assert.match(blacksmith, /utm_campaign=blacksmith-alternative/);
+  assert.doesNotMatch(blacksmith, /44%|25% faster/);
+  const beam = read("app/(english)/beam-alternative/page.tsx");
+  assert.match(beam, /read December 27, 2026/);
+  assert.match(beam, /\$0\.003\/min/);
+  assert.match(beam, /bills runner compute by the second/);
+  assert.match(beam, /utm_campaign=beam-alternative/);
+  assert.doesNotMatch(beam, /44%|25% faster/);
+  const starsling = read("app/(english)/starsling-alternative/page.tsx");
+  assert.match(starsling, /read December 27, 2026/);
+  assert.match(starsling, /2,000 free 2-vCPU-equivalent minutes/);
+  assert.match(starsling, /no one-minute minimum/);
+  assert.match(starsling, /utm_campaign=starsling-alternative/);
+  assert.doesNotMatch(starsling, /44%|25% faster/);
+  const warpbuild = read("app/(english)/warpbuild-alternative/page.tsx");
+  assert.match(warpbuild, /read December 27, 2026/);
+  assert.match(warpbuild, /billed per minute/);
+  assert.match(warpbuild, /\$0\.004\/min/);
+  assert.match(warpbuild, /utm_campaign=warpbuild-alternative/);
+  assert.doesNotMatch(warpbuild, /44%|25% faster/);
+});
+
 test("github-actions-alternatives page puts the runner swap first (SEO Phase 1 #5)", () => {
   const routes = read("app/i18n/routes.ts");
   assert.match(routes, /segment: "github-actions-alternatives", classification: "english-only-technical", sitemap: true/);
@@ -688,6 +719,10 @@ test("comparison SEO pages link pricing, learn hub and llms (owner improvement D
     "app/(english)/vs/coderabbit/page.tsx",
     "app/(english)/vs/qodo/page.tsx",
     "app/(english)/depot-alternative/page.tsx",
+    "app/(english)/blacksmith-alternative/page.tsx",
+    "app/(english)/beam-alternative/page.tsx",
+    "app/(english)/starsling-alternative/page.tsx",
+    "app/(english)/warpbuild-alternative/page.tsx",
     "app/(english)/namespace-pricing/page.tsx",
     "app/(english)/runson-alternative/page.tsx",
     "app/(english)/runner-pricing-compared/page.tsx",
@@ -700,14 +735,14 @@ test("comparison SEO pages link pricing, learn hub and llms (owner improvement D
     assert.match(src, /aria-label="Related pages"/, `${page} carries related-links nav`);
   }
   const pricing = read("app/(english)/pricing/page.tsx");
-  for (const href of ["/merge-queue-alternatives/", "/vs/mergify/", "/vs/coderabbit/", "/vs/qodo/", "/runner-pricing-compared/", "/github-actions-alternatives/", "/depot-alternative/", "/namespace-pricing/", "/runson-alternative/"]) {
+  for (const href of ["/merge-queue-alternatives/", "/vs/mergify/", "/vs/coderabbit/", "/vs/qodo/", "/runner-pricing-compared/", "/github-actions-alternatives/", "/depot-alternative/", "/namespace-pricing/", "/runson-alternative/", "/blacksmith-alternative/", "/beam-alternative/", "/starsling-alternative/", "/warpbuild-alternative/"]) {
     assert.ok(pricing.includes(`href="${href}"`), `pricing links ${href}`);
   }
-  for (const url of ["https://www.solve-lang.com/vs/mergify/", "https://www.solve-lang.com/merge-queue-alternatives/", "https://www.solve-lang.com/runner-pricing-compared/", "https://www.solve-lang.com/github-actions-alternatives/", "https://www.solve-lang.com/depot-alternative/", "https://www.solve-lang.com/namespace-pricing/", "https://www.solve-lang.com/runson-alternative/", "https://www.solve-lang.com/learn/github-merge-queue-vs-mergify-vs-solvelang/", "https://www.solve-lang.com/learn/migrate-from-mergify/", "https://www.solve-lang.com/learn/"]) {
+  for (const url of ["https://www.solve-lang.com/vs/mergify/", "https://www.solve-lang.com/merge-queue-alternatives/", "https://www.solve-lang.com/runner-pricing-compared/", "https://www.solve-lang.com/github-actions-alternatives/", "https://www.solve-lang.com/depot-alternative/", "https://www.solve-lang.com/namespace-pricing/", "https://www.solve-lang.com/runson-alternative/", "https://www.solve-lang.com/learn/github-merge-queue-vs-mergify-vs-solvelang/", "https://www.solve-lang.com/learn/migrate-from-mergify/", "https://www.solve-lang.com/learn/", "https://www.solve-lang.com/blacksmith-alternative/", "https://www.solve-lang.com/beam-alternative/", "https://www.solve-lang.com/starsling-alternative/", "https://www.solve-lang.com/warpbuild-alternative/"]) {
     assert.ok(llms.includes(url), `llms lists ${url}`);
   }
   const routes = read("app/i18n/routes.ts");
-  for (const seg of ["vs/mergify", "vs/coderabbit", "vs/qodo", "merge-queue-alternatives", "depot-alternative", "namespace-pricing", "runson-alternative", "runner-pricing-compared", "github-actions-alternatives", "learn/github-merge-queue-vs-mergify-vs-solvelang", "learn/migrate-from-mergify"]) {
+  for (const seg of ["vs/mergify", "vs/coderabbit", "vs/qodo", "merge-queue-alternatives", "depot-alternative", "namespace-pricing", "runson-alternative", "runner-pricing-compared", "github-actions-alternatives", "learn/github-merge-queue-vs-mergify-vs-solvelang", "learn/migrate-from-mergify", "blacksmith-alternative", "beam-alternative", "starsling-alternative", "warpbuild-alternative"]) {
     assert.match(routes, new RegExp(`segment: "${seg.replaceAll("/", "\\/")}", classification: "english-only-technical", sitemap: true`), `${seg} in sitemap routes`);
   }
 });
