@@ -79,3 +79,7 @@ Per-second CI billing, 300 free Standard minutes on first GitHub connect:
 <https://www.solve-lang.com/pricing/>
 
 MIT licensed. Source: <https://github.com/saiidz/solvelang> (`packages/ci-check`).
+
+## Changes
+
+- 0.1.1 — reports (plain, Markdown, and JSON) now carry the CLI version that produced them, and `--help` shows the published binary name. No changes to rates, math, or API behavior.
