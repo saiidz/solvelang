@@ -142,6 +142,11 @@
       "url": "https://www.solve-lang.com/ci-bill-check/"
     },
     {
+      "name": "CI Bill Check CLI (npm)",
+      "url": "https://www.npmjs.com/package/solvelang-ci-check",
+      "command": "npx solvelang-ci-check owner/repo"
+    },
+    {
       "name": "Repo Security Scan",
       "url": "https://www.solve-lang.com/security-scan/"
     },
