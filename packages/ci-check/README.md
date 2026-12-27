@@ -1,4 +1,4 @@
-# @solvelang/ci-check
+# solvelang-ci-check
 
 What do your GitHub Actions jobs actually cost — and how much of that is
 minute-rounding?
@@ -8,7 +8,7 @@ lint job and a 59-second test job both cost a full minute. This CLI reads
 your recent workflow runs and shows the real numbers, next to what the same
 jobs would cost with per-second billing.
 
-Run from a local checkout (Node ≥ 18, zero dependencies; `npx @solvelang/ci-check` activates once published to npm):
+Run from a local checkout (Node ≥ 18, zero dependencies; `npx solvelang-ci-check` activates once published to npm):
 
 ```bash
 node packages/ci-check/index.mjs your-org/your-repo

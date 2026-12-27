@@ -34,9 +34,9 @@ CI cost check — saiidz/solvelang (last 7 days)
   SolveLang includes 300 free Standard minutes on first GitHub connect: https://www.solve-lang.com/pricing/
 ```
 
-> **Honest status:** `@solvelang/ci-check` is not yet published to npm
+> **Honest status:** `solvelang-ci-check` is not yet published to npm
 > (publish pending; registry verified 404 on 2026-12-24), so
-> `npx @solvelang/ci-check` does **not** work yet. Until it does, run the
+> `npx solvelang-ci-check` does **not** work yet. Until it does, run the
 > identical zero-dependency source from a clone, one line:
 >
 > ```bash
