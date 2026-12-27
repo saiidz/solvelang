@@ -1,7 +1,9 @@
 # MCP Registry Submission Packs (Approval-Gated)
 
 > **APPROVAL REQUIRED — DO NOT SUBMIT EXTERNALLY.**
-> These packs prepare verified metadata and manifests for the Official MCP Registry, Smithery, and Glama. Nothing has been published or submitted externally.
+> These packs prepare verified metadata and manifests for the Official MCP Registry, Smithery, and Glama.
+>
+> **Correction, December 27, 2026:** the "nothing has been published" line below was stale. Live verification on Dec 27 (`GET /v0.1/servers?search=io.github.saiidz`) shows SolveLang **is already listed** in the Official MCP Registry — `io.github.saiidz/solvelang` v0.3.0 (published 2026-11-21), v0.4.0 (2026-11-25), and v0.5.0 (2026-11-30), all `active`, latest matching npm `@solvelang/mcp-server@0.5.0`. That listing was published by the registry lane in November; the Dec 24 pack simply never checked. The approval gate now covers *updates* to that listing and the still-pending Smithery submission, not a first publication.
 
 ## Verified source facts (checked 2026-12-24)
 
@@ -16,8 +18,9 @@
 | Remote endpoint | `https://mcp.solve-lang.com/mcp` (Streamable HTTP, POST-only, stateless) | VERIFIED (`site/app/(english)/mcp/page.tsx`, `GET` HTTP 405) |
 | Remote auth model | Anonymous read-only tier (10 tools, 15 req/min) or `Authorization: Bearer <slmcp_...>` (60 req/min); **no OAuth** | VERIFIED (`site/app/(english)/mcp/page.tsx`, `mcp-setup/page.tsx`) |
 | Remote request cap | 4 MiB per request | VERIFIED (`site/app/(english)/mcp/page.tsx`) |
+| Official MCP Registry listing | `io.github.saiidz/solvelang` v0.3.0 / v0.4.0 / v0.5.0, all `active`; latest published 2026-11-30T20:22:38Z with npm `@solvelang/mcp-server@0.5.0` + remote `https://mcp.solve-lang.com/mcp` | VERIFIED 2026-12-27 (`GET /v0.1/servers?search=io.github.saiidz`); npm `0.5.0` re-verified same day |
 | Glama manifest | `glama.json` (`maintainers: ["saiidz"]`) | VERIFIED (repo root) |
-| Glama connector URL | `https://glama.ai/mcp/connectors/io.github.saiidz/solvelang` (note: `/mcp/servers/saiidz/solvelang` returns HTTP 404) | VERIFIED (HTTP 200 / 404) |
+| Glama connector URL | `https://glama.ai/mcp/connectors/io.github.saiidz/solvelang` (note: `/mcp/servers/saiidz/solvelang` returns HTTP 404) | VERIFIED (HTTP 200 / 404; connector re-verified HTTP 200 on 2026-12-27) |
 | Glama badge SVGs | `/mcp/connectors/io.github.saiidz/solvelang/badges/score.svg` and `/mcp/servers/saiidz/solvelang/badges/score.svg` | VERIFIED (both HTTP 200) |
 | Serverdex badge | `https://serverdex.io/server/io-github-saiidz-solvelang` | VERIFIED (`site/app/(english)/mcp/page.tsx`) |
 | Docs & legal URLs | `/mcp/`, `/mcp-setup/`, `/docs/mcp-server-local-setup/`, `/docs/remote-mcp-endpoint/`, `/privacy-policy/`, `/terms/`, `/support/` | VERIFIED (`site/app/i18n/routes.ts`) |
@@ -27,12 +30,12 @@
 
 ## 1. Official MCP Registry (`registry.modelcontextprotocol.io`)
 
-- **Current registry status:** `NOT CHECKED` against live registry API (requires owner decision before running `mcp-publisher publish`).
+- **Current registry status:** `LISTED` — verified live 2026-12-27 (see correction at top). Three active versions (0.3.0, 0.4.0, 0.5.0); latest matches the npm latest (`0.5.0`). No republication is needed for 0.5.0. A future `mcp-publisher publish` (version update or metadata change) still requires owner approval of the exact payload.
 - **Namespace:** `io.github.saiidz/solvelang` (authenticated via GitHub OIDC / `saiidz` account).
 - **Prerequisite check before publishing:**
   1. Confirm the latest Official MCP Registry `server.json` schema URL via `mcp-publisher init` at submission time (schema revisions advance frequently).
   2. Confirm whether `package.json` of `@solvelang/mcp-server` needs a `"mcpName": "io.github.saiidz/solvelang"` field for npm ownership verification (requires a v0.5.1 or v0.5.0-tagged verification publish if required by registry validation).
-- **Ready `server.json` draft (do NOT publish without owner approval):**
+- **Ready `server.json` draft (retained as the update template; do NOT publish without owner approval). Note the live registry description is shorter ("Read-only MCP server for repository context: context packs, graph impact analysis, and validation.") — align any update payload with the owner, do not silently rewrite live copy:**
 
 ```json
 {
@@ -91,7 +94,7 @@
 
 ## 2. Smithery (`smithery.ai`)
 
-- **Current Smithery status:** `NOT CHECKED` in authenticated dashboard.
+- **Current Smithery status:** `NOT LISTED` as of 2026-12-27 — the canonical slug URL `https://www.smithery.ai/server/@saiidz/solvelang` returns HTTP 404 and site search/directory indexes return no Smithery listing for SolveLang. Authenticated dashboard state remains `NOT CHECKED` (no owner session used). Submission remains approval-gated below.
 - **Listing fields (copy-paste ready):**
   - **Display name:** `SolveLang`
   - **Qualified slug target:** `@saiidz/solvelang` (or `solvelang`)

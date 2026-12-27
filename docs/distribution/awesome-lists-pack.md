@@ -1,7 +1,7 @@
 # Awesome-List Submission Packs (Approval-Gated)
 
 > **APPROVAL REQUIRED — DO NOT SUBMIT EXTERNALLY.**
-> All 5 targets below were re-verified **NOT LISTED** (`HTTP 200`, `0` matches for `solvelang|solve-lang`) in their upstream `README.md` on **2026-12-24 19:52 UTC**. Zero upstream PRs have been opened.
+> All 5 targets below were re-verified **NOT LISTED** (`0` matches for `solvelang`) in their upstream repositories on **2026-12-27** (GitHub code search `repo:<target> solvelang` -> `total_count: 0` for all five; same result as the 2026-12-24 README sweep). Zero upstream PRs have been opened. Fork sync state below is as of 2026-12-24 and was not re-checked on Dec 27.
 
 ---
 
