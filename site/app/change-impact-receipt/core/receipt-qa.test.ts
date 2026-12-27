@@ -22,7 +22,19 @@ test("app wires the builder and the sample, and claims stay within the evidence 
   assert.match(app, /buildChangeImpactReceipt/);
   assert.match(app, /sampleReceiptInput/);
   assert.match(app, /no finding is given a risk score/i);
+  // The app itself never calls fetch directly; the live read lives in
+  // the core fetcher (pinned below) so the boundary stays testable.
+  assert.match(app, /fetchReceiptInput/);
   assert.doesNotMatch(app, /fetch\(|XMLHttpRequest/);
+});
+
+test("live read fetches only the public GitHub REST API and records route failures", () => {
+  const fetcher = readFileSync(resolve(process.cwd(), "app/change-impact-receipt/core/github-input.ts"), "utf8");
+  assert.match(fetcher, /api\.github\.com/);
+  assert.match(fetcher, /routeFailures/);
+  assert.match(fetcher, /unauthenticated public read/);
+  const page = pageSource();
+  assert.match(page, /Read a public pull request live/);
 });
 
 test("sample renders the same grading shape as the Nov 22 sprint receipts", () => {
