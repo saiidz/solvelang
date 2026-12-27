@@ -87,23 +87,23 @@ try {
         assert.ok(await evaluate(`document.body.textContent.includes('Current public status') && Array.from(document.querySelectorAll('a[href="/status/"]')).some(a => a.textContent.includes('View system status'))`), "homepage uses canonical status summary");
         assert.ok(await evaluate(`!document.body.textContent.includes('Operational — recent observation')`), "blocked health fetch cannot become green");
         assert.ok(await evaluate(`document.documentElement.scrollWidth <= innerWidth + 1`), `homepage fits ${width}px`);
-        assert.equal(await evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience`), "runners");
+        // Wedge order (Dec 27, 2026): the CI Bill Check panel is the
+        // default hero experience — bill-check estimate first, then the
+        // 300-free-minutes checkout step below the hero.
+        assert.equal(await evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience`), "billcheck");
+        assert.ok(await evaluate(`document.querySelector('[data-home-experience] input#bill-jobs') !== null`), "bill check inputs render by default");
         const homepageScreenshot = await command("Page.captureScreenshot", { format: "png", captureBeyondViewport: false });
         writeFileSync(join(output, `homepage-${width}.png`), Buffer.from(homepageScreenshot.data, "base64"));
         await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[1].click()`);
+        await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'runners'`), "Runner Minutes experience did not open");
+        await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[2].click()`);
         await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'verification'`), "Verification experience did not open");
         assert.ok(await evaluate(`Array.from(document.querySelectorAll('[data-home-experience] a')).some(a => a.getAttribute('href') === '/verification/backtest/')`), "verification experience links backtest");
         assert.ok(await evaluate(`Array.from(document.querySelectorAll('[data-home-experience] a')).some(a => a.getAttribute('href') === '/verification/proof/') && document.body.textContent.includes('Public proof, Nov 2026')`), "117 proof strip dated + linked");
-        await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[2].click()`);
+        await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[3].click()`);
         await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'governance'`), "Governance experience did not open");
         assert.equal(await evaluate(`document.querySelector('[data-home-experience] a')?.getAttribute('href')`), "/process-solution/");
-        // Hero-3 (Positioning Option A): the CI Bill Check experience is
-        // the deliberate fourth hero panel — bill-check estimate first,
-        // then the 300-free-minutes checkout step below the hero.
-        await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button')[3].click()`);
-        await waitFor(() => evaluate(`document.querySelector('[data-home-experience]')?.dataset.homeExperience === 'billcheck'`), "Bill Check experience did not open");
-        assert.ok(await evaluate(`document.querySelector('[data-home-experience] input#bill-jobs') !== null`), "bill check inputs render");
-        assert.equal(await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button').length`), 4, "hero shows three products plus the bill check");
+        assert.equal(await evaluate(`document.querySelectorAll('[aria-label="Choose a live Solve experience"] button').length`), 4, "hero leads with the bill check, then the three product surfaces");
         if (width !== 320) {
           for (const section of ["studio", "solve-context", "evidence", "quickstart"]) {
             await evaluate(`document.getElementById(${JSON.stringify(section)}).scrollIntoView({ behavior: 'instant' })`);
