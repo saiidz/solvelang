@@ -27,25 +27,13 @@ export default function LandingPage() {
       <main>
         <InteractiveHero />
 
-        <section id="hero-products" className="light-island scroll-mt-24 bg-[#f5f6f4] py-16 sm:py-20" aria-labelledby="hero-products-title">
-          <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
-            <SectionEyebrow revealIndex={0}>START HERE</SectionEyebrow>
-            <h2 id="hero-products-title" className="mt-5 max-w-4xl text-balance text-4xl font-semibold tracking-[-0.055em] sm:text-5xl" data-reveal style={{ "--i": 1 } as React.CSSProperties}>Three products. One path from pull request to green main.</h2>
-            <div className="mt-10 grid gap-6 md:grid-cols-3">
-              <article className="rounded-3xl border border-line bg-white p-8" data-reveal style={{ "--i": 0 } as React.CSSProperties}><p className={styles.capabilityKicker}>Runner Minutes</p><h3 className="mt-2 text-2xl font-semibold tracking-[-0.03em]">CI billed by the second</h3><p className="mt-3 leading-7 text-body">Prepaid GitHub Actions minutes at $0.004/min, metered per second — 5,000 for $20, 300 free to start.</p><Link href="/ci-bill-check/" className={styles.darkInlineLink}>Check your CI bill free <span aria-hidden="true">↗</span></Link></article>
-              <article className="rounded-3xl border border-line bg-white p-8" data-reveal style={{ "--i": 1 } as React.CSSProperties}><p className={styles.capabilityKicker}>Verification</p><h3 className="mt-2 text-2xl font-semibold tracking-[-0.03em]">Proof on every PR</h3><p className="mt-3 leading-7 text-body">Findings graded verified, failed, or unverified against the combined tree. Free for public repositories.</p><Link href="/ai-code-verification/" className={styles.darkInlineLink}>See verification <span aria-hidden="true">↗</span></Link></article>
-              <article className="rounded-3xl border border-line bg-white p-8" data-reveal style={{ "--i": 2 } as React.CSSProperties}><p className={styles.capabilityKicker}>Merge Governance</p><h3 className="mt-2 text-2xl font-semibold tracking-[-0.03em]">The landed tree is the tested tree</h3><p className="mt-3 leading-7 text-body">A merge queue on your own runners, from $19 per developer/mo, with a written reason for every decision.</p><Link href="/process-solution/" className={styles.darkInlineLink}>See merge governance <span aria-hidden="true">↗</span></Link></article>
-            </div>
-          </div>
-        </section>
-
         <section id="hero3-checkout" className="light-island scroll-mt-24 bg-[#f5f6f4] py-16 sm:py-20" aria-labelledby="hero3-checkout-title">
           <div className="mx-auto max-w-[1440px] px-5 sm:px-8 lg:px-10">
             <SectionEyebrow revealIndex={0}>300 FREE MINUTES</SectionEyebrow>
             <h2 id="hero3-checkout-title" className="mt-5 max-w-4xl text-balance text-4xl font-semibold tracking-[-0.055em] sm:text-5xl" data-reveal style={{ "--i": 1 } as React.CSSProperties}>Check the bill. Claim the minutes. Buy more only when you run out.</h2>
             <p className="mt-5 max-w-3xl leading-8 text-body" data-reveal style={{ "--i": 2 } as React.CSSProperties}>Every account starts with 300 free Runner Minutes, metered per second. Prepaid packs start at 5,000 minutes for $20 — billed per second, never rounded up to the next minute. Secure embedded checkout on the next step; you will be asked to sign in first, then brought straight back.</p>
             <div className="mt-8 flex flex-wrap items-center gap-4" data-reveal style={{ "--i": 3 } as React.CSSProperties}>
-              <Link href="/account/runner-minutes-checkout/" className="inline-flex rounded-xl bg-accent-solid px-5 py-3 font-semibold text-ink hover:bg-panel-alt">Buy runner minutes</Link>
+              <Link href="/account/runner-minutes-checkout/" className="inline-flex rounded-xl bg-accent-solid px-5 py-3 font-semibold text-ink hover:bg-panel-alt">Start with the $20 pack — 5,000 minutes</Link>
               <Link href="/services/" className={styles.darkInlineLink}>See the full runner-minutes shelf</Link>
             </div>
           </div>
@@ -172,6 +160,30 @@ export default function LandingPage() {
             </div>
             <p className="mt-6 max-w-2xl leading-8 text-body" data-reveal style={{ "--i": 4 } as React.CSSProperties}>Every minute carries Job Protection — billed only for jobs a SolveLang machine actually ran, exactly once.</p>
             <div className="flex flex-wrap gap-x-10" data-reveal style={{ "--i": 5 } as React.CSSProperties}><Link href="/services/" className={styles.darkInlineLink}>How it works <span aria-hidden="true">↗</span></Link><Link href="/solutions/job-protection/" className={styles.darkInlineLink}>The guarantees <span aria-hidden="true">↗</span></Link><Link href="/minutes-cost/" className={styles.darkInlineLink}>The full rate card <span aria-hidden="true">↗</span></Link></div>
+          </div>
+        </section>
+
+        <section id="board-preview" className="light-island scroll-mt-24 bg-[#eaf0f3] py-24 sm:py-32" aria-labelledby="board-preview-title">
+          <div className="mx-auto grid max-w-[1440px] gap-12 px-5 sm:px-8 lg:grid-cols-[1fr_0.95fr] lg:gap-20 lg:px-10">
+            <div>
+              <SectionEyebrow revealIndex={0}>THE BOARD — PREVIEW</SectionEyebrow>
+              <h2 id="board-preview-title" className="mt-5 max-w-3xl text-balance text-5xl font-semibold leading-[1.02] tracking-[-0.06em] text-ink sm:text-6xl" data-reveal style={{ "--i": 1 } as React.CSSProperties}>Your queue, your minutes, one board.</h2>
+              <p className="mt-7 max-w-2xl text-xl leading-8 text-body" data-reveal style={{ "--i": 2 } as React.CSSProperties}>The Live Center Board is the home Merge Governance and Runner Minutes share: the queue dashboard, statistics, one-click queue settings, seats, and your minute balance, behind one account sign-in.</p>
+              <p className="mt-6 max-w-2xl leading-8 text-body" data-reveal style={{ "--i": 3 } as React.CSSProperties}>The preview at right is illustrative, built from the Board&apos;s own layout with sample rows — it is not live data. The real Board is tenant-scoped to your account after you connect GitHub; there is no guest view, because your board shows only your repositories.</p>
+              <div className="mt-8 flex flex-wrap gap-x-10" data-reveal style={{ "--i": 4 } as React.CSSProperties}><Link href="/account/merge-governance/" className={styles.darkInlineLink}>Open your Board in your account <span aria-hidden="true">↗</span></Link><Link href="/process-solution/" className={styles.darkInlineLink}>How the queue works <span aria-hidden="true">↗</span></Link></div>
+            </div>
+            <div className={styles.heroSurface} aria-hidden="true" data-reveal style={{ "--i": 2 } as React.CSSProperties}>
+              <div className={styles.surfaceTop}><span className={styles.surfaceMark}>S</span><span>Live Center Board · preview</span><span className={styles.surfaceState}>Illustrative</span></div>
+              <div className={styles.reportSurface}>
+                <div className={styles.reportHeading}><span>QUEUE · STATISTICS · SETTINGS · MINUTES</span><strong>Sample rows, real layout.</strong><p>The live Board reads your connected repositories through your session — nothing here is fetched for this preview.</p></div>
+                <div className={styles.panelRows}>
+                  <div className={styles.panelRow}><span>#248 Fix invoice rounding</span><span className={styles.panelRight}>combined tree green · bindings ok</span><span className={styles.chipOk}>Ready</span></div>
+                  <div className={styles.panelRow}><span>#250 Change payout schedule</span><span className={styles.panelRight}>held by rule: freeze window</span><span className={styles.chipHold}>Held</span></div>
+                  <div className={styles.panelRow}><span>Standard minutes</span><span className={styles.panelRight}>300 free · then packs from $20</span><span className={styles.chipOk}>Per-second</span></div>
+                </div>
+                <div className={styles.surfaceFooter}><span className={styles.statusDot} /> Sample preview <span className={styles.footerDivider}>/</span> Live Board lives in your account</div>
+              </div>
+            </div>
           </div>
         </section>
 
