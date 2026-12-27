@@ -17,6 +17,7 @@
     "app/server-audit/core/**/*.ts",
     "app/account/core/**/*.ts",
     "app/solve-graph/core/**/*.ts",
+    "app/change-impact-receipt/core/**/*.ts",
     "app/run/**/*.ts"
   ],
   "exclude": ["node_modules", ".next", "out"]

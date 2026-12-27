@@ -99,6 +99,12 @@ export type RuntimeSmokeEvidence = {
   provenance: string;
 };
 
+// A read route that could not be completed (for example a failed leg
+// of a live public fetch). Emitted as a failed finding, and suppresses
+// the section that would otherwise claim verified-empty evidence from
+// a missing array. Absent on every ordinary (pasted/fetched) receipt.
+export type ReceiptRouteFailure = { route: string; error: string };
+
 export type ChangeImpactReceiptInput = {
   pr: ReceiptPullRequest;
   files: ReceiptChangedFile[];
@@ -107,6 +113,7 @@ export type ChangeImpactReceiptInput = {
   compare: ReceiptCompare | null;
   prGate: PrGateRoute;
   runtimeSmoke?: RuntimeSmokeEvidence | null;
+  routeFailures?: ReceiptRouteFailure[];
   readAt: string;
   source: string;
 };
@@ -147,6 +154,14 @@ export function buildChangeImpactReceipt(input: ChangeImpactReceiptInput): Chang
   const { pr } = input;
   const findings: ReceiptFinding[] = [];
   const api = input.source;
+  const failedRoutes = new Set((input.routeFailures ?? []).map((failure) => failure.route));
+  for (const failure of input.routeFailures ?? []) {
+    findings.push({
+      label: "failed",
+      text: `Route "${failure.route}" could not be read for this receipt: ${failure.error} Nothing is inferred from the missing leg.`,
+      provenance: `${api} route ${failure.route}, read ${input.readAt}.`,
+    });
+  }
 
   // --- State / staleness -------------------------------------------------
   if (input.compare) {
@@ -156,7 +171,7 @@ export function buildChangeImpactReceipt(input: ChangeImpactReceiptInput): Chang
       text: `Base comparison: status ${c.status}, ahead ${c.aheadBy} / behind ${c.behindBy} against the current base branch (${pr.baseRef}).`,
       provenance: `${api} compare endpoint, read ${input.readAt}.`,
     });
-  } else {
+  } else if (!failedRoutes.has("compare")) {
     findings.push({
       label: "unverified",
       text: "Base drift was not checked: no compare result was supplied for this receipt.",
@@ -186,7 +201,10 @@ export function buildChangeImpactReceipt(input: ChangeImpactReceiptInput): Chang
   }
 
   // --- CI evidence ---------------------------------------------------------
-  if (input.checkRuns.length === 0) {
+  if (failedRoutes.has("check-runs")) {
+    // The failed finding above is the CI evidence record for this receipt;
+    // an empty array here means "not read", never "no CI exists".
+  } else if (input.checkRuns.length === 0) {
     findings.push({
       label: "verified",
       text: "No CI evidence exists for the head: the check-runs endpoint returned 0 check runs for the head SHA.",
@@ -226,7 +244,9 @@ export function buildChangeImpactReceipt(input: ChangeImpactReceiptInput): Chang
   }
 
   // --- Review evidence -----------------------------------------------------
-  if (input.reviews.length === 0) {
+  if (failedRoutes.has("reviews")) {
+    // As with CI: the failed finding above carries the record.
+  } else if (input.reviews.length === 0) {
     findings.push({
       label: "verified",
       text: "No review exists: the reviews endpoint returned 0 submitted reviews for this PR.",
