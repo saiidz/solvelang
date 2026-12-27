@@ -143,6 +143,10 @@ export default function PricingPage() {
           <li><Link className="font-semibold text-accent" href="/depot-alternative/">Depot alternative</Link></li>
           <li><Link className="font-semibold text-accent" href="/namespace-pricing/">Namespace pricing, explained</Link></li>
           <li><Link className="font-semibold text-accent" href="/runson-alternative/">RunsOn alternative</Link></li>
+          <li><Link className="font-semibold text-accent" href="/blacksmith-alternative/">Blacksmith alternative</Link></li>
+          <li><Link className="font-semibold text-accent" href="/beam-alternative/">Beam alternative</Link></li>
+          <li><Link className="font-semibold text-accent" href="/starsling-alternative/">StarSling alternative</Link></li>
+          <li><Link className="font-semibold text-accent" href="/warpbuild-alternative/">WarpBuild alternative</Link></li>
           <li><Link className="font-semibold text-accent" href="/learn/">Learn guides</Link></li>
         </ul>
       </section>
