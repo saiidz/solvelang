@@ -1,5 +1,5 @@
 #!/usr/bin/env node
-// @solvelang/ci-check — read-only GitHub Actions cost check.
+// solvelang-ci-check — read-only GitHub Actions cost check.
 //
 // Runs entirely on your machine. The only network calls are GET requests to
 // api.github.com. Nothing is sent to SolveLang servers. Your token (if any)
@@ -204,7 +204,7 @@ export async function ghGet(path, token, attempts = 3, fetchImpl = fetch) {
       headers: {
         Accept: "application/vnd.github+json",
         "X-GitHub-Api-Version": "2022-11-28",
-        "User-Agent": "@solvelang/ci-check",
+        "User-Agent": "solvelang-ci-check",
         ...(token ? { Authorization: `Bearer ${token}` } : {}),
       },
     });
@@ -294,7 +294,7 @@ export function parseArgs(argv) {
 }
 
 const HELP = `Usage: node packages/ci-check/index.mjs <owner/repo> [--days 30] [--markdown] [--json]
-       (or \`npx @solvelang/ci-check <owner/repo>\` once published to npm)
+       (or \`npx solvelang-ci-check <owner/repo>\` once published to npm)
 
 Read-only: compares what your GitHub Actions Linux jobs cost under GitHub's
 per-job minute rounding ($0.006/min) vs SolveLang Standard per-second billing

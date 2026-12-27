@@ -18,14 +18,14 @@ this repository; re-check pricing before quoting it.
 
 ## Step 1 — one-command bill audit (read-only, no signup)
 
-The `@solvelang/ci-check` CLI reads recent workflow runs and prices them
+The `solvelang-ci-check` CLI reads recent workflow runs and prices them
 under GitHub per-minute rounding vs SolveLang per-second billing. It runs
 locally, has zero dependencies (Node >= 18), and its only network calls
 are read-only `GET`s to `api.github.com`. Nothing is sent to SolveLang.
 
 Status, honestly: the package is **not yet published to npm** (publish is
 pending the owner's npm login; verified 2026-12-24, registry returns
-404). Until it is published, do NOT tell the user `npx @solvelang/ci-check`
+404). Until it is published, do NOT tell the user `npx solvelang-ci-check`
 works. Run the identical source from a clone instead — one command:
 
 ```bash
@@ -113,8 +113,8 @@ wires the same pinned package and skills; see `plugins/solvelang/README.md`.
 
 - The audit is read-only; the label test is not — never connect an
   account, open a PR, or add a label without the user's explicit approval.
-- Never claim `npx @solvelang/ci-check` works until the package is
-  actually published; check `npm view @solvelang/ci-check version` first.
+- Never claim `npx solvelang-ci-check` works until the package is
+  actually published; check `npm view solvelang-ci-check version` first.
 - Quote savings only from a run you actually executed, with its date and
   window. Estimates are list-price, not a bill prediction.
 - Never ask the user to paste a token into chat; `gh auth token` locally
