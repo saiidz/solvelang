@@ -35,7 +35,13 @@ export function sitemapEntries(registry: readonly LocaleDefinition[] = locales):
     return routeLocales.map((locale) => ({
       url: absolute(locale, route.segment),
       changeFrequency: route.segment === "" || route.segment === "check" ? "weekly" as const : "monthly" as const,
-      priority: route.segment === "" || route.segment === "check" ? 1 : 0.7,
+      // Tiered priorities (Dec 30 2026 O-460): money/tool pages 0.9, blog and
+      // legal 0.4, rest 0.7. No lastmod: a build-date lastmod would be false
+      // freshness, and inaccurate lastmod is ignored by search engines.
+      priority: route.segment === "" || route.segment === "check" ? 1
+        : ["pricing", "api-pricing", "services", "ci-bill-check", "runner-cost-calculator", "rounding-tax-index", "process-solution", "merge-queue-alternatives", "runner-pricing-compared", "change-impact-receipt"].includes(route.segment) ? 0.9
+        : route.segment.startsWith("blog") || ["terms", "privacy-policy", "refund-policy", "data-processing", "subprocessors", "acceptable-use", "preflight-privacy"].includes(route.segment) ? 0.4
+        : 0.7,
       alternates: route.classification === "localizable-public"
         ? { languages: alternatesForRoute(route.segment, registry, locale.code).languages }
         : undefined,
