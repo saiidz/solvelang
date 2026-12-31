@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import ServerAuditApp from "../../server-audit/ServerAuditApp";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://www.solve-lang.com/server-audit/" },
   title: "Server Audit",
   description: "Analyze a redacted, read-only server posture snapshot locally in your browser with deterministic operational and security checks.",
 };

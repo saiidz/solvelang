@@ -746,3 +746,12 @@ test("comparison SEO pages link pricing, learn hub and llms (owner improvement D
     assert.match(routes, new RegExp(`segment: "${seg.replaceAll("/", "\\/")}", classification: "english-only-technical", sitemap: true`), `${seg} in sitemap routes`);
   }
 });
+
+
+test("sitemap pages declare self canonical (Dec 30 2026 live audit cure)", () => {
+  const pages = ["api-pricing","run","server-audit","check","status","process-solution","demo/support-triage","studio"];
+  for (const slug of pages) {
+    const file = slug === "run" ? "app/(english)/run/layout.tsx" : "app/(english)/" + slug + "/page.tsx";
+    assert.ok(read(file).includes('canonical: "https://www.solve-lang.com/' + slug + '/"'), slug);
+  }
+});
