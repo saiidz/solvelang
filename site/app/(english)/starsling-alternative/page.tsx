@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/starsling-alternative/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "StarSling Alternative — $0.004/min Billed by the Second",
   description: "StarSling bills 2 vCPU runners at $0.004/min by the second — the same headline rate and meter as SolveLang Standard. Usage billing vs prepaid packs, dated side by side.",
   alternates: { canonical: "https://www.solve-lang.com/starsling-alternative/" },

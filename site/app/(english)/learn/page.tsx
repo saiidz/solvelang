@@ -4,6 +4,7 @@ import { alternatesForRoute } from "../../i18n/seo";
 import { learnGuides } from "./learn-data";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/learn/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Learn",
   description:
     "SolveLang learn guides, organised by the question you would type: what a merge queue is, how to reduce GitHub Actions costs, whether to self-host runners, how the queues compare, how to set Merge Governance up, and how to review AI-generated code.",

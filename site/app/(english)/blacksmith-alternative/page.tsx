@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/blacksmith-alternative/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Blacksmith Alternative — $0.004/min and 3,000 Free Minutes Monthly",
   description: "Blacksmith bills Ubuntu x64 runners at $0.004/min with 3,000 free minutes a month. SolveLang Standard is the same $0.004/min metered per second, prepaid packs, no plan fee.",
   alternates: { canonical: "https://www.solve-lang.com/blacksmith-alternative/" },

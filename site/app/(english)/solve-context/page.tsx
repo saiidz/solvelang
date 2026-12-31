@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/solve-context/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Solve Context",
   description: "Solve Context v0: deterministic, local-first context planning, packing, retrieval, and handoff for Claude Code and Codex, with exact source provenance and byte budgets.",
   alternates: { canonical: "https://www.solve-lang.com/solve-context/" },

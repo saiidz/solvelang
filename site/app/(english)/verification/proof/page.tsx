@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ProofApp } from "../../../verification/proof/ProofApp";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/verification/proof/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Verification, proven in public — SolveLang",
   description: "The public proof for SolveLang Verification: 13 real pull requests graded — 8 live by the deployed check on its proof repository, 5 through the receipt path and audited by hand — with catches, false blocks, and the unverified share published.",
   alternates: { canonical: "https://www.solve-lang.com/verification/proof/" },

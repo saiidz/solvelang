@@ -14,6 +14,7 @@ export const metadata: Metadata = {
   description: homeDescription,
   alternates: alternatesForRoute(""),
   openGraph: {
+    url: "https://www.solve-lang.com/",
     title: homeTitle,
     description: homeDescription,
     images: [

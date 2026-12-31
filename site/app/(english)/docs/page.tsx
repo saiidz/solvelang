@@ -4,6 +4,7 @@ import { alternatesForRoute } from "../../i18n/seo";
 import { guides } from "./docs-data";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/docs/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Documentation",
   description:
     "SolveLang developer documentation, organised by the problem you have: set up the MCP server locally, connect to the remote endpoint, build context packs, audit a repository, and run GitHub Actions on SolveLang runner minutes.",

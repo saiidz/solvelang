@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/minutes-cost/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "GitHub Actions Minutes Cost: The January 2026 Rate Card",
   description: "What GitHub Actions minutes actually cost: the full dated January 2026 rate card including larger runners, the dollar-denominated included compute since October 28, 2026, and the rounding math on a worked month.",
   alternates: { canonical: "https://www.solve-lang.com/minutes-cost/" },

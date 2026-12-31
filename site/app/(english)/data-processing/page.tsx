@@ -4,6 +4,7 @@ import legalContent from "../../legal-content.json";
 import { alternatesForRoute } from "../../i18n/seo";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/data-processing/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Data Processing Addendum",
   description: "Data Processing Addendum for SolveLang business customers, operated by UPCOMINGSOUNDS S.R.L.",
   alternates: alternatesForRoute("data-processing"),

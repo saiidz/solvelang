@@ -16,6 +16,7 @@ export async function generateMetadata({ params }: { params: Promise<{ slug: str
     title: `${post.title} — SolveLang Blog`,
     description: post.description,
     alternates: { canonical: `https://www.solve-lang.com/blog/${post.slug}/` },
+    openGraph: { siteName: "SolveLang", type: "article", url: `https://www.solve-lang.com/blog/${post.slug}/`, images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   };
 }
 

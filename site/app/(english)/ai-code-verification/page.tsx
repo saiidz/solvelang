@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { JsonLd } from "../../components/JsonLd";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/ai-code-verification/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "AI Code Verification — Verify AI-Generated Changes Before Merge",
   description: "AI code verification means running real checks on the combined tree and grading every finding verified, failed, or unverified before merge — not another AI opinion on the diff. How it works, and the public evidence behind it.",
   alternates: { canonical: "https://www.solve-lang.com/ai-code-verification/" },

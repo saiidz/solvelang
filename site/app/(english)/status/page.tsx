@@ -3,7 +3,8 @@ import { statusPage, type StatusIncident } from "./status-data";
 import { isCurrentIncident } from "./status-health";
 import { StatusDashboard } from "./StatusHealth";
 
-export const metadata: Metadata = { alternates: { canonical: "https://www.solve-lang.com/status/" }, title: "System status", description: "Recent bounded public health observations, monitoring limits, and preserved incident history." };
+export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/status/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] }, alternates: { canonical: "https://www.solve-lang.com/status/" }, title: "System status", description: "Recent bounded public health observations, monitoring limits, and preserved incident history." };
 function formatUtc(value: string) { return new Intl.DateTimeFormat("en", { dateStyle: "medium", timeStyle: "short", timeZone: "UTC" }).format(new Date(value)); }
 
 function Incident({ incident }: { incident: StatusIncident }) {

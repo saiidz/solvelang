@@ -6,6 +6,7 @@ import { ProductCapabilities } from "../../components/ProductCapabilities";
 import { alternatesForRoute } from "../../i18n/seo";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/about/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "What Is SolveLang? Maturity, Runtime, Studio, and Limitations",
   description: "Learn which SolveLang tools work locally, which are previews, which infrastructure is deployed but gated, and what remains experimental or planned.",
   alternates: alternatesForRoute("about"),

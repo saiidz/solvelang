@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/depot-alternative/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Depot Alternative — Per-Second Runners, No Plan Fee",
   description: "Depot charges GitHub’s own $0.006/min headline rate plus a plan fee before the first minute. SolveLang Standard is $0.004/min metered per second, no plan fee, prepaid packs.",
   alternates: { canonical: "https://www.solve-lang.com/depot-alternative/" },

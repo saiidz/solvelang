@@ -6,6 +6,7 @@ import { solutionBySlug } from "../solutions-data";
 const entry = solutionBySlug("how-minutes-work");
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/solutions/how-minutes-work/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: entry.title,
   description: entry.summary,
   alternates: alternatesForRoute("solutions/how-minutes-work"),

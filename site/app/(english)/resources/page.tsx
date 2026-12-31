@@ -4,6 +4,7 @@ import { alternatesForRoute } from "../../i18n/seo";
 import { previewAvailability } from "../../product-capabilities";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/resources/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Resources",
   description: "SolveLang workflow, repository, and server analysis tools, browser previews, local runtime documentation and capability boundaries.",
   alternates: alternatesForRoute("resources"),

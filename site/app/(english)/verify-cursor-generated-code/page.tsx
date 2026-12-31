@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { JsonLd } from "../../components/JsonLd";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/verify-cursor-generated-code/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Verify Cursor-Generated Code Before It Merges",
   description: "Cursor agents generate code at volume. SolveLang Verification runs your repository's own checks on the combined tree for every generated pull request and grades each finding verified, failed, or unverified — evidence, not another review opinion.",
   alternates: { canonical: "https://www.solve-lang.com/verify-cursor-generated-code/" },

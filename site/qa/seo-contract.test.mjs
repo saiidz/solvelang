@@ -755,3 +755,16 @@ test("sitemap pages declare self canonical (Dec 30 2026 live audit cure)", () =>
     assert.ok(read(file).includes('canonical: "https://www.solve-lang.com/' + slug + '/"'), slug);
   }
 });
+
+test("every sitemap page declares self og:url, layout carries no homepage OG (Dec 30 2026 live audit: og:url self was 2/105)", () => {
+  assert.doesNotMatch(layout, /openGraph: \{[^}]*title/);
+  const segs = [...routes.matchAll(/segment: "([^"]*)", classification: "[^"]+", sitemap: true/g)].map((m) => m[1]);
+  assert.equal(segs.length, 105);
+  for (const seg of segs) {
+    if (seg.startsWith("blog/")) continue;
+    const file = seg === "run" ? "app/(english)/run/layout.tsx" : seg === "" ? "app/(english)/page.tsx" : `app/(english)/${seg}/page.tsx`;
+    const url = seg === "" ? "https://www.solve-lang.com/" : `https://www.solve-lang.com/${seg}/`;
+    assert.ok(read(file).includes(`url: "${url}"`), `${seg || "home"} og:url self`);
+  }
+  assert.ok(read("app/(english)/blog/[slug]/page.tsx").includes("openGraph: { siteName: \"SolveLang\", type: \"article\", url: `https://www.solve-lang.com/blog/${post.slug}/`"));
+});

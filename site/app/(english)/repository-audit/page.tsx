@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import { RepositoryAuditApp } from "../../repository-audit/RepositoryAuditApp";
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/repository-audit/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Free Repository Audit and Codebase Inventory",
   description: "Upload a ZIP or TAR repository archive and receive a deterministic local inventory, duplicate and backup findings, technology detection, and downloadable evidence without executing repository code.",
   alternates: { canonical: "https://www.solve-lang.com/repository-audit/" },

@@ -3,6 +3,7 @@ import Link from "next/link";
 import { JsonLd } from "../../components/JsonLd";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/services/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Services",
   description: "SolveLang services: Runner Minutes for GitHub Actions, the SolveLang language and toolchain, API access plans, and merge governance (live).",
   alternates: { canonical: "https://www.solve-lang.com/services/" },
