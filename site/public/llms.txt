@@ -68,6 +68,9 @@ SolveLang is not a production durable workflow engine or a general-purpose auton
 - [CI Bill Check](https://www.solve-lang.com/ci-bill-check/): Free tool — price a public repository's real GitHub Actions runs under per-minute vs per-second billing; no signup
 - [solvelang-ci-check on npm](https://www.npmjs.com/package/solvelang-ci-check): The same bill check as a read-only local CLI — `npx solvelang-ci-check owner/repo` (also `--markdown` / `--json`); talks only to api.github.com, token optional for public repos
 - [Rounding Tax Index](https://www.solve-lang.com/rounding-tax-index/): Measured GitHub Actions whole-minute rounding waste across the 75 most-starred recently-pushed public repositories (3,403 estimated jobs, 21.5% pooled waste, median repo 34.0% n=43; methodology and caveats on page)
+- [Change Impact Receipt](https://www.solve-lang.com/change-impact-receipt/): A receipt for what a change touches — impacted files, tests and risk surface, graded from the repository record
+- [Runner Cost Calculator](https://www.solve-lang.com/runner-cost-calculator/): Price GitHub Actions runner minutes per-second vs per-minute with the published method and January 2026 rates
+- [Merge Governance / Process Solution](https://www.solve-lang.com/process-solution/): Test the combined landing tree once, merge only what was tested, prove the savings; code never leaves your infrastructure
 
 - [Queue Waste Report](https://www.solve-lang.com/ci-bill-check/): Free — offered on every CI Bill Check result; the runs burned per merged PR and dequeues by cause, computed from the repository's public record; no signup
 

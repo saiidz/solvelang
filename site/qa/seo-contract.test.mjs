@@ -768,3 +768,15 @@ test("every sitemap page declares self og:url, layout carries no homepage OG (De
   }
   assert.ok(read("app/(english)/blog/[slug]/page.tsx").includes("openGraph: { siteName: \"SolveLang\", type: \"article\", url: `https://www.solve-lang.com/blog/${post.slug}/`"));
 });
+
+test("money-page titles, sitemap tiers and llms coverage (O-460 Dec 30 2026)", () => {
+  assert.match(read("app/(english)/pricing/page.tsx"), /GitHub Actions Runner Pricing — Per-Second Minutes from \$0\.004\/min/);
+  assert.match(read("app/(english)/process-solution/page.tsx"), /Merge Governance for GitHub/);
+  assert.match(read("app/(english)/security/page.tsx"), /Security — How SolveLang Handles Your Code and Data/);
+  const seo = read("app/i18n/seo.ts");
+  assert.match(seo, /"pricing", "api-pricing", "services", "ci-bill-check"/);
+  assert.match(seo, /route\.segment\.startsWith\("blog"\)/);
+  for (const url of ["https://www.solve-lang.com/change-impact-receipt/", "https://www.solve-lang.com/runner-cost-calculator/", "https://www.solve-lang.com/process-solution/"]) {
+    assert.ok(llms.includes(url), `llms lists ${url}`);
+  }
+});
