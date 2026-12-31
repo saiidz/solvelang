@@ -6,6 +6,7 @@ import { alternatesForRoute } from "../../i18n/seo";
 const refundPolicySections = legalContent.refundPolicy as [string, string[]][];
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/refund-policy/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Refund Policy",
   description: "Refund and cancellation information for SolveLang API subscriptions and Workflow Preflight.",
   alternates: alternatesForRoute("refund-policy"),

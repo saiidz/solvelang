@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/technical-evidence/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Technical Evidence",
   description: "SolveLang technical evidence: receipts scoreboard (117 findings, 0 false verified labels, November 28, 2026), the anti-noise specification, MCP v0.5.0 scope, and requirement-by-requirement completion status.",
   alternates: { canonical: "https://www.solve-lang.com/technical-evidence/" },

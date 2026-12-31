@@ -746,3 +746,37 @@ test("comparison SEO pages link pricing, learn hub and llms (owner improvement D
     assert.match(routes, new RegExp(`segment: "${seg.replaceAll("/", "\\/")}", classification: "english-only-technical", sitemap: true`), `${seg} in sitemap routes`);
   }
 });
+
+
+test("sitemap pages declare self canonical (Dec 30 2026 live audit cure)", () => {
+  const pages = ["api-pricing","run","server-audit","check","status","process-solution","demo/support-triage","studio"];
+  for (const slug of pages) {
+    const file = slug === "run" ? "app/(english)/run/layout.tsx" : "app/(english)/" + slug + "/page.tsx";
+    assert.ok(read(file).includes('canonical: "https://www.solve-lang.com/' + slug + '/"'), slug);
+  }
+});
+
+test("every sitemap page declares self og:url, layout carries no homepage OG (Dec 30 2026 live audit: og:url self was 2/105)", () => {
+  assert.doesNotMatch(layout, /openGraph: \{[^}]*title/);
+  const segs = [...routes.matchAll(/segment: "([^"]*)", classification: "[^"]+", sitemap: true/g)].map((m) => m[1]);
+  assert.equal(segs.length, 105);
+  for (const seg of segs) {
+    if (seg.startsWith("blog/")) continue;
+    const file = seg === "run" ? "app/(english)/run/layout.tsx" : seg === "" ? "app/(english)/page.tsx" : `app/(english)/${seg}/page.tsx`;
+    const url = seg === "" ? "https://www.solve-lang.com/" : `https://www.solve-lang.com/${seg}/`;
+    assert.ok(read(file).includes(`url: "${url}"`), `${seg || "home"} og:url self`);
+  }
+  assert.ok(read("app/(english)/blog/[slug]/page.tsx").includes("openGraph: { siteName: \"SolveLang\", type: \"article\", url: `https://www.solve-lang.com/blog/${post.slug}/`"));
+});
+
+test("money-page titles, sitemap tiers and llms coverage (O-460 Dec 30 2026)", () => {
+  assert.match(read("app/(english)/pricing/page.tsx"), /GitHub Actions Runner Pricing — Per-Second Minutes from \$0\.004\/min/);
+  assert.match(read("app/(english)/process-solution/page.tsx"), /Merge Governance for GitHub/);
+  assert.match(read("app/(english)/security/page.tsx"), /Security — How SolveLang Handles Your Code and Data/);
+  const seo = read("app/i18n/seo.ts");
+  assert.match(seo, /"pricing", "api-pricing", "services", "ci-bill-check"/);
+  assert.match(seo, /route\.segment\.startsWith\("blog"\)/);
+  for (const url of ["https://www.solve-lang.com/change-impact-receipt/", "https://www.solve-lang.com/runner-cost-calculator/", "https://www.solve-lang.com/process-solution/"]) {
+    assert.ok(llms.includes(url), `llms lists ${url}`);
+  }
+});

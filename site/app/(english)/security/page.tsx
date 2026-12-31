@@ -10,7 +10,8 @@ const manrope = Manrope({ variable: "--font-manrope", subsets: ["latin"], displa
 const jetbrainsMono = JetBrains_Mono({ variable: "--font-jetbrains-mono", subsets: ["latin"], display: "swap" });
 
 export const metadata: Metadata = {
-  title: "Security",
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/security/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
+  title: "Security — How SolveLang Handles Your Code and Data",
   description:
     "How SolveLang protects your code: fresh single-job runner machines destroyed after every job, merge governance that never checks out your code, least-privilege GitHub App access, embedded Stripe checkout, and honest boundaries — no certification we do not hold.",
   alternates: { canonical: "https://www.solve-lang.com/security/" },

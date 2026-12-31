@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { RunnerCostCalculatorApp } from "../../runner-cost-calculator/RunnerCostCalculatorApp";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/runner-cost-calculator/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Runner Cost Calculator: GitHub Per-Minute vs Per-Second",
   description: "A free calculator that prices one month of Linux GitHub Actions jobs two ways - GitHub's per-minute rounding on the January 2026 rate card versus SolveLang Standard's per-second metering - from your monthly minutes and job-length distribution. Method published on the page, no signup.",
   alternates: { canonical: "https://www.solve-lang.com/runner-cost-calculator/" },

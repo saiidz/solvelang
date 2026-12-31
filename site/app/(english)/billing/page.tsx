@@ -4,6 +4,7 @@ import { alternatesForRoute } from "../../i18n/seo";
 import { billingAvailability } from "../../product-capabilities";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/billing/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Billing FAQ",
   description: "Billing, renewal, and cancellation answers for SolveLang API subscriptions.",
   alternates: alternatesForRoute("billing"),

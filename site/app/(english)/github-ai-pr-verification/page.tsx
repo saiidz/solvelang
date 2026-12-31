@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { JsonLd } from "../../components/JsonLd";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/github-ai-pr-verification/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "GitHub AI PR Verification — Checks That Run Before Merge",
   description: "Install SolveLang Verification on GitHub and every pull request — agent-authored or human — gets a check run and a graded receipt: findings verified, failed, or unverified against checks executed on the combined tree.",
   alternates: { canonical: "https://www.solve-lang.com/github-ai-pr-verification/" },

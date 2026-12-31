@@ -3,6 +3,7 @@ import Link from "next/link";
 import { alternatesForRoute } from "../../i18n/seo";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/mcp/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "SolveLang MCP for ChatGPT and Codex",
   description: "Connect to SolveLang MCP: the hosted remote endpoint (10 read-only tools, bearer token, no OAuth) or the full local package — setup instructions for Muse, Codex, ChatGPT, Cursor and VS Code.",
   alternates: alternatesForRoute("mcp"),

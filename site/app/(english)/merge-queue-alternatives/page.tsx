@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/merge-queue-alternatives/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Merge Queue Alternatives Compared — Hosted Queues vs Your Own Runners",
   description: "Every merge queue in this comparison is a hosted SaaS except one. SolveLang Merge Governance runs the queue on your own runners, inside your own infrastructure — compared honestly against Mergify, Aviator, Graphite, and Trunk.",
   alternates: { canonical: "https://www.solve-lang.com/merge-queue-alternatives/" },

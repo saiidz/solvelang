@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/beam-alternative/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Beam Alternative — $0.003/min Billed by the Second",
   description: "Beam bills 2 vCPU GitHub Actions runners at $0.003/min by the second — a lower headline than SolveLang's $0.004/min. SolveLang is prepaid per-second packs with 300 free minutes; both meters, dated.",
   alternates: { canonical: "https://www.solve-lang.com/beam-alternative/" },

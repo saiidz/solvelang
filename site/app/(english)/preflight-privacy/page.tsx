@@ -3,6 +3,7 @@ import Link from "next/link";
 import { alternatesForRoute } from "../../i18n/seo";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/preflight-privacy/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Workflow Preflight Privacy",
   description: "Privacy and data handling for SolveLang Workflow Preflight.",
   alternates: alternatesForRoute("preflight-privacy"),

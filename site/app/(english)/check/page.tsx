@@ -2,6 +2,8 @@ import type { Metadata } from "next";
 import { WorkflowPreflight } from "../../check/WorkflowPreflight";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/check/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
+  alternates: { canonical: "https://www.solve-lang.com/check/" },
   title: "Free n8n Workflow Validator and Preflight",
   description: "Upload an exported n8n workflow and receive an automated deterministic preflight score, risk findings, and downloadable evidence without sending workflow data to a server.",
 };

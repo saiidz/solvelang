@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { SecurityScanApp } from "../../security-scan/SecurityScanApp";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/security-scan/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Free Repo Security Scan",
   description: "A free, read-only security scan for a public GitHub repository: security policy, dependency automation, and workflow posture read from the GitHub API, every finding labeled verified, failed, or unverified with provenance. No risk scores.",
   alternates: { canonical: "https://www.solve-lang.com/security-scan/" },

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/warpbuild-alternative/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "WarpBuild Alternative — $0.004/min Billed per Minute",
   description: "WarpBuild bills Linux x86-64 runners at $0.004/min per minute. SolveLang Standard is the same $0.004/min metered per second in prepaid packs — short jobs bill seconds, not rounded minutes.",
   alternates: { canonical: "https://www.solve-lang.com/warpbuild-alternative/" },

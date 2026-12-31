@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import { accountAvailability, billingAvailability } from "../../product-capabilities";
 import { JsonLd } from "../../components/JsonLd";
-export const metadata: Metadata = { title: "API Pricing", description: "Compare SolveLang Developer, Pro, and Business monthly weighted-credit API plans." };
+export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/api-pricing/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] }, alternates: { canonical: "https://www.solve-lang.com/api-pricing/" }, title: "API Pricing", description: "Compare SolveLang Developer, Pro, and Business monthly weighted-credit API plans." };
 const plans = [
   { name: "Developer", key: "developer", price: "$49", description: "For prototypes, internal tools, and early repository-audit integrations.", credits: "1,000", keys: "2", highlighted: false },
   { name: "Pro", key: "pro", price: "$199", description: "For larger test workloads and teams evaluating monthly API capacity.", credits: "10,000", keys: "3", highlighted: true },

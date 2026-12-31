@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/runson-alternative/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "RunsOn Alternative — No License, No AWS Stack to Run",
   description: "RunsOn is a flat license plus AWS compute in your own account plus a CloudFormation stack to operate. SolveLang: no stack, no AWS account, no license tiers — prepaid per-second minutes.",
   alternates: { canonical: "https://www.solve-lang.com/runson-alternative/" },

@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { ChangeImpactReceiptApp } from "../../change-impact-receipt/ChangeImpactReceiptApp";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/change-impact-receipt/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Change Impact Receipts for Pull Requests",
   description: "Build a read-only Change Impact Receipt for a public pull request: what it touches, its affected areas, CI and review evidence, and blast radius from the SolveLang PR Gate in report-only mode. Every finding is labeled verified, failed, or unverified with provenance.",
   alternates: { canonical: "https://www.solve-lang.com/change-impact-receipt/" },

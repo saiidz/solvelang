@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/github-actions-alternatives/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "GitHub Actions Alternatives — Cheaper Runners First, Priced",
   description: "Cheaper CI than GitHub Actions, in the order to try it: swap the runners first with dated published rates, migrate the platform second with its rewrite cost stated honestly.",
   alternates: { canonical: "https://www.solve-lang.com/github-actions-alternatives/" },

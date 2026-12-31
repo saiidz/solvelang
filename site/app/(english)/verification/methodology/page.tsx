@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { MethodologyApp } from "../../../verification/methodology/MethodologyApp";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/verification/methodology/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "How the verification grading works — SolveLang",
   description: "The grading methodology behind SolveLang Verification: the three labels (verified / failed / unverified), what a live run does, how the public proof set was built and what was excluded, how the backtest grades history, and the limits of the evidence.",
   alternates: { canonical: "https://www.solve-lang.com/verification/methodology/" },

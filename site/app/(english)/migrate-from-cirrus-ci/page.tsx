@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/migrate-from-cirrus-ci/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Migrate from Cirrus CI — .cirrus.yml to GitHub Actions, Priced",
   description: "Cirrus CI shut down June 1, 2026 when Cirrus Labs joined OpenAI. Translate .cirrus.yml Linux tasks to GitHub Actions on SolveLang per-second minutes, with macOS and FreeBSD limits stated plainly.",
   alternates: { canonical: "https://www.solve-lang.com/migrate-from-cirrus-ci/" },

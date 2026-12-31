@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/reduce-bill/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Reduce Your GitHub Actions Bill: Measure First",
   description: "How to lower CI costs, in the order that matters: measure the rounding on your real runs first with the free CI Bill Check, delete it with per-second metering, then work the honest generic levers — runner sizing, caching, test selection and batching.",
   alternates: { canonical: "https://www.solve-lang.com/reduce-bill/" },
