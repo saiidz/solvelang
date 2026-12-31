@@ -3,6 +3,7 @@ import { auditStats, ciChipGroups, classifiedCard, compatExplainer, landingOutco
 import QueueAnimation from "./QueueAnimation";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/process-solution/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   alternates: { canonical: "https://www.solve-lang.com/process-solution/" },
   title: "Process Solution",
   description: "Merge governance for GitHub teams: test the combined landing tree once, merge only what was tested, and prove the savings. Your code never leaves your infrastructure.",

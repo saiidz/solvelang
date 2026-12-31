@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { JsonLd } from "../../../components/JsonLd";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/vs/mergify/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "SolveLang vs Mergify — The Merge Queue That Runs on Your Own Runners",
   description:
     "Mergify is the mature hosted merge queue: $21 per seat per month, YAML config, Test Engine included. SolveLang Merge Governance runs the queue on your own runners, tests the combined tree once, and writes every decision to an audit log — Indie $19, Regular $20, Plus $50. Both, side by side, stated fairly.",

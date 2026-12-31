@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { BacktestApp } from "../../../verification/backtest/BacktestApp";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/verification/backtest/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Backtest your repository's merged PRs — SolveLang Verification",
   description: "Replay SolveLang Verification over a public repository's 10 most recent merged pull requests: what the check would have caught, the false-block candidates, and the unverified share — read-only, no account, nothing posted.",
   alternates: { canonical: "https://www.solve-lang.com/verification/backtest/" },

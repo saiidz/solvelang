@@ -3,6 +3,7 @@ import Link from "next/link";
 import { billingAvailability } from "../../product-capabilities";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/pricing/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "SolveLang Pricing",
   description:
     "Every SolveLang price on one page: per-second runner minutes, AI PR verification, merge governance, Team Context seats, API plans, and the Repo Fix Audit.",

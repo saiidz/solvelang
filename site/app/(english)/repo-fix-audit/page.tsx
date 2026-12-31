@@ -3,6 +3,7 @@ import { AuditCheckout } from "../../repo-fix-audit/AuditCheckout";
 import { AUDIT_FINDINGS_ONLY, AUDIT_FIX_CLASSES, AUDIT_TERMS } from "../../repo-fix-audit/audit";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/repo-fix-audit/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Repo Fix Audit — a graded report and one fix PR for $399 — SolveLang",
   description: "The SolveLang Repo Fix Audit: $399 once — a graded report of every recipe finding in one JavaScript/TypeScript repository, plus one fix PR applying the four deterministic autofix classes. Security, dependency and code-review findings are reported, never auto-fixed.",
   alternates: { canonical: "https://www.solve-lang.com/repo-fix-audit/" },

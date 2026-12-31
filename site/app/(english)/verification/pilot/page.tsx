@@ -5,6 +5,7 @@ import { PilotCheckout } from "../../../verification/pilot/PilotCheckout";
 import { PILOT_POST_PILOT_PLANS, PILOT_TERMS } from "../../../verification/pilot/pilot";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/verification/pilot/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Verification Pilot — 14 days, every PR graded — SolveLang",
   description: "The SolveLang Verification Pilot: $900 total — $450 deposit today, $450 on delivery of the week-1 summary — 14 days from activation, every PR in one repository verified report-only, up to 200 PR checks, a graded receipt per PR, and written summaries on day 7 and day 14.",
   alternates: { canonical: "https://www.solve-lang.com/verification/pilot/" },

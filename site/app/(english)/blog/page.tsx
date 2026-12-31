@@ -4,6 +4,7 @@ import { JsonLd } from "../../components/JsonLd";
 import { blogPosts } from "../../blog/posts";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/blog/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "SolveLang Blog — CI, Runners, and Reviewing AI-Written Code",
   description:
     "Straight answers to the questions developers actually ask about CI costs, flaky tests, self-hosted runners, MCP, and reviewing AI-generated code — with the studies and the math named.",

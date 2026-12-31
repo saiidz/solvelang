@@ -2,7 +2,8 @@ import type { Metadata } from "next";
 import Link from "next/link";
 import legalContent from "../../legal-content.json";
 
-export const metadata: Metadata = { "title": "Privacy policy", "alternates": { "canonical": "https://www.solve-lang.com/privacy-policy/" } };
+export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/privacy-policy/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] }, "title": "Privacy policy", "alternates": { "canonical": "https://www.solve-lang.com/privacy-policy/" } };
 
 const sections = [
   ["Who is responsible", "SolveLang is operated by UPCOMINGSOUNDS S.R.L., Romania (the Operator), registered office Str. Nerva Traian nr. 27-33, Birou 6, Scara B, Etaj 1, Sector 3, Bucharest, Romania, Trade Registry J2026027621002, fiscal code (CUI) 54564122. The Operator is the data controller for the processing described in this policy. Contact hello@solve-lang.com or +1 786-420-3128 for privacy questions and requests."],

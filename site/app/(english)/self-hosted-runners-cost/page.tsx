@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/self-hosted-runners-cost/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Self-Hosted Runners: The True Cost",
   description: "What self-hosted GitHub Actions runners really cost once the control plane, idle capacity and patching time are on the same invoice — with the postponed $0.002/min GitHub fee tracked with dates.",
   alternates: { canonical: "https://www.solve-lang.com/self-hosted-runners-cost/" },

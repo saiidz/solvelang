@@ -19,8 +19,12 @@ export const metadata: Metadata = {
   metadataBase: new URL(brandFacts.canonicalDomain), applicationName: brandFacts.publicName,
   title: { default: title, template: "%s | SolveLang" }, description,
   keywords: ["GitHub Actions runner minutes", "per-second CI billing", "cheaper GitHub Actions runners", "merge queue", "merge governance", "self-hosted runners", "reduce CI bill"],
-  openGraph: { siteName: brandFacts.publicName, title, description, url: `${brandFacts.canonicalDomain}/`, type: "website", images: [{ url: socialImagePath, width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
-  twitter: { card: "summary_large_image", title, description, images: [socialImagePath] },
+  // No title/description/url here: hardcoding them made every page share the
+  // homepage og:title/og:url (live audit Dec 30 2026: og:url self on 2/105
+  // sitemap pages). Next fills og:title/og:description from each page title/
+  // description and og:url from its canonical.
+  openGraph: { siteName: brandFacts.publicName, type: "website", images: [{ url: socialImagePath, width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
+  twitter: { card: "summary_large_image", images: [socialImagePath] },
 };
 const themePrePaintScript = `(function(){try{var t=window.localStorage.getItem("solvelang-theme");var r="dark";if(t==="light"||t==="dark"){r=t;}else if(window.matchMedia&&window.matchMedia("(prefers-color-scheme: light)").matches){r="light";}document.documentElement.setAttribute("data-theme",r);}catch(e){document.documentElement.setAttribute("data-theme","dark");}})();`;
 const gtmDataLayerScript = `window.dataLayer = window.dataLayer || [];

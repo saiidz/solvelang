@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/namespace-pricing/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Namespace Pricing Explained — Unit Minutes vs Plain Minutes",
   description: "Namespace’s unit-minute model explained from its own published pricing: what a unit is, what the GitHub-matching 2 vCPU/8 GB shape really costs prepaid and as overage, and the plain per-second alternative.",
   alternates: { canonical: "https://www.solve-lang.com/namespace-pricing/" },

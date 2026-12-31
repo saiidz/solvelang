@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/compatibility/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Platform compatibility",
   description:
     "Which SolveLang products work with which code hosts today: the context products work with repositories hosted on GitHub, GitLab, Bitbucket, Azure DevOps, Codeberg, Forgejo, Gitea, SourceHut, OneDev, and Radicle; runner minutes and Process Solution governance run on GitHub today.",

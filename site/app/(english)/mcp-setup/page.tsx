@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import Link from "next/link";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/mcp-setup/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "MCP Setup",
   description: "Set up the SolveLang MCP server for Codex and Claude Code: the published v0.5.0 plugin path, manual configuration, and running from current repository source.",
   alternates: { canonical: "https://www.solve-lang.com/mcp-setup/" },

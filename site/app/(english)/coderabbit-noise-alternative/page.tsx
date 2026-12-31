@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/coderabbit-noise-alternative/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "CodeRabbit Too Noisy? Tune It First, Then Consider Verification",
   description: "CodeRabbit's own quiet profile cuts inline comments to critical and major findings. If review comments are still noise for your team, SolveLang Verification posts one graded receipt instead of a comment thread.",
   alternates: { canonical: "https://www.solve-lang.com/coderabbit-noise-alternative/" },

@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/pr-clear/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "PR Clear — Read, Fix, Merge (preview) — SolveLang",
   description: "SolveLang PR Clear is a spec'd service in preview: every pull request read in full, scoped restore-only fixes, and merges only on recorded proof — tiered proof for ordinary changes, the full battery for payments, auth, and uploads/storage. Not bookable yet; no public price.",
   alternates: { canonical: "https://www.solve-lang.com/pr-clear/" },

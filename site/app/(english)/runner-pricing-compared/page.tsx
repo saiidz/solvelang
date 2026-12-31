@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/runner-pricing-compared/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "GitHub Actions Runner Pricing Compared — Published Rates",
   description: "Sengi, Ubicloud, Latchkey, Namespace, Blacksmith, WarpBuild, Depot, GitHub and SolveLang runner rates compared like for like (2 vCPU Linux), each dated and sourced — including where SolveLang Standard is not the cheapest, and the one axis where it differs: per-second metering.",
   alternates: { canonical: "https://www.solve-lang.com/runner-pricing-compared/" },

@@ -2,7 +2,8 @@ import type { Metadata } from 'next';
 import Link from "next/link";
 import { alternatesForRoute } from "../../i18n/seo";
 
-export const metadata: Metadata = { title: "SolveLang Support", description: "Self-service help for SolveLang Workflow Preflight, Studio, MCP/plugin analysis, billing, privacy, and reports.", alternates: alternatesForRoute("support") };
+export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/support/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] }, title: "SolveLang Support", description: "Self-service help for SolveLang Workflow Preflight, Studio, MCP/plugin analysis, billing, privacy, and reports.", alternates: alternatesForRoute("support") };
 
 const sections = [
   ["The file will not scan", "Export one n8n workflow as JSON. The file must be non-empty, under 2 MB, and contain a nodes array with no more than 5,000 nodes."],

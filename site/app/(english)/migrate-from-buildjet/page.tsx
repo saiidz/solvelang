@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/migrate-from-buildjet/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "Migrate from BuildJet — Same $0.004 Rate, Metered per Second",
   description: "BuildJet for GitHub Actions stopped running jobs on March 31, 2026. Move buildjet-* labels to SolveLang Standard at the same $0.004/min headline rate, metered per second instead of rounded up.",
   alternates: { canonical: "https://www.solve-lang.com/migrate-from-buildjet/" },

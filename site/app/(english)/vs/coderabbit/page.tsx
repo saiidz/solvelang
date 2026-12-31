@@ -2,6 +2,7 @@ import type { Metadata } from "next";
 import { JsonLd } from "../../../components/JsonLd";
 
 export const metadata: Metadata = {
+  openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/vs/coderabbit/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
   title: "SolveLang Verification vs CodeRabbit — Review vs Verification",
   description: "CodeRabbit reviews the diff with AI and comments. SolveLang Verification runs your own checks against the combined tree and grades every finding verified, failed, or unverified. Both, side by side, from each product's own pages.",
   alternates: { canonical: "https://www.solve-lang.com/vs/coderabbit/" },
