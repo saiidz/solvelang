@@ -3,6 +3,7 @@ import { JsonLd } from "../../../components/JsonLd";
 import AutomatedSupportTriageDemo from "./AutomatedSupportTriageDemo";
 
 export const metadata: Metadata = {
+  alternates: { canonical: "https://www.solve-lang.com/demo/support-triage/" },
   title: "Support Triage Demo",
   description: "Try a local, rule-based support triage preview with proposed ownership, urgency, reply drafts and review boundaries. No inbox connection, external task or message is executed.",
 };
