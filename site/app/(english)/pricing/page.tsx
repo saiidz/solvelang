@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { billingAvailability } from "../../product-capabilities";
+import { JsonLd } from "../../components/JsonLd";
+import { allProductsJsonLd } from "../../components/productJsonLd";
 
 export const metadata: Metadata = {
   openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/pricing/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
@@ -82,6 +84,7 @@ const tracks = [
 export default function PricingPage() {
   return (
     <main className="min-h-screen bg-canvas px-6 py-16 text-ink">
+      <JsonLd id="pricing-products-json-ld" data={allProductsJsonLd} />
       <section className="mx-auto max-w-4xl">
         <p className="text-sm font-semibold uppercase tracking-[0.2em] text-accent">SolveLang pricing</p>
         <h1 className="mt-4 text-4xl font-bold tracking-tight">Every price, on one page</h1>
