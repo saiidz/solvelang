@@ -1,6 +1,8 @@
 import type { Metadata } from "next";
 import { auditStats, ciChipGroups, classifiedCard, compatExplainer, landingOutcomes, processSteps, rulesLines, scoreboardMetrics, testChips, testChipsLabel } from "./process-solution-data";
 import QueueAnimation from "./QueueAnimation";
+import { JsonLd } from "../../components/JsonLd";
+import { mergeGovernanceProduct, productJsonLd } from "../../components/productJsonLd";
 
 export const metadata: Metadata = {
   openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/process-solution/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
@@ -12,6 +14,7 @@ export const metadata: Metadata = {
 export default function ProcessSolutionPage() {
   return (
     <main className="min-h-screen bg-canvas text-ink">
+      <JsonLd id="process-solution-product-json-ld" data={productJsonLd(mergeGovernanceProduct)} />
       <div className="mx-auto max-w-5xl px-5 py-12 sm:px-8 sm:py-16">
         <div className="border-b border-line pb-8">
           <div className="grid items-center gap-8 lg:grid-cols-[minmax(0,1fr)_minmax(0,430px)]">

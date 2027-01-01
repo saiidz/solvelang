@@ -1,5 +1,6 @@
 import type { Metadata } from "next";
 import { JsonLd } from "../../components/JsonLd";
+import { productJsonLd, verificationProduct } from "../../components/productJsonLd";
 
 export const metadata: Metadata = {
   openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/ai-code-verification/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
@@ -60,6 +61,7 @@ export default function AiCodeVerificationPage() {
   return (
     <main className="min-h-screen bg-gradient-to-b from-canvas via-panel to-canvas text-ink">
       <JsonLd id="ai-code-verification-faq-json-ld" data={faqJsonLd} />
+      <JsonLd id="ai-code-verification-product-json-ld" data={productJsonLd(verificationProduct)} />
       <section className="mx-auto max-w-6xl px-6 pb-12 pt-12 lg:px-8 lg:pt-20">
         <p className="text-sm font-semibold uppercase tracking-[0.24em] text-accent">SolveLang — AI Code Verification</p>
         <h1 className="mt-5 max-w-5xl text-balance text-4xl font-semibold tracking-tight sm:text-6xl">Don’t merge AI-generated code on trust.</h1>

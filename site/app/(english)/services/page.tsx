@@ -1,6 +1,7 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { JsonLd } from "../../components/JsonLd";
+import { productJsonLd, teamContextProduct } from "../../components/productJsonLd";
 
 export const metadata: Metadata = {
   openGraph: { siteName: "SolveLang", type: "website", url: "https://www.solve-lang.com/services/", images: [{ url: "/solvelang-social-preview.png", width: 1200, height: 630, alt: "SolveLang — Understand first. Automate second." }] },
@@ -157,6 +158,7 @@ export default function ServicesPage() {
     <main className="min-h-screen bg-canvas px-6 py-16 text-ink">
       <JsonLd id="services-runner-minutes-json-ld" data={runnerMinutesJsonLd} />
       <JsonLd id="services-faq-json-ld" data={servicesFaqJsonLd} />
+      <JsonLd id="services-team-context-json-ld" data={productJsonLd(teamContextProduct)} />
       <div className="mx-auto max-w-6xl">
         <header className="mx-auto max-w-3xl py-12 text-center">
           <p className="text-sm font-semibold uppercase tracking-[0.25em] text-accent">SolveLang services</p>
